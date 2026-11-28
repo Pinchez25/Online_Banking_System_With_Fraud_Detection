@@ -1,7 +1,5 @@
 from decimal import Decimal
-from unittest.mock import patch
 
-import numpy as np
 import pytest
 from django.urls import reverse
 
@@ -15,13 +13,10 @@ from bank.services.transactions import (
 )
 from events import topics
 from events.models import OutboxEvent
-from fraud.engine import RiskEngine
 from fraud.handlers import score_transaction
 from fraud.models import RiskAssessment
-from fraud.profiles import ProfileStore
-from fraud.registry import LoadedModel
 from institution.services import format_money
-from tests.factories import AccountFactory, FraudModelVersionFactory
+from tests.factories import AccountFactory
 
 pytestmark = pytest.mark.django_db
 S, D = Transaction.Status, RiskAssessment.Decision
@@ -119,13 +114,10 @@ class TestScreeningPipeline:
         assert txn.risk_assessment.decision == D.REVIEW
 
     def test_a_confident_model_blocks_freezes_and_alerts_the_fraud_team(self, settings, submit, sender, payee,
-                                                                       profile_redis, mailoutbox):
+                                                                       active_model, mailoutbox):
         settings.FRAUD = {**settings.FRAUD, "ALERT_EMAIL": "fraud@example.com"}
-        version = FraudModelVersionFactory()
-        estimator = type("Confident", (), {"predict_proba": lambda self, f: np.tile([0.05, 0.95], (len(f), 1))})()
-        engine = RiskEngine(store=ProfileStore(profile_redis), model_provider=lambda: LoadedModel(version, estimator))
-        with patch("fraud.handlers.get_engine", return_value=engine):
-            txn = submit(txn_type="T", amount="500", recipient=payee)
+        version = active_model(0.95)
+        txn = submit(txn_type="T", amount="500", recipient=payee)
         sender.refresh_from_db()
         assert (txn.risk_assessment.decision, txn.risk_assessment.model_version) == (D.BLOCK, version)
         assert (txn.status, sender.is_blocked) == (S.REJECTED, True)
