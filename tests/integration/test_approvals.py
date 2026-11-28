@@ -12,9 +12,9 @@ from bank.ledger import TransactionType as T
 from bank.models import StatusTransitionError, Transaction
 from bank.services.approval import (
     TransactionOnHoldError,
-    _lock_account,
     approve_batch,
     approve_transaction,
+    lock_accounts,
     reject_batch,
 )
 from bank.services.onboarding import approve_application
@@ -91,7 +91,7 @@ def test_approver_needs_permission(sender):
 
 def test_missing_accounts_are_reported():
     with pytest.raises(ValueError, match="no longer exists"):
-        _lock_account(uuid.uuid4())
+        lock_accounts(uuid.uuid4())
 
 
 class TestFourEyes:
