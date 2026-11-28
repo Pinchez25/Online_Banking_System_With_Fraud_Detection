@@ -4,16 +4,13 @@ Requires the Celery worker and both Kafka consumer groups to be running.
 Works with or without a trained model: risky scenarios must be escalated
 (review or block), never allowed.
 """
-import time
 import uuid
-from decimal import Decimal
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from accounts.models import Account
-from bank.models import Transaction
-from bank.services.onboarding import approve_application
+from bank import simulation
 from bank.services.transactions import request_transaction
 from fraud.models import RiskAssessment
 
@@ -33,12 +30,8 @@ class Command(BaseCommand):
         accounts = []
 
         def account(name, balance):
-            created = Account.objects.create_user(
-                username=f"smoke-{name}-{tag}", email=f"{name}-{tag}@smoke.local",
-                password=uuid.uuid4().hex, bank_balances=Decimal(balance),
-            )
-            accounts.append(created)
-            return approve_application(created)
+            accounts.append(simulation.open_account(f"smoke-{name}-{tag}", balance=balance))
+            return accounts[-1]
 
         try:
             alice, bob = account("alice", "50000"), account("bob", "20000")
@@ -54,13 +47,12 @@ class Command(BaseCommand):
             burst_txns = [request_transaction(account=burst, txn_type="W", amount="200") for _ in range(6)]
             scenarios["6th withdrawal within an hour"] = (ESCALATED, burst_txns[-1])
 
-            ids = [txn.pk for _, txn in scenarios.values()] + [txn.pk for txn in burst_txns]
-            started = time.monotonic()
-            while Transaction.objects.filter(pk__in=ids, status=Transaction.Status.SCREENING).exists():
-                if time.monotonic() - started > timeout:
-                    raise CommandError(f"Transactions still in screening after {timeout:.0f}s; is the pipeline running?")
-                time.sleep(0.25)
-            self.stdout.write(f"Screened {len(ids)} transactions in {time.monotonic() - started:.2f}s")
+            screened = [txn for _, txn in scenarios.values()] + burst_txns
+            try:
+                waited = simulation.await_screening(screened, timeout)
+            except simulation.PipelineTimeout as error:
+                raise CommandError(str(error)) from error
+            self.stdout.write(f"Screened {len(screened)} transactions in {waited:.2f}s")
 
             failures = []
             for label, (expected, txn) in scenarios.items():
