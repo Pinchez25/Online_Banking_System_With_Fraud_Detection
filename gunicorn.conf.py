@@ -4,6 +4,8 @@ import multiprocessing
 import os
 from pathlib import Path
 
+import django
+from django.core.management import call_command
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).with_name(".env"))
@@ -27,3 +29,13 @@ max_requests_jitter = 0 if debug else 100
 accesslog = "-"
 errorlog = "-"
 loglevel = os.getenv("GUNICORN_LOG_LEVEL", "debug" if debug else "info")
+
+
+def on_starting(server):
+    """In development, bring the database up to date and seed sample users before serving."""
+    if not debug:
+        return
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "Online_Banking_System.settings")
+    django.setup()
+    call_command("migrate", interactive=False, verbosity=0)
+    call_command("seed_dev_data")
