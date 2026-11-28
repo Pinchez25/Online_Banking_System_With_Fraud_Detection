@@ -76,3 +76,27 @@ def test_idle_customers_are_warned_then_signed_out(settings, sign_in, customer):
 
     page.wait_for_url(re.compile(r"/accounts/login/\?reason=idle"), timeout=12000)
     expect(page.get_by_text("You were signed out")).to_be_visible()
+
+
+def test_back_after_signing_out_shows_the_login_page_not_the_account(sign_in, customer):
+    page = sign_in(customer)
+    page.get_by_role("link", name="Transactions").click()
+    page.locator(".sidebar__footer").get_by_role("button", name="Sign out").click()
+    page.wait_for_url(re.compile(r"/accounts/login/"))
+
+    page.go_back()
+    page.wait_for_url(re.compile(r"/accounts/login/"))
+    expect(page.locator(".sidebar")).to_have_count(0)
+
+
+def test_a_blocked_customer_can_look_but_not_send(sign_in, customer):
+    Account.objects.filter(pk=customer.pk).update(is_blocked=True)
+    page = sign_in(customer)
+
+    expect(page.get_by_text("Your account is restricted.")).to_be_visible()
+    expect(page.get_by_role("button", name="Send money")).to_be_disabled()
+    expect(page.get_by_role("button", name="Withdraw")).to_be_disabled()
+
+    page.get_by_role("link", name="Transactions").click()
+    expect(page).to_have_url(re.compile(r"/transactions/"))
+    expect(page.get_by_text("Your account is restricted.")).to_be_visible()
