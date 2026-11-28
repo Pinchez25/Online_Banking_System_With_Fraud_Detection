@@ -3,7 +3,6 @@ from datetime import date
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import Http404, HttpResponse, StreamingHttpResponse
@@ -30,7 +29,6 @@ from .services.transactions import (
     DEPOSIT,
     TRANSFER,
     WITHDRAWAL,
-    AccountBlockedError,
     TransactionRequestError,
     request_transaction,
 )
@@ -122,9 +120,6 @@ class TransactionRequestView(LoginRequiredMixin, FormView):
                 amount=form.cleaned_data["amount"],
                 recipient=recipient,
             )
-        except AccountBlockedError:
-            logout(self.request)
-            return redirect("accounts:account-blocked")
         except TransactionRequestError as error:
             logger.info("%s request rejected for account %s: %s", self.title, self.request.user.pk, error)
             form.add_error(error.field, error.message)

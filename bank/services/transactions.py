@@ -12,7 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import Account
-from bank.ledger import TransactionType
+from bank.ledger import OUTGOING_TYPES, TransactionType
 from bank.models import Transaction
 from bank.services.beneficiaries import mark_used
 from bank.services.cards import has_usable_card
@@ -35,7 +35,8 @@ class TransactionRequestError(Exception):
 
 class AccountBlockedError(TransactionRequestError):
     def __init__(self):
-        super().__init__("This account is blocked and cannot make transactions.", field=None)
+        super().__init__("Your account is restricted while we review recent activity, so withdrawals and transfers "
+                         "are paused. Contact support if you need help.", field=None)
 
 
 class AccountNotOpenError(TransactionRequestError):
@@ -74,7 +75,7 @@ def request_transaction(*, account, txn_type: str, amount, recipient: Account | 
         sender = (
             Account.objects.select_for_update().only("id", "status", "bank_balances", "is_blocked").get(pk=account.pk)
         )
-        if sender.is_blocked:
+        if sender.is_blocked and txn_type in OUTGOING_TYPES:
             raise AccountBlockedError()
         if sender.status != Account.Status.ACTIVE:
             raise AccountNotOpenError()

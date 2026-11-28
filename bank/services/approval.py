@@ -16,6 +16,12 @@ from bank.models import Transaction
 logger = logging.getLogger(__name__)
 
 
+class TransactionOnHoldError(ValueError):
+    """Stays pending: approvable once the block is lifted, or rejected if the fraud is confirmed."""
+
+    def __init__(self):
+        super().__init__("On hold: an account in this payment is blocked pending a fraud review.")
+
 
 @dataclass(frozen=True, slots=True)
 class BatchApprovalResult:
@@ -104,7 +110,8 @@ def approve_transaction(transaction_instance, approved_by=None):
     transfers occur in opposite directions.
 
     Insufficient-funds transactions are persisted as REJECTED before the
-    corresponding ValueError is raised.
+    corresponding ValueError is raised. Payments held by a blocked account
+    raise TransactionOnHoldError and stay PENDING.
     """
     rejection_error = None
 
@@ -138,12 +145,19 @@ def approve_transaction(transaction_instance, approved_by=None):
         if transaction_instance.type == TransactionType.TRANSFER:
             if transaction_instance.recipient_id is None:
                 raise ValueError("Transfer recipient is missing.")
-
             account, recipient = _lock_transfer_accounts(
                 transaction_instance.account_id,
                 transaction_instance.recipient_id,
             )
+            transaction_instance.account, transaction_instance.recipient = account, recipient
+        else:
+            account = _lock_account(transaction_instance.account_id)
+            transaction_instance.account = account
 
+        if transaction_instance.held_by_block:
+            raise TransactionOnHoldError()
+
+        if transaction_instance.type == TransactionType.TRANSFER:
             if account.bank_balances < transaction_instance.amount:
                 rejection_error = _reject_transaction(
                     transaction_instance,
@@ -156,25 +170,22 @@ def approve_transaction(transaction_instance, approved_by=None):
                 account.save(update_fields=["bank_balances"])
                 recipient.save(update_fields=["bank_balances"])
 
-        else:
-            account = _lock_account(transaction_instance.account_id)
+        elif (
+                transaction_instance.type == TransactionType.WITHDRAWAL
+                and account.bank_balances < transaction_instance.amount
+        ):
+            rejection_error = _reject_transaction(
+                transaction_instance,
+                "The account does not have enough funds to complete this withdrawal.",
+            )
 
-            if (
-                    transaction_instance.type == TransactionType.WITHDRAWAL
-                    and account.bank_balances < transaction_instance.amount
-            ):
-                rejection_error = _reject_transaction(
-                    transaction_instance,
-                    "The account does not have enough funds to complete this withdrawal.",
-                )
+        elif transaction_instance.type == TransactionType.DEPOSIT:
+            account.bank_balances += transaction_instance.amount
+            account.save(update_fields=["bank_balances"])
 
-            elif transaction_instance.type == TransactionType.DEPOSIT:
-                account.bank_balances += transaction_instance.amount
-                account.save(update_fields=["bank_balances"])
-
-            elif transaction_instance.type == TransactionType.WITHDRAWAL:
-                account.bank_balances -= transaction_instance.amount
-                account.save(update_fields=["bank_balances"])
+        elif transaction_instance.type == TransactionType.WITHDRAWAL:
+            account.bank_balances -= transaction_instance.amount
+            account.save(update_fields=["bank_balances"])
 
         if rejection_error is None:
             transaction_instance.status = Transaction.Status.APPROVED

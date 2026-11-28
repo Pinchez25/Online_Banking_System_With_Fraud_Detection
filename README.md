@@ -66,7 +66,7 @@ event-driven fraud pipeline first, then waits for staff approval.
                                       │
                          consumer group "bank-screening"
                      allow/review ─► PENDING (approval queue)
-                     block        ─► REJECTED + account frozen + alert/email
+                     block        ─► REJECTED + account restricted + alert/email
 ```
 
 - **Transactional outbox** (`events/`): an event is published if and only if its business
@@ -78,7 +78,11 @@ event-driven fraud pipeline first, then waits for staff approval.
 - **Behavioural rules** (`fraud/rules.py`): velocity burst, amount spike (z-score against the
   account's own history), account drain, large first payment to a new payee, unusual hour,
   pass-through (mule cash-out) and recipient fan-in. Combined with the model by noisy-OR.
-  Rules alone escalate to *manual review*; only the model's high-precision band auto-blocks.
+  One rule escalates to *manual review*; several firing together, or the model's high-precision band, block.
+- **Fraud hold**: a block restricts the account instead of closing it. The customer stays signed in
+  with read-only access and can still receive deposits. Withdrawals, transfers and loan repayments
+  are refused, and pending payments touching the account wait under *On hold* in the admin until the
+  block is lifted or they are rejected.
 - **One feature contract** (`fraud/features.py`): training (vectorised over 6.3M PaySim rows) and
   serving (one event against Redis) produce the same raw signals and share the same feature code.
   `fraud.tests.test_parity` asserts they agree exactly.
@@ -89,7 +93,7 @@ event-driven fraud pipeline first, then waits for staff approval.
 events/      outbox, Kafka/inline bus, consumer runner, contracts, topics
 fraud/       profiles, rules, engine, registry, Kafka handlers, training pipeline + Celery DAG
 bank/        ledger models, request/approval/screening services, views, admin
-accounts/    users, profiles, auth, blocked-account middleware
+accounts/    users, profiles, auth, session limits
 ml/data/     PaySim CSV (git-ignored)      ml/artifacts/  parquet cache + model runs (git-ignored)
 ```
 

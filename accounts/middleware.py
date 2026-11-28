@@ -1,30 +1,9 @@
 from django.contrib.auth import logout
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.cache import add_never_cache_headers
 
 from accounts.sessions import exceeded_absolute_lifetime
-
-
-class BlockedAccountMiddleware:
-    """Ends the session of an account the fraud engine has blocked.
-
-    Blocking happens asynchronously (after Kafka scoring), so the customer may
-    still hold a live session; their next request is logged out here. Reads
-    only the already-loaded request.user, adding no queries."""
-
-    EXEMPT_PREFIXES = ("/static/", "/media/", "/admin/")
-
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        user = request.user
-        if user.is_authenticated and getattr(user, "is_blocked", False) and not user.is_staff:
-            blocked_url = reverse("accounts:account-blocked")
-            if request.path != blocked_url and not request.path.startswith(self.EXEMPT_PREFIXES):
-                logout(request)
-                return redirect(blocked_url)
-        return self.get_response(request)
 
 
 class SessionLifetimeMiddleware:
@@ -39,3 +18,17 @@ class SessionLifetimeMiddleware:
             logout(request)
             return redirect(f"{reverse('accounts:login')}?reason=expired")
         return self.get_response(request)
+
+
+class PrivateResponseMiddleware:
+    """Keeps signed-in pages out of browser and proxy caches, so Back after signing out
+    asks the server again instead of showing account data from the cache."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.user.is_authenticated:
+            add_never_cache_headers(response)
+        return response

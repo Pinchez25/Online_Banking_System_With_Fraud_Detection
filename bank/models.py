@@ -7,13 +7,22 @@ from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from accounts.validators import validate_card_number
-from bank.ledger import TransactionType
+from bank.ledger import OUTGOING_TYPES, TransactionType
 from bank.services.utils import TRANSACTION_REFERENCE_LENGTH, generate_transaction_id
 from institution.services import institution_name
 
 
 class StatusTransitionError(ValueError):
     pass
+
+
+# A pending payment waits while the account paying it, or a transfer's recipient, is blocked.
+HELD_BY_BLOCK = Q(account__is_blocked=True, type__in=OUTGOING_TYPES) | Q(recipient__is_blocked=True)
+
+
+class TransactionQuerySet(models.QuerySet):
+    def on_hold(self):
+        return self.filter(HELD_BY_BLOCK, status=Transaction.Status.PENDING)
 
 
 class Transaction(models.Model):
@@ -128,8 +137,16 @@ class Transaction(models.Model):
             ("approve_transaction", "Can approve bank transactions"),
         ]
 
+    objects = TransactionQuerySet.as_manager()
+
     def __str__(self):
         return self.transaction_id
+
+    @property
+    def held_by_block(self) -> bool:
+        """HELD_BY_BLOCK for this row, read from its loaded account and recipient."""
+        return (self.type in OUTGOING_TYPES and self.account.is_blocked) or bool(
+            self.recipient_id and self.recipient.is_blocked)
 
     @classmethod
     def from_db(cls, db, field_names, values, **kwargs):

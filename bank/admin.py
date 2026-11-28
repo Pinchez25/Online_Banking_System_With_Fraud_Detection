@@ -13,7 +13,9 @@ from fraud.models import RiskAssessment
 from .models import Beneficiary, Card, Notification, Transaction
 from .services.approval import approve_batch, reject_batch
 
+HELD = "held"
 STATUS_COLOURS = {
+    HELD: "danger",
     Transaction.Status.SCREENING: "info",
     Transaction.Status.PENDING: "warning",
     Transaction.Status.APPROVED: "success",
@@ -31,6 +33,17 @@ LEVEL_COLOURS = {
     Notification.Level.WARNING: "warning",
     Notification.Level.DANGER: "danger",
 }
+
+
+class HoldFilter(admin.SimpleListFilter):
+    title = _("fraud hold")
+    parameter_name = HELD
+
+    def lookups(self, request, model_admin):
+        return [("yes", _("On hold"))]
+
+    def queryset(self, request, queryset):
+        return queryset.on_hold() if self.value() == "yes" else queryset
 
 
 class TransactionApprovalMixin:
@@ -84,6 +97,7 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
     )
     list_filter = (
         ("status", ChoicesDropdownFilter),
+        HoldFilter,
         ("risk_assessment__decision", ChoicesDropdownFilter),
         ("type", ChoicesDropdownFilter),
         ("amount", RangeNumericFilter),
@@ -99,6 +113,8 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
 
     @display(description=_("Status"), ordering="status", label=STATUS_COLOURS)
     def status_badge(self, obj):
+        if obj.status == Transaction.Status.PENDING and obj.held_by_block:
+            return HELD, _("On hold")
         return obj.status, obj.get_status_display()
 
     @display(description=_("Risk"), ordering="risk_assessment__risk_score", label=DECISION_COLOURS)

@@ -19,6 +19,8 @@ REQUESTABLE_TYPES = frozenset({TransactionType.DEPOSIT, TransactionType.WITHDRAW
 # Always credit / debit the account that owns them. A transfer debits the sender and credits the recipient.
 CREDIT_TYPES = frozenset({TransactionType.DEPOSIT, TransactionType.LOAN_DISBURSEMENT})
 DEBIT_TYPES = frozenset({TransactionType.WITHDRAWAL, TransactionType.LOAN_REPAYMENT})
+# Money leaving the owning account: what a fraud hold on that account stops.
+OUTGOING_TYPES = DEBIT_TYPES | {TransactionType.TRANSFER}
 
 CREDIT, DEBIT = "credit", "debit"
 
