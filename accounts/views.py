@@ -20,7 +20,7 @@ from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.decorators.http import require_POST
-from django.views.generic import CreateView, DetailView, FormView, TemplateView, UpdateView
+from django.views.generic import CreateView, DetailView, FormView, UpdateView
 
 from institution.services import get_institution
 
@@ -238,9 +238,3 @@ class AccountPasswordResetCompleteView(PasswordResetCompleteView):
 def session_keepalive(request):
     """Extends the idle timeout: SESSION_SAVE_EVERY_REQUEST re-saves the session on this request."""
     return HttpResponse(status=204)
-
-
-class AccountBlockedView(TemplateView):
-    """Shown when the fraud detector blocks a transfer."""
-
-    template_name = "accounts/account_blocked.html"

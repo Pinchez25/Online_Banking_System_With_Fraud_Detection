@@ -54,6 +54,6 @@ class Command(BaseCommand):
         self.stdout.write(f"  Transaction  {transfer.get_status_display()}")
         self.stdout.write(f"  Victim       {'BLOCKED' if victim.is_blocked else 'not blocked'}")
         self.stdout.write(
-            f"\nSee the effect: sign in as {victim.email} / {PASSWORD} (blocked accounts are signed out), "
+            f"\nSee the effect: sign in as {victim.email} / {PASSWORD} (a blocked account stays signed in, read-only), "
             "or open Fraud > Risk assessments and Customers > Blocked accounts in /admin/."
         )

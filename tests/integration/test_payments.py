@@ -65,11 +65,19 @@ class TestRequestRules:
             request_transaction(account=sender, txn_type="W", amount="100000.01")
         assert not Transaction.objects.exists() and not OutboxEvent.objects.exists()
 
-    @pytest.mark.parametrize(("account_kwargs", "error"), [({"is_blocked": True}, AccountBlockedError),
-                                                           ({"pending": True}, AccountNotOpenError)])
-    def test_only_open_unblocked_accounts_can_request(self, account_kwargs, error):
-        with pytest.raises(error):
-            request_transaction(account=AccountFactory(bank_balances="500", **account_kwargs), txn_type="D", amount="50")
+    def test_applicants_cannot_request(self):
+        with pytest.raises(AccountNotOpenError):
+            request_transaction(account=AccountFactory(bank_balances="500", pending=True), txn_type="D", amount="50")
+
+    @pytest.mark.parametrize("txn_type", ["W", "T"])
+    def test_a_blocked_account_cannot_move_money_out(self, payee, txn_type):
+        with pytest.raises(AccountBlockedError):
+            request_transaction(account=AccountFactory(bank_balances="500", is_blocked=True), txn_type=txn_type,
+                                amount="50", recipient=payee)
+
+    def test_a_blocked_account_can_still_deposit(self):
+        txn = request_transaction(account=AccountFactory(is_blocked=True), txn_type="D", amount="50")
+        assert txn.status == S.SCREENING
 
     def test_withdrawals_need_an_active_card(self, sender):
         sender.cards.update(status=Card.Status.FROZEN)
@@ -151,7 +159,12 @@ class TestPaymentViews:
         assert customer_client.post(reverse(name), {"amount": "25"})["Location"] == reverse("bank:dashboard")
         assert Transaction.objects.get(account=customer, type=txn_type).status == S.SCREENING
 
-    def test_blocked_customers_are_signed_out_on_their_next_request(self, client):
-        client.force_login(AccountFactory(is_blocked=True))
-        assert client.get(reverse("bank:dashboard"))["Location"] == reverse("accounts:account-blocked")
-        assert "_auth_user_id" not in client.session
+    def test_blocked_customers_keep_read_only_access(self, client):
+        client.force_login(AccountFactory(bank_balances="500", is_blocked=True))
+        for name in ("bank:dashboard", "bank:transactions", "accounts:profile-detail"):
+            response = client.get(reverse(name))
+            assert response.status_code == 200 and "Your account is restricted." in response.content.decode(), name
+
+        response = client.post(reverse("bank:withdraw-money"), {"amount": "25"})
+        assert response.status_code == 200 and "withdrawals and transfers are paused" in response.content.decode()
+        assert "_auth_user_id" in client.session and not Transaction.objects.exists()

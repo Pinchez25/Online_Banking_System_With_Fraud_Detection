@@ -32,7 +32,6 @@ def dashboard_context(user) -> dict:
     summary = month_summary(user) if is_open else None
     loan = open_loan(user.pk) if is_open else None
     return {
-        "account_status": user.status,
         "account_open": is_open,
         "summary": summary,
         "loan": loan,

@@ -16,7 +16,7 @@ APPLICATION = {
 }
 
 
-@pytest.mark.parametrize("name", ["login", "register", "account-blocked", "password-reset", "password-reset-done",
+@pytest.mark.parametrize("name", ["login", "register", "password-reset", "password-reset-done",
                                   "password-reset-complete"])
 def test_public_pages_render(client, name):
     assert client.get(reverse(f"accounts:{name}")).status_code == 200
@@ -31,8 +31,7 @@ def test_private_pages_require_sign_in(client, name):
     assert response["Location"] == f"{reverse('accounts:login')}?next={url}"
 
 
-@pytest.mark.parametrize(("name", "view"), [("login", "AccountLoginView"), ("register", "AccountRegisterView"),
-                                            ("account-blocked", "AccountBlockedView")])
+@pytest.mark.parametrize(("name", "view"), [("login", "AccountLoginView"), ("register", "AccountRegisterView")])
 def test_urls_resolve_to_their_views(name, view):
     assert resolve(reverse(f"accounts:{name}")).func.view_class.__name__ == view
 
