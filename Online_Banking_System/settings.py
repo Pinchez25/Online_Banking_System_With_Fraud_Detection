@@ -75,6 +75,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     'accounts.middleware.SessionLifetimeMiddleware',
+    'accounts.middleware.PrivateResponseMiddleware',
 
 ]
 

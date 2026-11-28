@@ -44,3 +44,8 @@ def test_pages_carry_the_timeout_for_the_warning_dialog(settings, customer_clien
 @pytest.mark.parametrize(("reason", "text"), [("idle", "minutes of inactivity"), ("expired", "maximum length")])
 def test_login_page_explains_why_you_were_signed_out(client, reason, text):
     assert text in client.get(LOGIN, {"reason": reason}).content.decode()
+
+
+@pytest.mark.parametrize("name", ["bank:dashboard", "bank:transactions", "accounts:profile-detail"])
+def test_signed_in_pages_are_never_cached(customer_client, name):
+    assert "no-store" in customer_client.get(reverse(name))["Cache-Control"]
