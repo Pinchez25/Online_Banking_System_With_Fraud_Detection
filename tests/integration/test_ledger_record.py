@@ -58,3 +58,8 @@ class TestAdmin:
             assert staff_client.get(url).status_code == 403
         actions = staff_client.get(reverse("admin:bank_transaction_changelist")).context["action_form"]
         assert "delete_selected" not in dict(actions.fields["action"].choices)
+
+    def test_a_pending_instruction_can_be_decided_but_not_edited(self, staff_client, sender):
+        response = staff_client.get(reverse("admin:bank_transaction_change", args=[TransactionFactory(account=sender).pk]))
+        readonly = set(response.context["adminform"].readonly_fields)
+        assert {"account", "amount", "type", "recipient"} <= readonly and "status" not in readonly

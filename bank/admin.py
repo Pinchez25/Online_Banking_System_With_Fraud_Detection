@@ -137,10 +137,11 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
         return f"{assessment.get_decision_display()} (risk {assessment.risk_score:.3f}, {model}): {reasons}"
 
     def get_readonly_fields(self, request, obj=None):
-        readonly = list(self.readonly_fields)
-        if obj and obj.status != Transaction.Status.PENDING:
-            return readonly + ["account", "recipient", "type", "amount", "status"]
-        return readonly
+        """A customer's instruction is never edited: staff only decide it, and only while it is pending."""
+        if obj is None:
+            return self.readonly_fields
+        decided = obj.status != Transaction.Status.PENDING
+        return (*self.readonly_fields, "account", "recipient", "type", "amount", *(("status",) if decided else ()))
 
     @admin.action(description=_("Approve selected transactions"))
     def approve_selected_transactions(self, request, queryset):
