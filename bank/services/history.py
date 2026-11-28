@@ -47,8 +47,8 @@ def transactions_for(account_id) -> QuerySet[Transaction]:
     and (recipient, -date) indexes."""
     return (
         Transaction.objects.filter(ledger.involving(account_id))
-        .select_related("account", "recipient")
-        .only("date", "transaction_id", "type", "amount", "status", "account_id", "recipient_id",
+        .select_related("account", "recipient", "reverses")
+        .only("date", "transaction_id", "type", "amount", "status", "account_id", "recipient_id", "reverses__transaction_id",
               *(f"account__{f}" for f in _PARTY_FIELDS), *(f"recipient__{f}" for f in _PARTY_FIELDS))
         .order_by("-date")
     )
@@ -71,7 +71,9 @@ def apply_filters(queryset: QuerySet[Transaction], *, type="", status="", date_f
 
 def to_row(txn: Transaction, account_id) -> TransactionRow:
     incoming = txn.recipient_id == account_id
-    if txn.type == TransactionType.TRANSFER:
+    if txn.reverses_id:
+        description = f"Reversal of {txn.reverses.transaction_id}"
+    elif txn.type == TransactionType.TRANSFER:
         description = f"Transfer from {_name(txn.account)}" if incoming else f"Transfer to {_name(txn.recipient)}"
     else:
         description = txn.get_type_display()

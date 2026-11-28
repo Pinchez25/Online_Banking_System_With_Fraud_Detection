@@ -23,6 +23,13 @@ DEBIT_TYPES = frozenset({TransactionType.WITHDRAWAL, TransactionType.LOAN_REPAYM
 OUTGOING_TYPES = DEBIT_TYPES | {TransactionType.TRANSFER}
 
 CREDIT, DEBIT = "credit", "debit"
+# A reversal posts the opposite movement: a deposit is taken back, a withdrawal refunded,
+# and a transfer sent back from the recipient to the sender.
+REVERSAL_TYPES = {
+    TransactionType.DEPOSIT: TransactionType.WITHDRAWAL,
+    TransactionType.WITHDRAWAL: TransactionType.DEPOSIT,
+    TransactionType.TRANSFER: TransactionType.TRANSFER,
+}
 
 
 def direction(txn_type: str, *, is_recipient: bool) -> str:

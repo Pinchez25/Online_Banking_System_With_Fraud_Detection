@@ -98,6 +98,21 @@ class Transaction(models.Model):
         null=True,
         blank=True,
     )
+    reverses = models.OneToOneField(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="reversal",
+        verbose_name=_("Reverses"),
+    )
+    reversal_reason = models.CharField(
+        _("Reversal reason"),
+        max_length=255,
+        blank=True,
+        editable=False,
+    )
     date = models.DateTimeField(
         auto_now_add=True,
         verbose_name=_("Date"),
@@ -131,6 +146,10 @@ class Transaction(models.Model):
                 condition=Q(type=TransactionType.TRANSFER, recipient__isnull=False)
                 | (~Q(type=TransactionType.TRANSFER) & Q(recipient__isnull=True)),
                 name="txn_recipient_iff_transfer",
+            ),
+            models.CheckConstraint(
+                condition=Q(reverses__isnull=True) | ~Q(reversal_reason=""),
+                name="txn_reversal_has_reason",
             ),
         ]
         permissions = [
