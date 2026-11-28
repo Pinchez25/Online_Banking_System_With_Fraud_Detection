@@ -83,6 +83,11 @@ event-driven fraud pipeline first, then waits for staff approval.
   with read-only access and can still receive deposits. Withdrawals, transfers and loan repayments
   are refused, and pending payments touching the account wait under *On hold* in the admin until the
   block is lifted or they are rejected.
+- **Permanent record**: transactions and fraud assessments are never deleted. A Postgres trigger
+  refuses the delete, accounts with ledger history are protected from deletion, and the admin offers
+  no delete. A customer's instruction is never edited; staff only approve or reject it. An approved
+  deposit, withdrawal or transfer is corrected with **Reverse**, which posts the opposite movement
+  linked to the original with a required reason. Both rows stay visible to staff and the customer.
 - **One feature contract** (`fraud/features.py`): training (vectorised over 6.3M PaySim rows) and
   serving (one event against Redis) produce the same raw signals and share the same feature code.
   `fraud.tests.test_parity` asserts they agree exactly.
