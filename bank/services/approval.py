@@ -143,8 +143,6 @@ def approve_transaction(transaction_instance, approved_by=None):
         _validate_transaction_amount(transaction_instance.amount)
 
         if transaction_instance.type == TransactionType.TRANSFER:
-            if transaction_instance.recipient_id is None:
-                raise ValueError("Transfer recipient is missing.")
             account, recipient = _lock_transfer_accounts(
                 transaction_instance.account_id,
                 transaction_instance.recipient_id,

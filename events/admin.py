@@ -31,6 +31,9 @@ class OutboxEventAdmin(ModelAdmin):
     def has_add_permission(self, request):
         return False
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+
     @display(description="State", label={True: "success", False: "warning"})
     def published_badge(self, obj):
         published = obj.published_at is not None

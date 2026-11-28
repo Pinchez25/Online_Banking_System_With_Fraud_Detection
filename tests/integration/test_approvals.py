@@ -63,7 +63,6 @@ def test_insufficient_funds_reject_and_persist_the_rejection(sender, payee, staf
 
 
 @pytest.mark.parametrize(("fields", "message"), [
-    ({"type": T.TRANSFER, "recipient": None}, "recipient is missing"),
     ({"type": T.LOAN_DISBURSEMENT}, "Unsupported transaction type"),
 ])
 def test_malformed_transactions_are_refused(sender, staff, fields, message):

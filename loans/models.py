@@ -30,7 +30,7 @@ class Loan(models.Model):
     status = models.CharField(_("Status"), max_length=10, choices=Status.choices, default=Status.APPLIED)
     applied_at = models.DateTimeField(auto_now_add=True)
     decided_at = models.DateTimeField(null=True, blank=True)
-    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
                                    related_name="+")
     disbursement = models.OneToOneField("bank.Transaction", null=True, blank=True, on_delete=models.PROTECT,
                                         related_name="disbursed_loan")

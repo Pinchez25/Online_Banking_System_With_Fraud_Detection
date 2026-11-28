@@ -111,6 +111,9 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
     actions_row = ["approve_row", "reject_row"]
     actions_detail = ["approve_row", "reject_row"]
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+
     @display(description=_("Status"), ordering="status", label=STATUS_COLOURS)
     def status_badge(self, obj):
         if obj.status == Transaction.Status.PENDING and obj.held_by_block:

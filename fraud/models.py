@@ -44,7 +44,7 @@ class RiskAssessment(models.Model):
         BLOCK = "block", "Block"
 
     transaction = models.OneToOneField(
-        "bank.Transaction", on_delete=models.CASCADE, related_name="risk_assessment",
+        "bank.Transaction", on_delete=models.PROTECT, related_name="risk_assessment",
     )
     decision = models.CharField(max_length=10, choices=Decision.choices)
     risk_score = models.FloatField()
@@ -52,7 +52,7 @@ class RiskAssessment(models.Model):
     rules_score = models.FloatField()
     reasons = models.JSONField(default=list, help_text="Rule hits: code, weight, detail.")
     features = models.JSONField(default=dict, help_text="Feature snapshot used for the decision (audit/replay).")
-    model_version = models.ForeignKey(FraudModelVersion, null=True, blank=True, on_delete=models.SET_NULL)
+    model_version = models.ForeignKey(FraudModelVersion, null=True, blank=True, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
