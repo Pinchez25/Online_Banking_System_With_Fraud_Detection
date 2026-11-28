@@ -59,13 +59,13 @@ class Transaction(models.Model):
     )
     account = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="transactions",
         verbose_name=_("Account"),
     )
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
+        on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="received_transactions",
@@ -89,7 +89,7 @@ class Transaction(models.Model):
     )
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
+        on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="approved_transactions",
@@ -97,6 +97,21 @@ class Transaction(models.Model):
     approved_at = models.DateTimeField(
         null=True,
         blank=True,
+    )
+    reverses = models.OneToOneField(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="reversal",
+        verbose_name=_("Reverses"),
+    )
+    reversal_reason = models.CharField(
+        _("Reversal reason"),
+        max_length=255,
+        blank=True,
+        editable=False,
     )
     date = models.DateTimeField(
         auto_now_add=True,
@@ -126,11 +141,15 @@ class Transaction(models.Model):
                 condition=Q(amount__gt=0),
                 name="txn_amount_positive",
             ),
-            # Only transfers have a recipient. (A transfer's recipient may become NULL
-            # if that account is deleted, so the reverse isn't enforced here.)
+            # A transfer has a recipient; nothing else does.
             models.CheckConstraint(
-                condition=Q(type=TransactionType.TRANSFER) | Q(recipient__isnull=True),
-                name="txn_recipient_only_on_transfers",
+                condition=Q(type=TransactionType.TRANSFER, recipient__isnull=False)
+                | (~Q(type=TransactionType.TRANSFER) & Q(recipient__isnull=True)),
+                name="txn_recipient_iff_transfer",
+            ),
+            models.CheckConstraint(
+                condition=Q(reverses__isnull=True) | ~Q(reversal_reason=""),
+                name="txn_reversal_has_reason",
             ),
         ]
         permissions = [
@@ -170,7 +189,7 @@ class Transaction(models.Model):
         errors = {}
         if transition_error := self._transition_error():
             errors["status"] = transition_error
-        if self.type == TransactionType.TRANSFER and self.recipient_id is None and self._state.adding:
+        if self.type == TransactionType.TRANSFER and self.recipient_id is None:
             errors["recipient"] = "A transfer needs a recipient."
         if self.type != TransactionType.TRANSFER and self.recipient_id is not None:
             errors["recipient"] = f"A {self.get_type_display().lower()} has no recipient; only transfers do."

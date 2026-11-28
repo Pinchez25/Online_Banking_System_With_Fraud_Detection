@@ -1,4 +1,7 @@
+from django import forms
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
@@ -7,15 +10,19 @@ from unfold.admin import ModelAdmin
 from unfold.contrib.filters.admin import ChoicesDropdownFilter, RangeDateTimeFilter, RangeNumericFilter
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
+from unfold.forms import BaseDialogForm
+from unfold.widgets import UnfoldAdminTextInputWidget
 
 from fraud.models import RiskAssessment
 
 from .models import Beneficiary, Card, Notification, Transaction
 from .services.approval import approve_batch, reject_batch
+from .services.reversals import ReversalError, reverse_transaction
 
-HELD = "held"
+HELD, REVERSED = "held", "reversed"
 STATUS_COLOURS = {
     HELD: "danger",
+    REVERSED: "info",
     Transaction.Status.SCREENING: "info",
     Transaction.Status.PENDING: "warning",
     Transaction.Status.APPROVED: "success",
@@ -44,6 +51,16 @@ class HoldFilter(admin.SimpleListFilter):
 
     def queryset(self, request, queryset):
         return queryset.on_hold() if self.value() == "yes" else queryset
+
+
+class ReversalForm(BaseDialogForm):
+    reason = forms.CharField(max_length=255, label=_("Reason"), widget=UnfoldAdminTextInputWidget,
+                             help_text=_("Recorded on the reversal and shown to the customer."))
+
+
+def _go(request, url):
+    """Redirect, including out of an htmx dialog."""
+    return HttpResponse(headers={"HX-Redirect": url}) if request.headers.get("HX-Request") else redirect(url)
 
 
 class TransactionApprovalMixin:
@@ -105,17 +122,33 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
     )
     list_filter_submit = True
     search_fields = ("transaction_id", "account__username", "account__email", "recipient__username", "recipient__email")
-    readonly_fields = ("transaction_id", "date", "approved_at", "approved_by", "risk_summary")
-    list_select_related = ("account", "recipient", "approved_by", "risk_assessment")
+    readonly_fields = ("transaction_id", "date", "approved_at", "approved_by", "correction", "risk_summary")
+    list_select_related = ("account", "recipient", "approved_by", "risk_assessment", "reversal")
     actions = ["approve_selected_transactions", "reject_selected_transactions"]
     actions_row = ["approve_row", "reject_row"]
-    actions_detail = ["approve_row", "reject_row"]
+    actions_detail = ["approve_row", "reject_row", "reverse_row"]
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_approve_permission(self, request, obj=None):
+        return request.user.can_approve_transactions()
 
     @display(description=_("Status"), ordering="status", label=STATUS_COLOURS)
     def status_badge(self, obj):
         if obj.status == Transaction.Status.PENDING and obj.held_by_block:
             return HELD, _("On hold")
+        if hasattr(obj, "reversal"):
+            return REVERSED, _("Reversed")
         return obj.status, obj.get_status_display()
+
+    @display(description=_("Correction"))
+    def correction(self, obj):
+        if obj.reverses_id:
+            return f"Reverses {obj.reverses.transaction_id}: {obj.reversal_reason}"
+        if hasattr(obj, "reversal"):
+            return f"Reversed by {obj.reversal.transaction_id}: {obj.reversal.reversal_reason}"
+        return "—"
 
     @display(description=_("Risk"), ordering="risk_assessment__risk_score", label=DECISION_COLOURS)
     def risk_badge(self, obj):
@@ -134,10 +167,11 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
         return f"{assessment.get_decision_display()} (risk {assessment.risk_score:.3f}, {model}): {reasons}"
 
     def get_readonly_fields(self, request, obj=None):
-        readonly = list(self.readonly_fields)
-        if obj and obj.status != Transaction.Status.PENDING:
-            return readonly + ["account", "recipient", "type", "amount", "status"]
-        return readonly
+        """A customer's instruction is never edited: staff only decide it, and only while it is pending."""
+        if obj is None:
+            return self.readonly_fields
+        decided = obj.status != Transaction.Status.PENDING
+        return (*self.readonly_fields, "account", "recipient", "type", "amount", *(("status",) if decided else ()))
 
     @admin.action(description=_("Approve selected transactions"))
     def approve_selected_transactions(self, request, queryset):
@@ -156,6 +190,24 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
     def reject_row(self, request, object_id):
         self._reject(request, Transaction.objects.filter(pk=object_id))
         return redirect(request.headers.get("referer") or reverse("admin:bank_transaction_changelist"))
+
+    @action(description=_("Reverse"), url_path="reverse", icon="undo", variant=ActionVariant.WARNING,
+            permissions=["approve"], dialog={
+                "title": _("Reverse this transaction"),
+                "description": _("Posts the opposite movement, linked to this one. Both stay on the record."),
+                "form_class": ReversalForm,
+                "form_submit_text": _("Reverse"),
+            })
+    def reverse_row(self, request, form, object_id):
+        original = Transaction.objects.get(pk=object_id)
+        try:
+            reversal = reverse_transaction(original, reversed_by=request.user, reason=form.cleaned_data["reason"])
+        except (ReversalError, PermissionDenied) as error:
+            self.message_user(request, f"{original.transaction_id} was not reversed: {error}", messages.WARNING)
+        else:
+            self.message_user(request, f"{original.transaction_id} was reversed by {reversal.transaction_id}.",
+                              messages.SUCCESS)
+        return _go(request, reverse("admin:bank_transaction_change", args=[object_id]))
 
     def get_form(self, request, obj=None, **kwargs):
         form = super().get_form(request, obj, **kwargs)

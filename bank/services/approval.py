@@ -48,43 +48,14 @@ def _validate_transaction_amount(amount):
         raise ValueError("Transaction amount must be greater than zero.")
 
 
-def _lock_account(account_id):
-    """Lock and return an account row."""
+def lock_accounts(*account_ids) -> list[Account]:
+    """Lock accounts in primary-key order, so payments between the same accounts in
+    opposite directions cannot deadlock. Returns them in the order given."""
+    locked = {a.pk: a for a in Account.objects.select_for_update().filter(pk__in=account_ids).order_by("pk")}
     try:
-        return (
-            Account.objects
-            .select_for_update()
-            .get(pk=account_id)
-        )
-    except Account.DoesNotExist:
-        raise ValueError(
-            "The account associated with this transaction no longer exists."
-        ) from None
-
-
-def _lock_transfer_accounts(sender_id, recipient_id):
-    """Lock transfer accounts in deterministic primary-key order."""
-    if sender_id == recipient_id:
-        raise ValueError("An account cannot transfer funds to itself.")
-
-    locked_accounts = {}
-
-    for account_id in sorted((sender_id, recipient_id)):
-        try:
-            locked_accounts[account_id] = (
-                Account.objects
-                .select_for_update()
-                .get(pk=account_id)
-            )
-        except Account.DoesNotExist:
-            raise ValueError(
-                "The transfer account no longer exists."
-            ) from None
-
-    return (
-        locked_accounts[sender_id],
-        locked_accounts[recipient_id],
-    )
+        return [locked[account_id] for account_id in account_ids]
+    except KeyError:
+        raise ValueError("The account associated with this transaction no longer exists.") from None
 
 
 def _reject_transaction(transaction_instance, message):
@@ -105,9 +76,7 @@ def approve_transaction(transaction_instance, approved_by=None):
     The transaction row is locked first to prevent concurrent approval of the
     same transaction.
 
-    For transfers, sender and recipient accounts are locked individually in
-    deterministic primary-key order to prevent deadlocks when simultaneous
-    transfers occur in opposite directions.
+    Accounts are locked through lock_accounts, in primary-key order.
 
     Insufficient-funds transactions are persisted as REJECTED before the
     corresponding ValueError is raised. Payments held by a blocked account
@@ -143,15 +112,12 @@ def approve_transaction(transaction_instance, approved_by=None):
         _validate_transaction_amount(transaction_instance.amount)
 
         if transaction_instance.type == TransactionType.TRANSFER:
-            if transaction_instance.recipient_id is None:
-                raise ValueError("Transfer recipient is missing.")
-            account, recipient = _lock_transfer_accounts(
-                transaction_instance.account_id,
-                transaction_instance.recipient_id,
-            )
+            if transaction_instance.recipient_id == transaction_instance.account_id:
+                raise ValueError("An account cannot transfer funds to itself.")
+            account, recipient = lock_accounts(transaction_instance.account_id, transaction_instance.recipient_id)
             transaction_instance.account, transaction_instance.recipient = account, recipient
         else:
-            account = _lock_account(transaction_instance.account_id)
+            [account] = lock_accounts(transaction_instance.account_id)
             transaction_instance.account = account
 
         if transaction_instance.held_by_block:
