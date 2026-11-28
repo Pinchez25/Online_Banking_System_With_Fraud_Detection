@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Account, Profile
-from bank.models import Beneficiary, Card, Notification, Transaction
+from bank.models import HELD_BY_BLOCK, Beneficiary, Card, Notification, Transaction
 from events.models import OutboxEvent
 from fraud.models import FraudModelVersion, RiskAssessment
 from institution.services import format_money, institution_name
@@ -40,6 +40,7 @@ def _compute_badge_counts() -> dict[str, int]:
     transactions = Transaction.objects.aggregate(
         pending=Count("pk", filter=Q(status=PENDING)),
         in_review=Count("pk", filter=Q(status=PENDING, risk_assessment__decision=RiskAssessment.Decision.REVIEW)),
+        held=Count("pk", filter=Q(HELD_BY_BLOCK, status=PENDING)),
     )
     accounts = Account.objects.aggregate(
         blocked=Count("pk", filter=Q(is_blocked=True)),
@@ -67,6 +68,10 @@ def pending_badge(request):
 
 def review_badge(request):
     return _badge("in_review")
+
+
+def held_badge(request):
+    return _badge("held")
 
 
 def blocked_badge(request):
@@ -106,6 +111,7 @@ def navigation(request) -> list[dict]:
         ("Overview", [{"title": "Dashboard", "icon": "dashboard", "link": reverse("admin:index")}]),
         ("Banking", [
             item("Approval queue", "pending_actions", Transaction, badge="pending_badge", status__exact=PENDING),
+            item("On hold", "front_hand", Transaction, badge="held_badge", badge_variant="danger", held="yes"),
             item("All transactions", "receipt_long", Transaction),
             item("Cards", "credit_card", Card),
             item("Beneficiaries", "contacts", Beneficiary),

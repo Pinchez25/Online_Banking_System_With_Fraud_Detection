@@ -48,6 +48,7 @@ def test_every_changelist_and_change_page_renders(staff_client, customer, review
 
 @pytest.mark.parametrize(("model", "query"), [
     ("bank_transaction", "status__exact=pending"),
+    ("bank_transaction", "held=yes"),
     ("fraud_riskassessment", "decision__exact=review&transaction__status__exact=pending"),
     ("accounts_account", "is_blocked__exact=1"),
     ("events_outboxevent", "published=no"),
@@ -95,6 +96,6 @@ class TestSidebar:
         with django_assert_num_queries(4):
             admin_ui.pending_badge(request)
         with django_assert_num_queries(0):
-            for badge in (admin_ui.review_badge, admin_ui.blocked_badge, admin_ui.outbox_badge,
+            for badge in (admin_ui.review_badge, admin_ui.held_badge, admin_ui.blocked_badge, admin_ui.outbox_badge,
                           admin_ui.applications_badge, admin_ui.loan_applications_badge):
                 badge(request)

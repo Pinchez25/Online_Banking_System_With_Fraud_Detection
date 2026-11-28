@@ -10,7 +10,13 @@ from django.urls import reverse
 from accounts.policies import SelfApprovalError
 from bank.ledger import TransactionType as T
 from bank.models import StatusTransitionError, Transaction
-from bank.services.approval import _lock_account, approve_batch, approve_transaction, reject_batch
+from bank.services.approval import (
+    TransactionOnHoldError,
+    _lock_account,
+    approve_batch,
+    approve_transaction,
+    reject_batch,
+)
 from bank.services.onboarding import approve_application
 from loans.services import apply_for_loan, approve_loan
 from tests.factories import AccountFactory, TransactionFactory
@@ -127,6 +133,46 @@ class TestBatches:
     def test_batches_need_permission(self, sender, decide):
         with pytest.raises(PermissionDenied):
             decide(Transaction.objects.all(), approved_by=AccountFactory(is_staff=False))
+
+
+class TestFraudHold:
+    @pytest.mark.parametrize(("txn_type", "blocked"), [(T.WITHDRAWAL, "sender"), (T.TRANSFER, "sender"),
+                                                       (T.TRANSFER, "payee")])
+    def test_payments_touching_a_blocked_account_stay_pending(self, request, staff, txn_type, blocked):
+        sender, payee = request.getfixturevalue("sender"), request.getfixturevalue("payee")
+        type(sender).objects.filter(pk=request.getfixturevalue(blocked).pk).update(is_blocked=True)
+        txn = TransactionFactory(account=sender, type=txn_type, recipient=payee if txn_type == T.TRANSFER else None)
+        with pytest.raises(TransactionOnHoldError):
+            approve_transaction(txn, approved_by=staff)
+        assert Transaction.objects.get(pk=txn.pk).status == S.PENDING
+        assert balances(sender, payee) == [Decimal("1000"), Decimal("500")]
+        assert list(Transaction.objects.on_hold()) == [txn]
+
+    def test_a_blocked_account_can_still_receive_its_own_deposit(self, staff):
+        account = AccountFactory(is_blocked=True)
+        txn = TransactionFactory(account=account, type=T.DEPOSIT)
+        assert not Transaction.objects.on_hold().exists()
+        assert approve_transaction(txn, approved_by=staff).status == S.APPROVED
+
+    def test_lifting_the_block_releases_the_payment(self, sender, staff):
+        txn = TransactionFactory(account=sender, type=T.WITHDRAWAL)
+        type(sender).objects.filter(pk=sender.pk).update(is_blocked=True)
+        result = approve_batch(Transaction.objects.all(), approved_by=staff)
+        assert result.approved_count == 0 and "On hold" in result.errors[0][1]
+        type(sender).objects.filter(pk=sender.pk).update(is_blocked=False)
+        assert approve_transaction(txn, approved_by=staff).status == S.APPROVED
+
+    def test_confirmed_fraud_is_cleared_by_rejecting(self, staff):
+        txn = TransactionFactory(account=AccountFactory(is_blocked=True), type=T.WITHDRAWAL)
+        assert reject_batch(Transaction.objects.on_hold(), approved_by=staff) == 1
+        assert Transaction.objects.get(pk=txn.pk).status == S.REJECTED
+
+    def test_the_admin_marks_and_filters_held_payments(self, staff_client):
+        held = TransactionFactory(account=AccountFactory(is_blocked=True), type=T.WITHDRAWAL)
+        TransactionFactory()
+        response = staff_client.get(reverse("admin:bank_transaction_changelist") + "?held=yes")
+        assert list(response.context["cl"].queryset) == [held]
+        assert "On hold" in response.content.decode()
 
 
 class TestStatusGraphInTheDatabase:
