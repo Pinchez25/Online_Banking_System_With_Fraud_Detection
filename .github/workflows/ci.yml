@@ -159,6 +159,8 @@ jobs:
           nohup uv run bank_manage run_consumer bank-screening > logs/bank-screening.log 2>&1 &
       - name: Smoke test the pipeline
         run: uv run bank_manage smoke_pipeline --timeout 90
+      - name: Simulate a mule cash-out (blocked by rules, no model)
+        run: uv run bank_manage simulate_fraud mule --timeout 90
       - name: Upload process logs
         if: failure()
         uses: actions/upload-artifact@v7

@@ -139,6 +139,24 @@ uv run bank_manage rebuild_fraud_profiles       # rebuild Redis profiles from th
 Thresholds come from validation data: *review* maximises F2 (recall-weighted) and *block* is the
 lowest score with at least 97% precision. Metrics are reported on an untouched, out-of-time test split.
 
+## Development Data and Fraud Simulation
+
+With `DEBUG` on, starting the web server (`gunicorn` or `honcho start`) migrates the database and
+seeds five customers: four open accounts with balances, cards and beneficiaries, and one pending
+application. Run `uv run bank_manage seed_dev_data` to seed manually; it is idempotent. Every
+seeded user's password is `Passw0rd!dev` (e.g. `amina@example.com`).
+
+To watch a fraudulent transaction get blocked, run a scenario through the real screening pipeline:
+
+```bash
+uv run bank_manage simulate_fraud takeover   # whole balance to a new empty account: flagged by the model
+uv run bank_manage simulate_fraud mule       # mule cash-out: flagged by behavioural rules alone, no model needed
+```
+
+Add `--in-process` to screen without Kafka and the workers running. The command prints the decision,
+risk and model scores and the rules that fired, then the victim's credentials so you can sign in and
+see the blocked account.
+
 ## Exploring the Model
 
 `notebooks/fraud_training.py` is a [marimo](https://marimo.io) notebook that walks through training

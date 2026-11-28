@@ -1,4 +1,3 @@
-import joblib
 import numpy as np
 import pandas as pd
 import pytest
@@ -8,35 +7,19 @@ from bank.services.onboarding import approve_application
 from events.contracts import TransactionRequested
 from fraud.features import MODEL_FEATURES
 from fraud.profiles import ProfileStore
-from fraud.registry import ActiveModelProvider, _load_artifact
+from fraud.registry import ActiveModelProvider
 from fraud.services import rebuild_profiles
 from tests.factories import AccountFactory, FraudModelVersionFactory, TransactionFactory
 
 pytestmark = pytest.mark.django_db
 
 
-class ConstantModel:
-    def predict_proba(self, frame):
-        return np.tile([0.25, 0.75], (len(frame), 1))
-
-
-@pytest.fixture
-def artifacts(settings, tmp_path):
-    run = tmp_path / "runs" / "r1"
-    run.mkdir(parents=True)
-    joblib.dump({"model": ConstantModel()}, run / "model.joblib")
-    settings.FRAUD = {**settings.FRAUD, "ARTIFACTS_DIR": tmp_path}
-    _load_artifact.cache_clear()
-    yield tmp_path
-    _load_artifact.cache_clear()
-
-
 def provider():
     return ActiveModelProvider(ttl_seconds=0)()
 
 
-def test_relative_artifact_paths_resolve_against_the_artifacts_dir(artifacts):
-    version = FraudModelVersionFactory(artifact_path="runs/r1/model.joblib")
+def test_relative_artifact_paths_resolve_against_the_artifacts_dir(artifacts, active_model):
+    version = active_model(0.75)
     loaded = provider()
     assert version.artifact_file == artifacts / "runs/r1/model.joblib"
     assert loaded.version == version
