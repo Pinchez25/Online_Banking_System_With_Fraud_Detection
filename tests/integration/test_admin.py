@@ -15,6 +15,7 @@ from tests.factories import (
     NotificationFactory,
     OutboxEventFactory,
     RiskAssessmentFactory,
+    TransactionFactory,
 )
 
 pytestmark = pytest.mark.django_db
@@ -34,6 +35,17 @@ def test_dashboard_shows_kpis_the_review_queue_and_the_active_model(staff_client
     assert response.context["kpis"][0]["value"] == 1
 
 
+def test_the_approval_queue_leaves_out_payments_on_hold(staff_client, staff, review):
+    TransactionFactory(account=AccountFactory(is_blocked=True), type=Transaction.Type.WITHDRAWAL)
+    request = RequestFactory().get("/admin/")
+    request.user = staff
+    queue = next(item["link"] for group in admin_ui.navigation(request) for item in group["items"]
+                 if item["title"] == "Approval queue")
+    response = staff_client.get(queue)
+    assert list(response.context["cl"].queryset) == [review.transaction]
+    assert admin_ui.badge_counts()["awaiting"] == 1 and admin_ui.badge_counts()["held"] == 1
+
+
 def test_every_changelist_and_change_page_renders(staff_client, customer, review):
     objects = [review.transaction, review, FraudModelVersionFactory(), customer, customer.profile,
                NotificationFactory(recipient=customer), OutboxEventFactory(), Card.objects.get(account=customer),
@@ -47,7 +59,7 @@ def test_every_changelist_and_change_page_renders(staff_client, customer, review
 
 
 @pytest.mark.parametrize(("model", "query"), [
-    ("bank_transaction", "status__exact=pending"),
+    ("bank_transaction", "status__exact=pending&held=no"),
     ("bank_transaction", "held=yes"),
     ("fraud_riskassessment", "decision__exact=review&transaction__status__exact=pending"),
     ("accounts_account", "is_blocked__exact=1"),
@@ -94,7 +106,7 @@ class TestSidebar:
     def test_badge_counts_are_computed_once_and_cached(self, request_for, staff, django_assert_num_queries):
         request = request_for(staff)
         with django_assert_num_queries(4):
-            admin_ui.pending_badge(request)
+            admin_ui.awaiting_badge(request)
         with django_assert_num_queries(0):
             for badge in (admin_ui.review_badge, admin_ui.held_badge, admin_ui.blocked_badge, admin_ui.outbox_badge,
                           admin_ui.applications_badge, admin_ui.loan_applications_badge):

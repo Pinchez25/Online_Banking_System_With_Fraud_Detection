@@ -25,6 +25,7 @@ CHART_DAYS = 14
 REVIEW_QUEUE_SIZE = 8
 
 PENDING, SCREENING = Transaction.Status.PENDING, Transaction.Status.SCREENING
+APPROVAL_QUEUE = {"status__exact": PENDING, "held": "no"}
 OPEN_REVIEW = Q(transaction__status=PENDING, decision=RiskAssessment.Decision.REVIEW)
 
 
@@ -38,7 +39,7 @@ def _changelist(model, **filters) -> str:
 
 def _compute_badge_counts() -> dict[str, int]:
     transactions = Transaction.objects.aggregate(
-        pending=Count("pk", filter=Q(status=PENDING)),
+        awaiting=Count("pk", filter=Q(status=PENDING)),
         in_review=Count("pk", filter=Q(status=PENDING, risk_assessment__decision=RiskAssessment.Decision.REVIEW)),
         held=Count("pk", filter=Q(HELD_BY_BLOCK, status=PENDING)),
     )
@@ -46,6 +47,7 @@ def _compute_badge_counts() -> dict[str, int]:
         blocked=Count("pk", filter=Q(is_blocked=True)),
         applications=Count("pk", filter=Q(status=Account.Status.PENDING, is_staff=False)),
     )
+    transactions["awaiting"] -= transactions["held"]  # held payments wait under On hold, not in the queue
     return {
         **transactions,
         **accounts,
@@ -62,8 +64,8 @@ def _badge(key: str) -> str:
     return str(badge_counts()[key] or "")
 
 
-def pending_badge(request):
-    return _badge("pending")
+def awaiting_badge(request):
+    return _badge("awaiting")
 
 
 def review_badge(request):
@@ -110,7 +112,7 @@ def navigation(request) -> list[dict]:
     groups = [
         ("Overview", [{"title": "Dashboard", "icon": "dashboard", "link": reverse("admin:index")}]),
         ("Banking", [
-            item("Approval queue", "pending_actions", Transaction, badge="pending_badge", status__exact=PENDING),
+            item("Approval queue", "pending_actions", Transaction, badge="awaiting_badge", **APPROVAL_QUEUE),
             item("On hold", "front_hand", Transaction, badge="held_badge", badge_variant="danger", held="yes"),
             item("All transactions", "receipt_long", Transaction),
             item("Cards", "credit_card", Card),
@@ -159,7 +161,7 @@ def _kpis(today_start) -> list[dict]:
     )
     block_rate = today["blocked"] / today["total"] if today["total"] else 0
     return [
-        {"title": "Awaiting approval", "value": counts["pending"], "href": _changelist(Transaction, status__exact=PENDING),
+        {"title": "Awaiting approval", "value": counts["awaiting"], "href": _changelist(Transaction, **APPROVAL_QUEUE),
          "footer": f"{today['screening']} still in fraud screening"},
         {"title": "Manual review", "value": counts["in_review"],
          "href": _changelist(RiskAssessment, decision__exact="review", transaction__status__exact=PENDING),

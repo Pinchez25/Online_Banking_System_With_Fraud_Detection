@@ -15,7 +15,7 @@ from unfold.widgets import UnfoldAdminTextInputWidget
 
 from fraud.models import RiskAssessment
 
-from .models import Beneficiary, Card, Notification, Transaction
+from .models import HELD_BY_BLOCK, Beneficiary, Card, Notification, Transaction
 from .services.approval import approve_batch, reject_batch
 from .services.reversals import ReversalError, reverse_transaction
 
@@ -47,10 +47,14 @@ class HoldFilter(admin.SimpleListFilter):
     parameter_name = HELD
 
     def lookups(self, request, model_admin):
-        return [("yes", _("On hold"))]
+        return [("yes", _("On hold")), ("no", _("Not on hold"))]
 
     def queryset(self, request, queryset):
-        return queryset.on_hold() if self.value() == "yes" else queryset
+        if self.value() == "yes":
+            return queryset.on_hold()
+        if self.value() == "no":
+            return queryset.exclude(HELD_BY_BLOCK)
+        return queryset
 
 
 class ReversalForm(BaseDialogForm):
