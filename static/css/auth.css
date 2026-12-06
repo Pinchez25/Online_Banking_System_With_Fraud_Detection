@@ -38,6 +38,7 @@
 }
 
 .auth__card { width: 100%; max-width: 380px; }
+.auth__card .language-switcher { margin-top: 24px; }
 
 @media (max-width: 860px) {
     .auth { grid-template-columns: 1fr; }
