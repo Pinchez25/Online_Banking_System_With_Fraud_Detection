@@ -65,8 +65,8 @@ class TestNotifications:
         message.refresh_from_db()
         assert alert.read_at and message.read_at is None
 
-    def test_notification_center_lists_only_own_notifications(self, customer_client, customer, other):
+    def test_notification_centre_lists_only_own_notifications(self, customer_client, customer, other):
         NotificationFactory(recipient=customer, title="Welcome aboard")
         NotificationFactory(recipient=other, title="Private message")
-        page = customer_client.get(reverse("bank:notification-center")).content.decode()
+        page = customer_client.get(reverse("bank:notification-centre")).content.decode()
         assert "Welcome aboard" in page and "Private message" not in page

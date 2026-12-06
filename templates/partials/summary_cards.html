@@ -1,43 +1,45 @@
-{% load money %}
-<section class="cards" aria-label="Account summary">
+{% load i18n money %}
+{% translate "Pending" as pending_label %}
+{% translate "Not provided" as not_provided_label %}
+<section class="cards" aria-label="{% translate 'Account summary' %}">
     <article class="card card--accent">
-        <p class="card__label">Total balance</p>
+        <p class="card__label">{% translate "Total balance" %}</p>
         <p class="card__figure">{{ user.bank_balances|money }}</p>
         {% if summary.change_percent is not None %}
             <p class="card__sub {% if summary.change_percent >= 0 %}card__sub--up{% else %}card__sub--down{% endif %}">
-                {% if summary.change_percent >= 0 %}▲{% else %}▼{% endif %} {{ summary.change_percent|floatformat:1 }}% this month
+                {% if summary.change_percent >= 0 %}▲{% else %}▼{% endif %} {{ summary.change_percent|floatformat:1 }}% {% translate "this month" %}
             </p>
         {% else %}
-            <p class="card__sub">{% if account_open %}No change this month{% else %}Opens after approval{% endif %}</p>
+            <p class="card__sub">{% if account_open %}{% translate "No change this month" %}{% else %}{% translate "Opens after approval" %}{% endif %}</p>
         {% endif %}
     </article>
 
     <article class="card">
-        <p class="card__label">Account number</p>
-        <p class="card__figure card__figure--mono">{{ user.account_number|default:"Pending" }}</p>
-        <p class="card__sub">{{ user.get_account_type_display }} account</p>
+        <p class="card__label">{% translate "Account number" %}</p>
+        <p class="card__figure card__figure--mono">{{ user.account_number|default:pending_label }}</p>
+        <p class="card__sub">{{ user.get_account_type_display }} {% translate "account" %}</p>
     </article>
 
     <article class="card">
-        <p class="card__label">Awaiting approval</p>
+        <p class="card__label">{% translate "Awaiting approval" %}</p>
         <p class="card__figure">{{ summary.open_requests_total|default:0|money }}</p>
-        <p class="card__sub">{{ summary.open_requests|default:0 }} request{{ summary.open_requests|default:0|pluralize }} in screening or review</p>
+        <p class="card__sub">{% blocktranslate with total=summary.open_requests|default:0 %}{{ total }} requests in screening or review{% endblocktranslate %}</p>
     </article>
 
     <article class="card">
-        <p class="card__label">Loans outstanding</p>
+        <p class="card__label">{% translate "Loans outstanding" %}</p>
         <p class="card__figure">{% if loan.status == "active" %}{{ loan.outstanding|money }}{% else %}{{ 0|money }}{% endif %}</p>
         <p class="card__sub">
-            {% if loan_due %}Next instalment {{ loan_due|date:"j M Y" }}
-            {% elif loan.status == "applied" %}Application under review
-            {% else %}No active loan{% endif %}
+            {% if loan_due %}{% blocktranslate with due_date=loan_due|date:"j M Y" %}Next instalment {{ due_date }}{% endblocktranslate %}
+            {% elif loan.status == "applied" %}{% translate "Application under review" %}
+            {% else %}{% translate "No active loan" %}{% endif %}
         </p>
     </article>
 
     <article class="card">
-        <p class="card__label">National ID</p>
-        <p class="card__figure card__figure--mono">{{ user.national_id|default:"Not provided" }}</p>
-        {% if account_open %}<p class="card__sub card__sub--verified">✓ Verified</p>
-        {% else %}<p class="card__sub">Verification pending</p>{% endif %}
+        <p class="card__label">{% translate "National ID" %}</p>
+        <p class="card__figure card__figure--mono">{{ user.national_id|default:not_provided_label }}</p>
+        {% if account_open %}<p class="card__sub card__sub--verified">✓ {% translate "Verified" %}</p>
+        {% else %}<p class="card__sub">{% translate "Verification pending" %}</p>{% endif %}
     </article>
 </section>

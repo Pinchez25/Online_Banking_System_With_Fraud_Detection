@@ -1,11 +1,12 @@
+{% load i18n %}
 {% if page_obj.paginator.num_pages > 1 %}
-<nav class="pagination" aria-label="Pagination">
+<nav class="pagination" aria-label="{% translate 'Pagination' %}">
     {% if page_obj.has_previous %}
-        <a class="btn btn--ghost" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+        <a class="btn btn--ghost" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">{% translate "Previous" %}</a>
     {% endif %}
-    <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} result{{ page_obj.paginator.count|pluralize }}</span>
+    <span>{% blocktranslate with page=page_obj.number pages=page_obj.paginator.num_pages count result_count=page_obj.paginator.count %}Page {{ page }} of {{ pages }} · {{ result_count }} result{% plural %}Page {{ page }} of {{ pages }} · {{ result_count }} results{% endblocktranslate %}</span>
     {% if page_obj.has_next %}
-        <a class="btn btn--ghost" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+        <a class="btn btn--ghost" href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.next_page_number }}">{% translate "Next" %}</a>
     {% endif %}
 </nav>
 {% endif %}

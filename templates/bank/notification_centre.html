@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Notifications" %}{% endblock %}
+
+{% block content %}
+<section class="notification-centre">
+    <header class="notification-centre__header">
+        <div>
+            <h1>{% translate "Notifications" %}</h1>
+            <p>{% translate "Account alerts and messages from" %} {{ institution.name }}.</p>
+        </div>
+        <form method="post" action="{% url 'bank:notifications-read-all' %}">
+            {% csrf_token %}
+            {% if active_notification_kind %}<input type="hidden" name="kind" value="{{ active_notification_kind }}">{% endif %}
+            <button class="btn btn--ghost" type="submit">{% translate "Mark all read" %}</button>
+        </form>
+    </header>
+
+    <nav class="notification-centre__filters" aria-label="{% translate 'Notification type' %}">
+        <a href="{% url 'bank:notification-centre' %}" {% if not active_notification_kind %}aria-current="page"{% endif %}>{% translate "All" %}</a>
+        <a href="{% url 'bank:notification-centre' %}?kind=alert" {% if active_notification_kind == "alert" %}aria-current="page"{% endif %}>{% translate "Alerts" %}</a>
+        <a href="{% url 'bank:notification-centre' %}?kind=message" {% if active_notification_kind == "message" %}aria-current="page"{% endif %}>{% translate "Messages" %}</a>
+    </nav>
+
+    <ul class="notification-centre__list">
+        {% for notification in notifications %}
+        <li class="notification-centre__item{% if not notification.read_at %} is-unread{% endif %}">
+            <div class="notification-centre__copy">
+                <div class="notification-centre__title-row">
+                    <h2>{{ notification.title }}</h2>
+                    <span>{{ notification.get_kind_display }}</span>
+                </div>
+                <p>{{ notification.body|linebreaksbr }}</p>
+                <time datetime="{{ notification.created_at|date:'c' }}">{{ notification.created_at|date:"j M Y, H:i" }}</time>
+            </div>
+            {% if not notification.read_at %}
+            <form method="post" action="{% url 'bank:notification-read' notification.pk %}">
+                {% csrf_token %}
+                <button class="btn btn--ghost" type="submit">{% translate "Mark read" %}</button>
+            </form>
+            {% endif %}
+        </li>
+        {% empty %}
+        <li class="notification-centre__empty">{% translate "No notifications to show." %}</li>
+        {% endfor %}
+    </ul>
+
+    {% if is_paginated %}
+    <nav class="notification-centre__pagination" aria-label="{% translate 'Pagination' %}">
+        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}{% if active_notification_kind %}&amp;kind={{ active_notification_kind }}{% endif %}">{% translate "Previous" %}</a>{% endif %}
+        <span>{% blocktranslate with page=page_obj.number pages=page_obj.paginator.num_pages %}Page {{ page }} of {{ pages }}{% endblocktranslate %}</span>
+        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}{% if active_notification_kind %}&amp;kind={{ active_notification_kind }}{% endif %}">{% translate "Next" %}</a>{% endif %}
+    </nav>
+    {% endif %}
+</section>
+{% endblock %}

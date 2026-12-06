@@ -1,55 +1,58 @@
 {% extends "base.html" %}
+{% load i18n %}
 
-{% block title %}Profile{% endblock %}
+{% block title %}{% translate "Profile" %}{% endblock %}
 
 {% block content %}
+    {% translate "N/A" as not_available %}
+    {% translate "Not provided" as not_provided %}
     <div class="profile-head">
         <span class="profile-head__avatar">{% if profile.first_name or profile.last_name %}{{ profile.first_name|first|upper }}{{ profile.last_name|first|upper }}{% else %}{{ account.username|first|upper }}{% endif %}</span>
         <div class="profile-head__info">
-            <h2>{% if profile.first_name or profile.last_name %}{{ profile.first_name }}{% if profile.first_name and profile.last_name %} {% endif %}{{ profile.last_name }}{% else %}N/A{% endif %}</h2>
-            <p>{{ account.email|default:"N/A" }} · Customer since {{ account.date_joined|date:"Y" }}</p>
+            <h2>{% if profile.first_name or profile.last_name %}{{ profile.first_name }}{% if profile.first_name and profile.last_name %} {% endif %}{{ profile.last_name }}{% else %}{{ not_available }}{% endif %}</h2>
+            <p>{{ account.email|default:not_available }} · {% blocktranslate with year=account.date_joined|date:"Y" %}Customer since {{ year }}{% endblocktranslate %}</p>
         </div>
         <div class="profile-head__actions">
-            <a href="{% url 'accounts:profile-update' %}" class="btn btn--primary"><span class="icon" data-icon="edit"></span> Edit profile</a>
-            <a href="{% url 'accounts:account-update' %}" class="btn btn--ghost">Edit account details</a>
+            <a href="{% url 'accounts:profile-update' %}" class="btn btn--primary"><span class="icon" data-icon="edit"></span> {% translate "Edit profile" %}</a>
+            <a href="{% url 'accounts:account-update' %}" class="btn btn--ghost">{% translate "Edit account details" %}</a>
         </div>
     </div>
 
     <section class="panel mb-16">
         <div class="panel__head panel__head--tight">
-            <h2>Personal details</h2>
+            <h2>{% translate "Personal details" %}</h2>
         </div>
         <dl class="detail-grid">
             <div class="detail-item">
-                <dt>Full name</dt>
-                <dd>{% if profile.first_name or profile.last_name %}{{ profile.first_name }}{% if profile.first_name and profile.last_name %} {% endif %}{{ profile.last_name }}{% else %}N/A{% endif %}</dd>
+                <dt>{% translate "Full name" %}</dt>
+                <dd>{% if profile.first_name or profile.last_name %}{{ profile.first_name }}{% if profile.first_name and profile.last_name %} {% endif %}{{ profile.last_name }}{% else %}{{ not_available }}{% endif %}</dd>
             </div>
             <div class="detail-item">
                 <dt>Email</dt>
-                <dd>{{ account.email|default:"N/A" }}</dd>
+                <dd>{{ account.email|default:not_available }}</dd>
             </div>
             <div class="detail-item">
-                <dt>Phone number</dt>
-                <dd class="is-mono">{{ profile.phone_number|default:"N/A" }}</dd>
+                <dt>{% translate "Phone number" %}</dt>
+                <dd class="is-mono">{{ profile.phone_number|default:not_available }}</dd>
             </div>
             <div class="detail-item">
                 <dt>National ID</dt>
-                <dd class="is-mono">{{ account.national_id|default:"N/A" }}</dd>
+                <dd class="is-mono">{{ account.national_id|default:not_available }}</dd>
             </div>
             <div class="detail-item">
-                <dt>Residential address</dt>
-                <dd>{% if profile.address or profile.city %}{{ profile.address }}{% if profile.address and profile.city %}, {% endif %}{{ profile.city }}{% else %}Not provided{% endif %}</dd>
+                <dt>{% translate "Residential address" %}</dt>
+                <dd>{% if profile.address or profile.city %}{{ profile.address }}{% if profile.address and profile.city %}, {% endif %}{{ profile.city }}{% else %}{{ not_provided }}{% endif %}</dd>
             </div>
             <div class="detail-item">
-                <dt>Postal code</dt>
-                <dd>{{ profile.postal_code|default:"N/A" }}</dd>
+                <dt>{% translate "Postal code" %}</dt>
+                <dd>{{ profile.postal_code|default:not_available }}</dd>
             </div>
         </dl>
     </section>
 
     <section class="panel mb-16">
         <div class="panel__head panel__head--tight">
-            <h2>Next of kin</h2>
+            <h2>{% translate "Next of kin" %}</h2>
         </div>
         <dl class="detail-grid">
             {% for kin in profile.next_of_kin.all %}
@@ -59,8 +62,8 @@
                 </div>
             {% empty %}
                 <div class="detail-item">
-                    <dt>Next of kin</dt>
-                    <dd>Not provided</dd>
+                    <dt>{% translate "Next of kin" %}</dt>
+                    <dd>{{ not_provided }}</dd>
                 </div>
             {% endfor %}
         </dl>
@@ -68,9 +71,9 @@
 
     <section class="danger-zone">
         <div>
-            <strong>Deactivate your account</strong>
-            <p>You will no longer be able to sign in. Your account and banking records will be retained.</p>
+            <strong>{% translate "Deactivate your account" %}</strong>
+            <p>{% translate "You will no longer be able to sign in. Your account and banking records will be retained." %}</p>
         </div>
-        <a href="{% url 'accounts:account-deactivate' %}" class="btn btn--danger">Deactivate account</a>
+        <a href="{% url 'accounts:account-deactivate' %}" class="btn btn--danger">{% translate "Deactivate account" %}</a>
     </section>
 {% endblock %}

@@ -1,29 +1,29 @@
-{% load static account_tags %}
+{% load i18n static account_tags %}
 {% topbar_user_data as user_data %}
 <header class="topbar" data-notification-socket="/ws/notifications/">
-    <button class="topbar__burger" id="sidebarToggle" aria-label="Toggle menu" aria-controls="sidebar" aria-expanded="false">
+    <button class="topbar__burger" id="sidebarToggle" aria-label="{% translate 'Toggle menu' %}" aria-controls="sidebar" aria-expanded="false">
         <span></span><span></span><span></span>
     </button>
 
     <div class="topbar__greeting">
-        <h1>{% if user.is_authenticated %}Hi, {{ user_data.first_name }}{% else %}Welcome{% endif %}</h1>
+        <h1>{% if user.is_authenticated %}{% blocktranslate with first_name=user_data.first_name %}Hi, {{ first_name }}{% endblocktranslate %}{% else %}{% translate "Welcome" %}{% endif %}</h1>
         <p>{% if today %}{{ today }}{% else %}{% now "l, d F Y" %}{% endif %}</p>
     </div>
 
     <div class="topbar__actions">
 
         <div class="popover" data-popover>
-            <button class="topbar__icon-btn" data-popover-trigger aria-haspopup="true" aria-expanded="false" aria-label="Alerts">
+            <button class="topbar__icon-btn" data-popover-trigger aria-haspopup="true" aria-expanded="false" aria-label="{% translate 'Alerts' %}">
                 <span class="icon" data-icon="bell"></span>
                 <span class="badge" data-notification-count="alert"{% if not alerts_unread_count %} hidden{% endif %}>{{ alerts_unread_count }}</span>
             </button>
             <div class="popover__panel" data-popover-panel>
                 <div class="popover__head">
-                    <span>Alerts</span>
+                    <span>{% translate "Alerts" %}</span>
                     <form method="post" action="{% url 'bank:notifications-read-all' %}">
                         {% csrf_token %}
                         <input type="hidden" name="kind" value="alert">
-                        <button type="submit">Mark all read</button>
+                        <button type="submit">{% translate "Mark all read" %}</button>
                     </form>
                 </div>
                 <ul class="popover__list" data-notification-list="alert">
@@ -32,33 +32,33 @@
                         <span class="popover__dot"></span>
                         <div>
                             <p class="popover__title">{{ alert.title }}</p>
-                            <p class="popover__meta">{{ alert.body|truncatechars:90 }} · {{ alert.created_at|timesince }} ago</p>
+                            <p class="popover__meta">{{ alert.body|truncatechars:90 }} · {% blocktranslate with elapsed_time=alert.created_at|timesince %}{{ elapsed_time }} ago{% endblocktranslate %}</p>
                         </div>
                         <form method="post" action="{% url 'bank:notification-read' alert.pk %}">
                             {% csrf_token %}
-                            <button type="submit" class="popover__item-action" aria-label="Mark {{ alert.title }} as read">Mark read</button>
+                            <button type="submit" class="popover__item-action" aria-label="{% blocktranslate with title=alert.title %}Mark {{ title }} as read{% endblocktranslate %}">{% translate "Mark read" %}</button>
                         </form>
                     </li>
                     {% empty %}
-                    <li class="popover__empty">You're all caught up.</li>
+                    <li class="popover__empty">{% translate "You're all caught up." %}</li>
                     {% endfor %}
                 </ul>
-                <a href="{% url 'bank:notification-center' %}?kind=alert" class="popover__foot">View alert centre</a>
+                <a href="{% url 'bank:notification-centre' %}?kind=alert" class="popover__foot">{% translate "View alert centre" %}</a>
             </div>
         </div>
 
         <div class="popover" data-popover>
-            <button class="topbar__icon-btn" data-popover-trigger aria-haspopup="true" aria-expanded="false" aria-label="Messages">
+            <button class="topbar__icon-btn" data-popover-trigger aria-haspopup="true" aria-expanded="false" aria-label="{% translate 'Messages' %}">
                 <span class="icon" data-icon="mail"></span>
                 <span class="badge" data-notification-count="message"{% if not messages_unread_count %} hidden{% endif %}>{{ messages_unread_count }}</span>
             </button>
             <div class="popover__panel" data-popover-panel>
                 <div class="popover__head">
-                    <span>Messages</span>
+                    <span>{% translate "Messages" %}</span>
                     <form method="post" action="{% url 'bank:notifications-read-all' %}">
                         {% csrf_token %}
                         <input type="hidden" name="kind" value="message">
-                        <button type="submit">Mark all read</button>
+                        <button type="submit">{% translate "Mark all read" %}</button>
                     </form>
                 </div>
                 <ul class="popover__list" data-notification-list="message">
@@ -67,18 +67,18 @@
                         <span class="popover__avatar">{{ msg.sender_name|slice:":1" }}</span>
                         <div>
                             <p class="popover__title">{{ msg.title }}</p>
-                            <p class="popover__meta">{{ msg.sender_name }} · {{ msg.body|truncatechars:65 }} · {{ msg.created_at|timesince }} ago</p>
+                            <p class="popover__meta">{{ msg.sender_name }} · {{ msg.body|truncatechars:65 }} · {% blocktranslate with elapsed_time=msg.created_at|timesince %}{{ elapsed_time }} ago{% endblocktranslate %}</p>
                         </div>
                         <form method="post" action="{% url 'bank:notification-read' msg.pk %}">
                             {% csrf_token %}
-                            <button type="submit" class="popover__item-action" aria-label="Mark {{ msg.title }} as read">Mark read</button>
+                            <button type="submit" class="popover__item-action" aria-label="{% blocktranslate with title=msg.title %}Mark {{ title }} as read{% endblocktranslate %}">{% translate "Mark read" %}</button>
                         </form>
                     </li>
                     {% empty %}
-                    <li class="popover__empty">No new messages.</li>
+                    <li class="popover__empty">{% translate "No new messages." %}</li>
                     {% endfor %}
                 </ul>
-                <a href="{% url 'bank:notification-center' %}?kind=message" class="popover__foot">Open inbox</a>
+                <a href="{% url 'bank:notification-centre' %}?kind=message" class="popover__foot">{% translate "Open inbox" %}</a>
             </div>
         </div>
 
@@ -86,27 +86,27 @@
             <button class="topbar__profile" data-popover-trigger aria-haspopup="true" aria-expanded="false">
                 <span class="topbar__avatar">{% if user.is_authenticated %}{{ user_data.initials }}{% else %}?{% endif %}</span>
                 <span class="topbar__profile-text">
-                    <strong>{% if user.is_authenticated %}{{ user_data.full_name }}{% else %}Guest{% endif %}</strong>
-                    <small>{% if user.is_authenticated %}{{ user_data.tier }}{% else %}Not signed in{% endif %}</small>
+                    <strong>{% if user.is_authenticated %}{{ user_data.full_name }}{% else %}{% translate "Guest" %}{% endif %}</strong>
+                    <small>{% if user.is_authenticated %}{{ user_data.tier }}{% else %}{% translate "Not signed in" %}{% endif %}</small>
                 </span>
             </button>
             <div class="popover__panel popover__panel--profile" data-popover-panel>
                 <ul class="popover__list">
                     <li>
                         <a href="{% url 'accounts:profile-detail' %}" class="popover__link">
-                            <span class="icon" data-icon="user"></span> Profile &amp; KYC
+                            <span class="icon" data-icon="user"></span> {% translate "Profile & KYC" %}
                         </a>
                     </li>
                     <li>
                         <a href="{% url 'bank:settings' %}" class="popover__link">
-                            <span class="icon" data-icon="gear"></span> Settings
+                            <span class="icon" data-icon="gear"></span> {% translate "Settings" %}
                         </a>
                     </li>
                     <li>
                         <form method="post" action="{% url 'accounts:logout' %}">
                             {% csrf_token %}
                             <button type="submit" class="popover__link popover__link--button">
-                                <span class="icon" data-icon="logout"></span> Sign out
+                                <span class="icon" data-icon="logout"></span> {% translate "Sign out" %}
                             </button>
                         </form>
                     </li>

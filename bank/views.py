@@ -9,6 +9,8 @@ from django.http import Http404, HttpResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.decorators.http import require_POST
 from django.views.generic import FormView, TemplateView
@@ -41,7 +43,7 @@ class OpenAccountRequiredMixin(LoginRequiredMixin):
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated and not request.user.can_transact:
-            messages.info(request, "This is available once your account is open and in good standing.")
+            messages.info(request, _("This is available once your account is open and in good standing."))
             return redirect("bank:dashboard")
         return super().dispatch(request, *args, **kwargs)
 
@@ -58,8 +60,8 @@ class HomeView(LoginRequiredMixin, TemplateView):
         return {**super().get_context_data(**kwargs), **dashboard_context(self.request.user)}
 
 
-class NotificationCenterView(LoginRequiredMixin, ListView):
-    template_name = "bank/notification_center.html"
+class NotificationCentreView(LoginRequiredMixin, ListView):
+    template_name = "bank/notification_centre.html"
     context_object_name = "notifications"
     paginate_by = 25
 
@@ -80,7 +82,7 @@ def mark_notification_read(request, pk):
     if notification.read_at is None:
         notification.read_at = timezone.now()
         notification.save(update_fields=["read_at"])
-    return redirect("bank:notification-center")
+    return redirect("bank:notification-centre")
 
 
 @login_required
@@ -91,7 +93,7 @@ def mark_all_notifications_read(request):
         queryset = queryset.filter(kind=kind)
     queryset.update(read_at=timezone.now())
     publish_notification_snapshot(request.user.pk)
-    return redirect("bank:notification-center")
+    return redirect("bank:notification-centre")
 
 
 # --- money movements ------------------------------------------------------------------------------
@@ -134,12 +136,16 @@ class TransactionRequestView(LoginRequiredMixin, FormView):
             mark_used(owner_id=self.request.user.pk, recipient_id=recipient.pk)
         messages.success(
             self.request,
-            f"{self.title} request {txn.transaction_id} received. It is being screened and will then go for approval.",
+            format_lazy(
+                _("{title} request {transaction_id} received. It is being screened and will then go for approval."),
+                title=self.title,
+                transaction_id=txn.transaction_id,
+            ),
         )
         return super().form_valid(form)
 
     def form_invalid(self, form):
-        messages.error(self.request, f"{self.title} could not be submitted.")
+        messages.error(self.request, format_lazy(_("{title} could not be submitted."), title=self.title))
         return super().form_invalid(form)
 
 
@@ -265,7 +271,14 @@ class CardListView(OpenAccountRequiredMixin, ListView):
 @require_POST
 def card_action(request, pk, action):
     card = set_card_state(owner=request.user, card_id=pk, action=action)
-    messages.success(request, f"Card {card.masked_number} is {card.get_status_display().lower()}.")
+    messages.success(
+        request,
+        format_lazy(
+            _("Card {number} is {status}."),
+            number=card.masked_number,
+            status=card.get_status_display().lower(),
+        ),
+    )
     return redirect("bank:cards")
 
 
@@ -285,7 +298,10 @@ class BeneficiaryListView(OpenAccountRequiredMixin, FormView):
         except BeneficiaryError as error:
             form.add_error("account_number", str(error))
             return self.form_invalid(form)
-        messages.success(self.request, f"{beneficiary.nickname} was added to your beneficiaries.")
+        messages.success(
+            self.request,
+            format_lazy(_("{nickname} was added to your beneficiaries."), nickname=beneficiary.nickname),
+        )
         return super().form_valid(form)
 
 
@@ -293,7 +309,7 @@ class BeneficiaryListView(OpenAccountRequiredMixin, FormView):
 @require_POST
 def delete_beneficiary(request, pk):
     if remove_beneficiary(owner=request.user, beneficiary_id=pk):
-        messages.success(request, "Beneficiary removed.")
+        messages.success(request, _("Beneficiary removed."))
     return redirect("bank:beneficiaries")
 
 
@@ -311,20 +327,26 @@ class InfoPageView(TemplateView):
 
 SETTINGS_CONTEXT = {
     "notification_settings": [
-        {"label": "Transaction alerts", "hint": "Get notified for every debit or credit", "enabled": True},
-        {"label": "Low balance warnings", "enabled": True,
-         "hint": f"Alert when balance drops below {format_money(5000, places=0)}"},
-        {"label": "Marketing emails", "hint": "Product news, offers and surveys", "enabled": False},
-        {"label": "SMS notifications", "hint": "Mirror alerts to your registered phone number", "enabled": True},
+        {"label": _("Transaction alerts"), "hint": _("Get notified for every debit or credit"), "enabled": True},
+        {
+            "label": _("Low balance warnings"),
+            "enabled": True,
+            "hint": format_lazy(
+                _("Alert when balance drops below {amount}"),
+                amount=format_money(5000, places=0),
+            ),
+        },
+        {"label": _("Marketing emails"), "hint": _("Product news, offers and surveys"), "enabled": False},
+        {"label": _("SMS notifications"), "hint": _("Mirror alerts to your registered phone number"), "enabled": True},
     ],
-    "security": {"password_changed": "N/A", "two_factor_enabled": False, "biometric_enabled": False},
-    "preferences": {"currency": settings.BANK_CURRENCY, "language": "English", "statement_delivery": "Email"},
+    "security": {"password_changed": _("N/A"), "two_factor_enabled": False, "biometric_enabled": False},
+    "preferences": {"currency": settings.BANK_CURRENCY, "statement_delivery": "Email"},
 }
 
 
 @login_required
 def settings_view(request):
     if request.method == "POST":
-        messages.success(request, "Your preferences have been saved.")
+        messages.success(request, _("Your preferences have been saved."))
         return redirect("bank:settings")
     return render(request, "settings.html", SETTINGS_CONTEXT)

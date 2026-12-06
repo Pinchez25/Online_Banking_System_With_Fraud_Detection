@@ -1,12 +1,14 @@
 {% extends "base.html" %}
+{% load i18n %}
 
-{% block title %}Transactions{% endblock %}
+{% block title %}{% translate "Transactions" %}{% endblock %}
 
 {% block content %}
+{% translate "No transactions match these filters." as no_matching_transactions %}
 <header class="page-header">
     <div>
-        <h1>Transactions</h1>
-        <p>Everything you've sent, received, deposited and withdrawn.</p>
+        <h1>{% translate "Transactions" %}</h1>
+        <p>{% translate "Everything you've sent, received, deposited and withdrawn." %}</p>
     </div>
     <div class="page-header__actions">
         <a class="btn btn--ghost" href="{% url 'bank:transactions-export' 'csv' %}{% if querystring %}?{{ querystring }}{% endif %}">
@@ -18,7 +20,7 @@
     </div>
 </header>
 
-<form class="filters panel" method="get" aria-label="Filter transactions">
+<form class="filters panel" method="get" aria-label="{% translate 'Filter transactions' %}">
     {% for field in filter_form %}
     <label class="field">
         <span>{{ field.label }}</span>
@@ -26,8 +28,8 @@
     </label>
     {% endfor %}
     <div class="filters__actions">
-        <button class="btn btn--primary" type="submit">Apply</button>
-        {% if querystring %}<a class="btn btn--text" href="{% url 'bank:transactions' %}">Clear</a>{% endif %}
+        <button class="btn btn--primary" type="submit">{% translate "Apply" %}</button>
+        {% if querystring %}<a class="btn btn--text" href="{% url 'bank:transactions' %}">{% translate "Clear" %}</a>{% endif %}
     </div>
     {% for error in filter_form.non_field_errors %}<p class="field__error filters__error">{{ error }}</p>{% endfor %}
 </form>
@@ -37,20 +39,20 @@
         <table class="table">
             <thead>
                 <tr>
-                    <th>Date</th>
-                    <th>Description</th>
-                    <th>Reference</th>
-                    <th>Type</th>
-                    <th class="table__num">Amount ({{ currency }})</th>
-                    <th>Status</th>
+                    <th>{% translate "Date" %}</th>
+                    <th>{% translate "Description" %}</th>
+                    <th>{% translate "Reference" %}</th>
+                    <th>{% translate "Type" %}</th>
+                    <th class="table__num">{% blocktranslate with currency=currency %}Amount ({{ currency }}){% endblocktranslate %}</th>
+                    <th>{% translate "Status" %}</th>
                 </tr>
             </thead>
             <tbody>
-                {% include "partials/transaction_rows.html" with empty_message="No transactions match these filters." %}
+                {% include "partials/transaction_rows.html" with empty_message=no_matching_transactions %}
             </tbody>
         </table>
     </div>
     {% include "partials/pagination.html" %}
 </section>
-<p class="page-note">Exports include every transaction matching the filters, not just this page.</p>
+<p class="page-note">{% translate "Exports include every transaction matching the filters, not just this page." %}</p>
 {% endblock %}

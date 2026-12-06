@@ -1,11 +1,12 @@
-<section class="panel" aria-label="Recent transactions">
+{% load i18n %}
+<section class="panel" aria-label="{% translate 'Recent transactions' %}">
     <div class="panel__head">
         <div>
-            <h2>Recent transactions</h2>
-            <p class="panel__subtitle">Your latest activity, sent and received</p>
+            <h2>{% translate "Recent transactions" %}</h2>
+            <p class="panel__subtitle">{% translate "Your latest activity, sent and received" %}</p>
         </div>
         <div class="panel__tools">
-            <a class="btn btn--ghost" href="{% url 'bank:transactions' %}">View all &amp; export</a>
+            <a class="btn btn--ghost" href="{% url 'bank:transactions' %}">{% translate "View all & export" %}</a>
         </div>
     </div>
 
@@ -13,12 +14,12 @@
         <table class="table">
             <thead>
                 <tr>
-                    <th>Date</th>
-                    <th>Description</th>
-                    <th>Reference</th>
-                    <th>Type</th>
-                    <th class="table__num">Amount ({{ currency }})</th>
-                    <th>Status</th>
+                    <th>{% translate "Date" %}</th>
+                    <th>{% translate "Description" %}</th>
+                    <th>{% translate "Reference" %}</th>
+                    <th>{% translate "Type" %}</th>
+                    <th class="table__num">{% blocktranslate with currency=currency %}Amount ({{ currency }}){% endblocktranslate %}</th>
+                    <th>{% translate "Status" %}</th>
                 </tr>
             </thead>
             <tbody>

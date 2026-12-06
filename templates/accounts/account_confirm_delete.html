@@ -1,14 +1,15 @@
 {% extends "base.html" %}
+{% load i18n %}
 
-{% block title %}Deactivate account{% endblock %}
+{% block title %}{% translate "Deactivate account" %}{% endblock %}
 
 {% block content %}
-    <a href="{% url 'accounts:profile-detail' %}" class="auth-back"><span class="icon" data-icon="arrow-left"></span> Back to profile</a>
+    <a href="{% url 'accounts:profile-detail' %}" class="auth-back"><span class="icon" data-icon="arrow-left"></span> {% translate "Back to profile" %}</a>
 
     <section class="panel panel--narrow">
         <div class="settings__section-head">
-            <h3>Deactivate your account</h3>
-            <p>You will be signed out and will no longer be able to sign in. Your account and banking records will be retained.</p>
+            <h3>{% translate "Deactivate your account" %}</h3>
+            <p>{% translate "You will be signed out and will no longer be able to sign in. Your account and banking records will be retained." %}</p>
         </div>
 
         <form method="post" class="auth-form mb-16">
@@ -28,8 +29,8 @@
             {% endfor %}
 
             <div class="modal__actions actions--start">
-                <button type="submit" class="btn btn--danger">Deactivate account</button>
-                <a href="{% url 'accounts:profile-detail' %}" class="btn btn--ghost">Cancel</a>
+                <button type="submit" class="btn btn--danger">{% translate "Deactivate account" %}</button>
+                <a href="{% url 'accounts:profile-detail' %}" class="btn btn--ghost">{% translate "Cancel" %}</a>
             </div>
         </form>
     </section>

@@ -1,3 +1,5 @@
+{% load i18n %}
+{% translate "No transactions yet." as no_transactions_label %}
 {% for txn in rows %}
 <tr>
     <td>{{ txn.date|date:"j M Y, H:i" }}</td>
@@ -10,5 +12,5 @@
     <td><span class="pill pill--{{ txn.status }}">{{ txn.status_display }}</span></td>
 </tr>
 {% empty %}
-<tr><td colspan="6" class="table__empty">{{ empty_message|default:"No transactions yet." }}</td></tr>
+<tr><td colspan="6" class="table__empty">{{ empty_message|default:no_transactions_label }}</td></tr>
 {% endfor %}

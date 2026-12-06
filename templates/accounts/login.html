@@ -1,36 +1,37 @@
 {% extends "auth_base.html" %}
+{% load i18n %}
 
-{% block title %}Sign in{% endblock %}
-{% block tagline %}Welcome back.{% endblock %}
+{% block title %}{% translate "Sign in" %}{% endblock %}
+{% block tagline %}{% translate "Welcome back." %}{% endblock %}
 
 {% block auth_content %}
     <div class="auth-head">
-        <h2>Sign in</h2>
-        <p>New to {{ institution.name }}? <a href="{% url 'accounts:register' %}">Create an account</a></p>
+        <h2>{% translate "Sign in" %}</h2>
+        <p>{% translate "New to" %} {{ institution.name }}? <a href="{% url 'accounts:register' %}">{% translate "Create an account" %}</a></p>
     </div>
 
     <form class="auth-form" method="post" action="{% url 'accounts:login' %}">
         {% csrf_token %}
         {% if request.GET.reason == "idle" %}
-            <p class="auth-notice" role="status">You were signed out after {{ session_idle_minutes }} minutes of inactivity to protect your account.</p>
+            <p class="auth-notice" role="status">{% blocktranslate with minutes=session_idle_minutes %}You were signed out after {{ minutes }} minutes of inactivity to protect your account.{% endblocktranslate %}</p>
         {% elif request.GET.reason == "expired" %}
-            <p class="auth-notice" role="status">Your session reached its maximum length. Please sign in again.</p>
+            <p class="auth-notice" role="status">{% translate "Your session reached its maximum length. Please sign in again." %}</p>
         {% endif %}
         {% if form.non_field_errors %}
             <p class="field__error">{{ form.non_field_errors|join:" " }}</p>
         {% endif %}
 
         <label class="field" for="id_username">
-            <span>Username or email</span>
+            <span>{% translate "Username or email" %}</span>
             <input type="text" name="username" id="id_username" value="{{ form.username.value|default:'' }}" autocomplete="username" required autofocus>
             {% if form.username.errors %}<span class="field__error">{{ form.username.errors|join:" " }}</span>{% endif %}
         </label>
 
         <label class="field" for="id_password">
-            <span>Password</span>
+            <span>{% translate "Password" %}</span>
             <div class="field__with-action">
                 <input type="password" name="password" id="id_password" autocomplete="current-password" required>
-                <button type="button" class="field__icon-btn" data-password-toggle="id_password" aria-label="Show password">
+                <button type="button" class="field__icon-btn" data-password-toggle="id_password" aria-label="{% translate 'Show password' %}">
                     <span class="icon" data-icon="eye"></span>
                 </button>
             </div>
@@ -40,14 +41,14 @@
         <div class="auth-form__row">
             <label class="field field--checkbox" for="id_remember">
                 <input type="checkbox" name="remember" id="id_remember">
-                <span>Keep me signed in</span>
+                <span>{% translate "Keep me signed in" %}</span>
             </label>
-            <a href="{% url 'accounts:password-reset' %}">Forgot password?</a>
+            <a href="{% url 'accounts:password-reset' %}">{% translate "Forgot password?" %}</a>
         </div>
 
         <input type="hidden" name="next" value="{{ next }}">
-        <button type="submit" class="btn btn--primary btn--block">Sign in</button>
+        <button type="submit" class="btn btn--primary btn--block">{% translate "Sign in" %}</button>
     </form>
 
-    <p class="auth-foot">Protected by 2-factor authentication and device monitoring.</p>
+    <p class="auth-foot">{% translate "Protected by 2-factor authentication and device monitoring." %}</p>
 {% endblock %}

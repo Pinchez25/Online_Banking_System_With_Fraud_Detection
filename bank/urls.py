@@ -18,7 +18,7 @@ urlpatterns = [
     path("beneficiaries/<int:pk>/delete/", views.delete_beneficiary, name="beneficiary-delete"),
     path("settings/", views.settings_view, name="settings"),
     re_path(r"^help/(?P<page>fees|support|terms)/$", views.InfoPageView.as_view(), name="info"),
-    path("notifications/", views.NotificationCenterView.as_view(), name="notification-center"),
+    path("notifications/", views.NotificationCentreView.as_view(), name="notification-centre"),
     path("notifications/read-all/", views.mark_all_notifications_read, name="notifications-read-all"),
     path("notifications/<int:pk>/read/", views.mark_notification_read, name="notification-read"),
 ]

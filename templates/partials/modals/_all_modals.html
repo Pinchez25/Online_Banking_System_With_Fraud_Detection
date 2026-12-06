@@ -1,3 +1,9 @@
-{% include "partials/modals/money_modal.html" with kind="send" modal_id="sendMoneyModal" title="Send money" icon="send" cta="Send money" %}
-{% include "partials/modals/money_modal.html" with kind="deposit" modal_id="depositModal" title="Deposit funds" icon="deposit" cta="Deposit" %}
-{% include "partials/modals/money_modal.html" with kind="withdraw" modal_id="withdrawModal" title="Withdraw funds" icon="withdraw" cta="Withdraw" %}
+{% load i18n %}
+{% translate "Send money" as send_title %}
+{% translate "Deposit funds" as deposit_title %}
+{% translate "Deposit" as deposit_cta %}
+{% translate "Withdraw funds" as withdraw_title %}
+{% translate "Withdraw" as withdraw_cta %}
+{% include "partials/modals/money_modal.html" with kind="send" modal_id="sendMoneyModal" title=send_title icon="send" cta=send_title %}
+{% include "partials/modals/money_modal.html" with kind="deposit" modal_id="depositModal" title=deposit_title icon="deposit" cta=deposit_cta %}
+{% include "partials/modals/money_modal.html" with kind="withdraw" modal_id="withdrawModal" title=withdraw_title icon="withdraw" cta=withdraw_cta %}

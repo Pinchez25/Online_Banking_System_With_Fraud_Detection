@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% load static %}
+{% load i18n static %}
 
-{% block title %}Overview{% endblock %}
+{% block title %}{% translate "Overview" %}{% endblock %}
 
 {% block content %}
     {% include "partials/summary_cards.html" %}

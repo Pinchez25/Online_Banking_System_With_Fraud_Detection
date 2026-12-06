@@ -1,12 +1,13 @@
 {% extends "base.html" %}
+{% load i18n %}
 
-{% block title %}Statements{% endblock %}
+{% block title %}{% translate "Statements" %}{% endblock %}
 
 {% block content %}
 <header class="page-header">
     <div>
-        <h1>Statements</h1>
-        <p>Monthly statements with opening and closing balances. Only completed transactions are included.</p>
+        <h1>{% translate "Statements" %}</h1>
+        <p>{% translate "Monthly statements with opening and closing balances. Only completed transactions are included." %}</p>
     </div>
 </header>
 
@@ -17,16 +18,16 @@
         <li class="row-list__item">
             <div>
                 <p class="row-list__title">{{ month|date:"F Y" }}</p>
-                <p class="row-list__meta">{% if forloop.first %}Month to date{% else %}Full month{% endif %}</p>
+                <p class="row-list__meta">{% if forloop.first %}{% translate "Month to date" %}{% else %}{% translate "Full month" %}{% endif %}</p>
             </div>
             <a class="btn btn--ghost" href="{% url 'bank:statement-download' month.year month.month %}">
-                <span class="icon" data-icon="download"></span> Download PDF
+                <span class="icon" data-icon="download"></span> {% translate "Download PDF" %}
             </a>
         </li>
         {% endfor %}
     </ul>
     {% else %}
-    <p class="panel__empty">Statements are available once your account is open.</p>
+    <p class="panel__empty">{% translate "Statements are available once your account is open." %}</p>
     {% endif %}
 </section>
 {% endblock %}

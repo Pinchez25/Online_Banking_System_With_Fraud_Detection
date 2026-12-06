@@ -1,12 +1,13 @@
 {% extends "base.html" %}
+{% load i18n %}
 
-{% block title %}Beneficiaries{% endblock %}
+{% block title %}{% translate "Beneficiaries" %}{% endblock %}
 
 {% block content %}
 <header class="page-header">
     <div>
-        <h1>Beneficiaries</h1>
-        <p>People you pay regularly. Send to them in one tap from the dashboard.</p>
+        <h1>{% translate "Beneficiaries" %}</h1>
+        <p>{% translate "People you pay regularly. Send to them in one tap from the dashboard." %}</p>
     </div>
 </header>
 
@@ -25,22 +26,22 @@
                     </div>
                     <div class="row-list__actions">
                         <button type="button" class="btn btn--primary" data-modal-open="sendMoneyModal"
-                                data-recipient="{{ b.recipient.account_number }}">Send</button>
+                                data-recipient="{{ b.recipient.account_number }}">{% translate "Send" %}</button>
                         <form method="post" action="{% url 'bank:beneficiary-delete' b.pk %}">
                             {% csrf_token %}
-                            <button class="btn btn--ghost" type="submit" aria-label="Remove {{ b.nickname }}">Remove</button>
+                            <button class="btn btn--ghost" type="submit" aria-label="{% blocktranslate with nickname=b.nickname %}Remove {{ nickname }}{% endblocktranslate %}">{% translate "Remove" %}</button>
                         </form>
                     </div>
                 </li>
                 {% empty %}
-                <li class="panel__empty">No beneficiaries yet. Add one, or tick "Save as a beneficiary" when sending money.</li>
+                <li class="panel__empty">{% translate "No beneficiaries yet. Add one, or tick 'Save as a beneficiary' when sending money." %}</li>
                 {% endfor %}
             </ul>
         </section>
     </div>
     <div class="content__side">
         <section class="panel panel--tight">
-            <div class="panel__head panel__head--tight"><h2>Add a beneficiary</h2></div>
+            <div class="panel__head panel__head--tight"><h2>{% translate "Add a beneficiary" %}</h2></div>
             <form method="post" class="stack">
                 {% csrf_token %}
                 {% for field in form %}
@@ -50,7 +51,7 @@
                     {% for error in field.errors %}<span class="field__error">{{ error }}</span>{% endfor %}
                 </label>
                 {% endfor %}
-                <button class="btn btn--primary" type="submit">Add beneficiary</button>
+                <button class="btn btn--primary" type="submit">{% translate "Add beneficiary" %}</button>
             </form>
         </section>
     </div>
@@ -58,5 +59,6 @@
 {% endblock %}
 
 {% block modals %}
-    {% include "partials/modals/money_modal.html" with kind="send" modal_id="sendMoneyModal" title="Send money" icon="send" cta="Send money" %}
+    {% translate "Send money" as modal_title %}
+    {% include "partials/modals/money_modal.html" with kind="send" modal_id="sendMoneyModal" title=modal_title icon="send" cta=modal_title %}
 {% endblock %}

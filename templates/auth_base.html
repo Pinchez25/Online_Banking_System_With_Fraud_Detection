@@ -1,10 +1,11 @@
-{% load static %}
+{% load i18n static %}
+{% get_current_language as CURRENT_LANGUAGE %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ CURRENT_LANGUAGE }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Sign in{% endblock %} · {{ institution.name }}</title>
+    <title>{% block title %}{% translate "Sign in" %}{% endblock %} · {{ institution.name }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
@@ -21,9 +22,8 @@
         <div class="auth__brand-inner">
             <div class="sidebar__mark auth__mark">{{ institution.mark }}</div>
             <p class="auth__brand-name">{{ institution.name }}</p>
-            <h1 class="auth__tagline">{% block tagline %}Banking that keeps pace with you.{% endblock %}</h1>
-            <p class="auth__brand-copy">{% block brand_copy %}Move money, track spending and manage loans from one
-                account — built for how you actually bank.{% endblock %}</p>
+            <h1 class="auth__tagline">{% block tagline %}{% translate "Banking that keeps pace with you." %}{% endblock %}</h1>
+            <p class="auth__brand-copy">{% block brand_copy %}{% translate "Move money, track spending and manage loans from one account — built for how you actually bank." %}{% endblock %}</p>
         </div>
         <p class="auth__brand-foot">&copy; {{ current_year }} {{ institution.name }}. {{ institution.legal_notice }}</p>
     </aside>
@@ -32,6 +32,7 @@
         <div class="auth__card">
             {% include "partials/messages.html" %}
             {% block auth_content %}{% endblock %}
+            {% include "partials/language_switcher.html" %}
         </div>
     </main>
 </div>

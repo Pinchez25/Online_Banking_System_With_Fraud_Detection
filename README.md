@@ -39,7 +39,7 @@ for customers to:
 - Session security: 5-minute idle timeout with a warning and "stay signed in", 8-hour absolute limit,
   sign-out when the browser closes, one active session per customer
 - Real-time fraud screening of every deposit, withdrawal and transfer, with a staff review queue
-- Real-time notification center with read/unread tracking
+- Real-time notification centre with read/unread tracking
 - Back office on Django Unfold (`/admin/`): operations dashboard, approval and manual-review queues with one-click
   approve/reject, model version activation
 - Email-based authentication and password reset support
@@ -131,6 +131,23 @@ uv run honcho start                  # web, Celery workers + beat, both Kafka co
 | `bank_screening` | `run_consumer bank-screening`                                |
 
 No Kafka handy? Set `EVENT_BUS=inline` and handlers run in-process after commit (tests use this).
+
+## Languages and translations
+
+The site supports English and Kiswahili. Django selects the browser's preferred supported language until a user
+chooses one in the shared language selector at the bottom of the page (shown below the sign-in form on authentication
+screens); that choice is saved using Django's language cookie and is used on later visits.
+
+To update the Kiswahili catalog, install GNU gettext, then run:
+
+```bash
+uv run bank_manage makemessages -l sw
+# Translate msgstr values in locale/sw/LC_MESSAGES/django.po
+uv run bank_manage compilemessages -l sw
+```
+
+Run `uv run bank_manage compilemessages -l sw` in the deployment build/release step as well; compiled `.mo`
+catalogs are generated and are not checked into the repository.
 
 ### Training as a Celery DAG
 

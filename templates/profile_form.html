@@ -1,15 +1,16 @@
 {% extends "base.html" %}
+{% load i18n %}
 
-{% block title %}{% if is_profile_form %}Edit profile{% else %}Edit account details{% endif %}{% endblock %}
+{% block title %}{% if is_profile_form %}{% translate "Edit profile" %}{% else %}{% translate "Edit account details" %}{% endif %}{% endblock %}
 
 {% block content %}
-    <a href="{% url 'accounts:profile-detail' %}" class="auth-back"><span class="icon" data-icon="arrow-left"></span> Back to profile</a>
+    <a href="{% url 'accounts:profile-detail' %}" class="auth-back"><span class="icon" data-icon="arrow-left"></span> {% translate "Back to profile" %}</a>
 
     <section class="panel">
         <div class="panel__head panel__head--tight">
             <div>
-                <h2>{% if is_profile_form %}Edit profile{% else %}Edit account details{% endif %}</h2>
-                <p class="panel__subtitle">{% if is_profile_form %}Keep your contact and address details current.{% else %}Keep your sign-in and account details current.{% endif %}</p>
+                <h2>{% if is_profile_form %}{% translate "Edit profile" %}{% else %}{% translate "Edit account details" %}{% endif %}</h2>
+                <p class="panel__subtitle">{% if is_profile_form %}{% translate "Keep your contact and address details current." %}{% else %}{% translate "Keep your sign-in and account details current." %}{% endif %}</p>
             </div>
         </div>
 
@@ -26,8 +27,8 @@
 
             {% if is_profile_form %}
             <section class="field--full">
-                <h3>Next of kin</h3>
-                <p class="panel__subtitle">Add one or more people we can contact on your behalf.</p>
+                <h3>{% translate "Next of kin" %}</h3>
+                <p class="panel__subtitle">{% translate "Add one or more people we can contact on your behalf." %}</p>
                 {{ next_of_kin_formset.management_form }}
                 {{ next_of_kin_formset.non_form_errors }}
                 <div id="next-of-kin-forms" class="form-grid">
@@ -55,13 +56,13 @@
                         {% endfor %}
                     </div>
                 </template>
-                <button type="button" id="add-next-of-kin" class="btn btn--ghost">Add another</button>
+                <button type="button" id="add-next-of-kin" class="btn btn--ghost">{% translate "Add another" %}</button>
             </section>
             {% endif %}
 
             <div class="modal__actions actions--start field--full">
-                <button type="submit" class="btn btn--primary">Save changes</button>
-                <a href="{% url 'accounts:profile-detail' %}" class="btn btn--ghost">Cancel</a>
+                <button type="submit" class="btn btn--primary">{% translate "Save changes" %}</button>
+                <a href="{% url 'accounts:profile-detail' %}" class="btn btn--ghost">{% translate "Cancel" %}</a>
             </div>
         </form>
     </section>

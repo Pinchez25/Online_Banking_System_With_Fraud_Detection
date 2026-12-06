@@ -1,4 +1,4 @@
-{% load static %}
+{% load i18n static %}
 <aside class="sidebar" id="sidebar">
     <div class="sidebar__brand">
         <span class="sidebar__mark">{{ institution.mark }}</span>
@@ -6,35 +6,35 @@
     </div>
 
     <nav class="sidebar__nav">
-        <p class="sidebar__group">Menu</p>
+        <p class="sidebar__group">{% translate "Menu" %}</p>
         <a href="{% url 'bank:dashboard' %}" class="sidebar__link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}">
-            <span class="sidebar__icon" data-icon="grid"></span> Overview
+            <span class="sidebar__icon" data-icon="grid"></span> {% translate "Overview" %}
         </a>
         <a href="{% url 'bank:transactions' %}" class="sidebar__link{% if request.resolver_match.namespace == 'bank' and request.resolver_match.url_name == 'transactions' %} is-active{% endif %}">
-            <span class="sidebar__icon" data-icon="swap"></span> Transactions
+            <span class="sidebar__icon" data-icon="swap"></span> {% translate "Transactions" %}
         </a>
         <a href="{% url 'bank:beneficiaries' %}" class="sidebar__link{% if request.resolver_match.namespace == 'bank' and request.resolver_match.url_name == 'beneficiaries' %} is-active{% endif %}">
-            <span class="sidebar__icon" data-icon="user"></span> Beneficiaries
+            <span class="sidebar__icon" data-icon="user"></span> {% translate "Beneficiaries" %}
         </a>
         <a href="{% url 'bank:cards' %}" class="sidebar__link{% if request.resolver_match.namespace == 'bank' and request.resolver_match.url_name == 'cards' %} is-active{% endif %}">
-            <span class="sidebar__icon" data-icon="card"></span> Cards
+            <span class="sidebar__icon" data-icon="card"></span> {% translate "Cards" %}
         </a>
         <a href="{% url 'loans:index' %}" class="sidebar__link{% if request.resolver_match.namespace == 'loans' and request.resolver_match.url_name == 'index' %} is-active{% endif %}">
-            <span class="sidebar__icon" data-icon="wallet"></span> Loans
+            <span class="sidebar__icon" data-icon="wallet"></span> {% translate "Loans" %}
         </a>
         <a href="{% url 'bank:statements' %}" class="sidebar__link{% if request.resolver_match.namespace == 'bank' and request.resolver_match.url_name == 'statements' %} is-active{% endif %}">
-            <span class="sidebar__icon" data-icon="chart"></span> Statements
+            <span class="sidebar__icon" data-icon="chart"></span> {% translate "Statements" %}
         </a>
 
-        <p class="sidebar__group">Account</p>
+        <p class="sidebar__group">{% translate "Account" %}</p>
         <a href="{% url 'accounts:profile-detail' %}" class="sidebar__link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name in 'profile-detail profile-update account-update' %} is-active{% endif %}">
-            <span class="sidebar__icon" data-icon="user"></span> Profile &amp; KYC
+            <span class="sidebar__icon" data-icon="user"></span> {% translate "Profile & KYC" %}
         </a>
         <a href="{% url 'bank:settings' %}#security" class="sidebar__link">
-            <span class="sidebar__icon" data-icon="shield"></span> Security
+            <span class="sidebar__icon" data-icon="shield"></span> {% translate "Security" %}
         </a>
         <a href="{% url 'bank:settings' %}" class="sidebar__link {% if request.resolver_match.url_name == 'settings' %}is-active{% endif %}">
-            <span class="sidebar__icon" data-icon="gear"></span> Settings
+            <span class="sidebar__icon" data-icon="gear"></span> {% translate "Settings" %}
         </a>
     </nav>
 
@@ -42,7 +42,7 @@
         <form method="post" action="{% url 'accounts:logout' %}">
             {% csrf_token %}
             <button type="submit" class="sidebar__link sidebar__link--muted sidebar__link--button">
-                <span class="sidebar__icon" data-icon="logout"></span> Sign out
+                <span class="sidebar__icon" data-icon="logout"></span> {% translate "Sign out" %}
             </button>
         </form>
     </div>

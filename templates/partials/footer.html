@@ -1,9 +1,11 @@
+{% load i18n %}
 <footer class="footer">
     <p>&copy; {{ current_year }} {{ institution.name }}. {{ institution.legal_notice }}</p>
+    {% include "partials/language_switcher.html" %}
     <nav class="footer__links">
-        <a href="{% url 'bank:settings' %}#security">Security centre</a>
-        <a href="{% url 'bank:info' 'fees' %}">Fees &amp; charges</a>
-        <a href="{% url 'bank:info' 'support' %}">Support</a>
-        <a href="{% url 'bank:info' 'terms' %}">Terms</a>
+        <a href="{% url 'bank:settings' %}#security">{% translate "Security centre" %}</a>
+        <a href="{% url 'bank:info' 'fees' %}">{% translate "Fees & charges" %}</a>
+        <a href="{% url 'bank:info' 'support' %}">{% translate "Support" %}</a>
+        <a href="{% url 'bank:info' 'terms' %}">{% translate "Terms" %}</a>
     </nav>
 </footer>
