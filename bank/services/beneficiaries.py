@@ -1,5 +1,6 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from accounts.models import Account
 from bank.models import Beneficiary
@@ -17,9 +18,9 @@ def find_payee(account_number: str, *, payer) -> Account:
         .first()
     )
     if payee is None:
-        raise BeneficiaryError("No open account has this account number.")
+        raise BeneficiaryError(_("No open account has this account number."))
     if payee.pk == payer.pk:
-        raise BeneficiaryError("You cannot pay your own account.")
+        raise BeneficiaryError(_("You cannot pay your own account."))
     return payee
 
 
@@ -29,7 +30,7 @@ def add_beneficiary(*, owner, account_number: str, nickname: str) -> Beneficiary
         with transaction.atomic():
             return Beneficiary.objects.create(owner=owner, recipient=payee, nickname=nickname.strip())
     except IntegrityError:
-        raise BeneficiaryError("This account is already one of your beneficiaries.") from None
+        raise BeneficiaryError(_("This account is already one of your beneficiaries.")) from None
 
 
 def remove_beneficiary(*, owner, beneficiary_id) -> int:

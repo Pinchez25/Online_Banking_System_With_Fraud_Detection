@@ -93,10 +93,12 @@ class Transaction(models.Model):
         null=True,
         blank=True,
         related_name="approved_transactions",
+        verbose_name=_("Approved by"),
     )
     approved_at = models.DateTimeField(
         null=True,
         blank=True,
+        verbose_name=_("Approved at"),
     )
     reverses = models.OneToOneField(
         "self",
@@ -119,6 +121,8 @@ class Transaction(models.Model):
     )
 
     class Meta:
+        verbose_name = _("transaction")
+        verbose_name_plural = _("transactions")
         ordering = ["-date"]
         indexes = [
             models.Index(
@@ -181,8 +185,10 @@ class Transaction(models.Model):
         if self._state.adding or persisted is None or self.status == persisted:
             return None
         if self.status not in self.TRANSITIONS[persisted]:
-            return (f"A transaction cannot go from {self.Status(persisted).label.lower()} "
-                    f"to {self.Status(self.status).label.lower()}.")
+            return _("A transaction cannot go from %(from_status)s to %(to_status)s.") % {
+                "from_status": self.Status(persisted).label.lower(),
+                "to_status": self.Status(self.status).label.lower(),
+            }
         return None
 
     def clean(self):
@@ -190,9 +196,11 @@ class Transaction(models.Model):
         if transition_error := self._transition_error():
             errors["status"] = transition_error
         if self.type == TransactionType.TRANSFER and self.recipient_id is None:
-            errors["recipient"] = "A transfer needs a recipient."
+            errors["recipient"] = _("A transfer needs a recipient.")
         if self.type != TransactionType.TRANSFER and self.recipient_id is not None:
-            errors["recipient"] = f"A {self.get_type_display().lower()} has no recipient; only transfers do."
+            errors["recipient"] = _("A %(transaction_type)s has no recipient; only transfers do.") % {
+                "transaction_type": self.get_type_display().lower(),
+            }
         if errors:
             raise ValidationError(errors)
 
@@ -218,36 +226,46 @@ class Notification(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="notifications",
+        verbose_name=_("Recipient"),
     )
     kind = models.CharField(
         max_length=10,
         choices=Kind.choices,
+        verbose_name=_("Kind"),
     )
     level = models.CharField(
         max_length=10,
         choices=Level.choices,
         default=Level.INFO,
+        verbose_name=_("Level"),
     )
     sender_name = models.CharField(
         max_length=100,
         blank=True,
         default=institution_name,
+        verbose_name=_("Sender"),
     )
     title = models.CharField(
         max_length=120,
+        verbose_name=_("Title"),
     )
     body = models.TextField(
         max_length=2000,
+        verbose_name=_("Message"),
     )
     created_at = models.DateTimeField(
         auto_now_add=True,
+        verbose_name=_("Created at"),
     )
     read_at = models.DateTimeField(
         null=True,
         blank=True,
+        verbose_name=_("Read at"),
     )
 
     class Meta:
+        verbose_name = _("notification")
+        verbose_name_plural = _("notifications")
         ordering = ["-created_at"]
         indexes = [
             models.Index(
@@ -266,14 +284,18 @@ class Card(models.Model):
         FROZEN = "frozen", _("Frozen")
         CANCELLED = "cancelled", _("Cancelled")
 
-    account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="cards")
-    number = models.CharField(max_length=19, unique=True, validators=[validate_card_number], editable=False)
-    expiry_month = models.PositiveSmallIntegerField()
-    expiry_year = models.PositiveSmallIntegerField()
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
-    issued_at = models.DateTimeField(auto_now_add=True)
+    account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="cards",
+                                verbose_name=_("Account"))
+    number = models.CharField(_("Card number"), max_length=19, unique=True, validators=[validate_card_number],
+                              editable=False)
+    expiry_month = models.PositiveSmallIntegerField(_("Expiry month"))
+    expiry_year = models.PositiveSmallIntegerField(_("Expiry year"))
+    status = models.CharField(_("Status"), max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    issued_at = models.DateTimeField(_("Issued at"), auto_now_add=True)
 
     class Meta:
+        verbose_name = _("card")
+        verbose_name_plural = _("cards")
         ordering = ["-issued_at"]
         indexes = [models.Index(fields=["account", "status"], name="card_account_status_idx")]
 
@@ -290,13 +312,16 @@ class Card(models.Model):
 
 
 class Beneficiary(models.Model):
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="beneficiaries")
-    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="beneficiaries",
+                              verbose_name=_("Owner"))
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+",
+                                  verbose_name=_("Recipient"))
     nickname = models.CharField(_("Nickname"), max_length=60)
-    created_at = models.DateTimeField(auto_now_add=True)
-    last_used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
+    last_used_at = models.DateTimeField(_("Last used at"), null=True, blank=True)
 
     class Meta:
+        verbose_name = _("beneficiary")
         verbose_name_plural = _("beneficiaries")
         ordering = [models.F("last_used_at").desc(nulls_last=True), "nickname"]
         constraints = [

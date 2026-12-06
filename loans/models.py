@@ -19,7 +19,8 @@ class Loan(models.Model):
 
     OPEN_STATUSES = (Status.APPLIED, Status.ACTIVE)
 
-    account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="loans")
+    account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="loans",
+                                verbose_name=_("Account"))
     principal = models.DecimalField(_("Amount"), **MONEY)
     term_months = models.PositiveSmallIntegerField(_("Term (months)"))
     annual_rate = models.DecimalField(_("Annual interest rate"), max_digits=5, decimal_places=4)
@@ -28,14 +29,16 @@ class Loan(models.Model):
     amount_repaid = models.DecimalField(_("Repaid"), default=Decimal("0"), **MONEY)
     purpose = models.CharField(_("Purpose"), max_length=200)
     status = models.CharField(_("Status"), max_length=10, choices=Status.choices, default=Status.APPLIED)
-    applied_at = models.DateTimeField(auto_now_add=True)
-    decided_at = models.DateTimeField(null=True, blank=True)
+    applied_at = models.DateTimeField(_("Applied at"), auto_now_add=True)
+    decided_at = models.DateTimeField(_("Decided at"), null=True, blank=True)
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
-                                   related_name="+")
+                                   related_name="+", verbose_name=_("Decided by"))
     disbursement = models.OneToOneField("bank.Transaction", null=True, blank=True, on_delete=models.PROTECT,
-                                        related_name="disbursed_loan")
+                                        related_name="disbursed_loan", verbose_name=_("Disbursement"))
 
     class Meta:
+        verbose_name = _("loan")
+        verbose_name_plural = _("loans")
         ordering = ["-applied_at"]
         indexes = [models.Index(fields=["status", "-applied_at"], name="loan_status_applied_idx")]
         constraints = [
@@ -59,9 +62,12 @@ class Loan(models.Model):
 
 
 class LoanRepayment(models.Model):
-    loan = models.ForeignKey(Loan, on_delete=models.PROTECT, related_name="repayments")
-    transaction = models.OneToOneField("bank.Transaction", on_delete=models.PROTECT, related_name="loan_repayment")
-    created_at = models.DateTimeField(auto_now_add=True)
+    loan = models.ForeignKey(Loan, on_delete=models.PROTECT, related_name="repayments", verbose_name=_("Loan"))
+    transaction = models.OneToOneField("bank.Transaction", on_delete=models.PROTECT, related_name="loan_repayment",
+                                       verbose_name=_("Transaction"))
+    created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
 
     class Meta:
+        verbose_name = _("loan repayment")
+        verbose_name_plural = _("loan repayments")
         ordering = ["-created_at"]

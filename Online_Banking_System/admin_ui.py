@@ -188,7 +188,7 @@ def _decision_chart(since) -> str:
     return json.dumps({
         "labels": [day.strftime("%d %b") for day in days],
         "datasets": [
-            {"label": label, "data": [by_day.get(day, {}).get(value, 0) for day in days],
+            {"label": str(label), "data": [by_day.get(day, {}).get(value, 0) for day in days],
              "borderColor": colours[value], "backgroundColor": colours[value]}
             for value, label in RiskAssessment.Decision.choices
         ],

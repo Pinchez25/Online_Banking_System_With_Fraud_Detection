@@ -7,6 +7,7 @@ import logging
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from accounts.policies import ensure_not_own
 from bank.ledger import CREDIT, DEBIT, REVERSAL_TYPES, TransactionType, direction
@@ -25,21 +26,24 @@ class ReversalError(ValueError):
 def reverse_transaction(original: Transaction, *, reversed_by, reason: str) -> Transaction:
     reason = (reason or "").strip()
     if not reason:
-        raise ReversalError("Give a reason for the reversal.")
+        raise ReversalError(_("Give a reason for the reversal."))
     if not reversed_by.can_approve_transactions():
-        raise PermissionDenied("This user is not allowed to reverse transactions.")
+        raise PermissionDenied(_("This user is not allowed to reverse transactions."))
     ensure_not_own(reversed_by, original.account_id, original.recipient_id, subject="transactions")
 
     with transaction.atomic():
         original = Transaction.objects.select_for_update().get(pk=original.pk)
         if original.status != Transaction.Status.APPROVED:
-            raise ReversalError("Only approved transactions can be reversed.")
+            raise ReversalError(_("Only approved transactions can be reversed."))
         if original.type not in REVERSAL_TYPES:
-            raise ReversalError(f"A {original.get_type_display().lower()} is corrected from its loan, not reversed.")
+            raise ReversalError(
+                _("A %(transaction_type)s is corrected from its loan, not reversed.")
+                % {"transaction_type": original.get_type_display().lower()}
+            )
         if original.reverses_id:
-            raise ReversalError("A reversal cannot itself be reversed.")
+            raise ReversalError(_("A reversal cannot itself be reversed."))
         if Transaction.objects.filter(reverses=original).exists():
-            raise ReversalError("This transaction has already been reversed.")
+            raise ReversalError(_("This transaction has already been reversed."))
 
         reversal_type = REVERSAL_TYPES[original.type]
         is_transfer = original.type == TransactionType.TRANSFER
@@ -50,8 +54,13 @@ def reverse_transaction(original: Transaction, *, reversed_by, reason: str) -> T
         for account_id, move in moves.items():
             if move == DEBIT and accounts[account_id].bank_balances < original.amount:
                 raise ReversalError(
-                    f"{accounts[account_id].username} has {format_money(accounts[account_id].bank_balances)}, "
-                    f"not enough to take back {format_money(original.amount)}.")
+                    _("%(username)s has %(balance)s, not enough to take back %(amount)s.")
+                    % {
+                        "username": accounts[account_id].username,
+                        "balance": format_money(accounts[account_id].bank_balances),
+                        "amount": format_money(original.amount),
+                    }
+                )
         for account_id, move in moves.items():
             accounts[account_id].bank_balances += original.amount if move == CREDIT else -original.amount
             accounts[account_id].save(update_fields=["bank_balances"])

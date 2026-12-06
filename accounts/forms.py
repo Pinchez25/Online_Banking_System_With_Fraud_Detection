@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.core.exceptions import ValidationError
 from django.forms import inlineformset_factory
+from django.utils.translation import gettext_lazy as _
 
 from loans.services import open_loan
 
@@ -59,7 +60,7 @@ class ProfileUpdateForm(forms.ModelForm):
             "city",
             "postal_code",
         )
-        labels = {"postal_code": "Postal code"}
+        labels = {"postal_code": _("Postal code")}
 
 
 class NextOfKinForm(forms.ModelForm):
@@ -79,11 +80,11 @@ NextOfKinFormSet = inlineformset_factory(
 
 class AccountDeactivationForm(forms.Form):
     password = forms.CharField(
-        label="Confirm your password",
+        label=_("Confirm your password"),
         strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
     )
-    confirm = forms.BooleanField(label="I understand my account will be deactivated")
+    confirm = forms.BooleanField(label=_("I understand my account will be deactivated"))
 
     def __init__(self, *args, user, **kwargs):
         self.user = user
@@ -92,17 +93,17 @@ class AccountDeactivationForm(forms.Form):
     def clean_password(self):
         password = self.cleaned_data["password"]
         if not self.user.check_password(password):
-            raise ValidationError("The password you entered is incorrect.")
+            raise ValidationError(_("The password you entered is incorrect."))
         return password
 
     def clean(self):
         cleaned = super().clean()
         if open_loan(self.user.pk):
-            raise ValidationError("Repay your loan, or withdraw your loan application, before closing your account.")
+            raise ValidationError(_("Repay your loan, or withdraw your loan application, before closing your account."))
         return cleaned
 
 
 class CustomAuthenticationForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['username'].label = "Email"
+        self.fields["username"].label = _("Email")

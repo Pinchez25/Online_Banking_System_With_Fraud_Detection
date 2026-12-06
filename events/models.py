@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import Q
+from django.utils.translation import gettext_lazy as _
 
 
 class OutboxEvent(models.Model):
@@ -8,15 +9,17 @@ class OutboxEvent(models.Model):
     published if and only if the business change committed."""
 
     id = models.BigAutoField(primary_key=True)
-    topic = models.CharField(max_length=120)
-    key = models.CharField(max_length=64, help_text="Kafka partition key (ordering scope).")
-    payload = models.JSONField()
-    created_at = models.DateTimeField(auto_now_add=True)
-    published_at = models.DateTimeField(null=True, blank=True)
-    attempts = models.PositiveSmallIntegerField(default=0)
-    last_error = models.TextField(blank=True, default="")
+    topic = models.CharField(_("Topic"), max_length=120)
+    key = models.CharField(_("Key"), max_length=64, help_text=_("Kafka partition key (ordering scope)."))
+    payload = models.JSONField(_("Payload"))
+    created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
+    published_at = models.DateTimeField(_("Published at"), null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(_("Attempts"), default=0)
+    last_error = models.TextField(_("Last error"), blank=True, default="")
 
     class Meta:
+        verbose_name = _("outbox event")
+        verbose_name_plural = _("outbox events")
         ordering = ["id"]
         indexes = [
             # The relay only ever scans unpublished rows: keep that index tiny.

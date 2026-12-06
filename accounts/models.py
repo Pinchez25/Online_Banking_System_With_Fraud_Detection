@@ -7,17 +7,17 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 USER_TYPES = (
-    ("individual", "Individual"),
-    ("business", "Business"),
-    ("joint", "Joint"),
-    ("power of attorney", "Power of Attorney"),
+    ("individual", _("Individual")),
+    ("business", _("Business")),
+    ("joint", _("Joint")),
+    ("power of attorney", _("Power of Attorney")),
 )
 
 ACCOUNT_TYPES = (
-    ("checking", "Checking"),
-    ("savings", "Savings"),
-    ("certificate of deposit", "Certificate of Deposit"),
-    ("money market", "Money Market"),
+    ("checking", _("Checking")),
+    ("savings", _("Savings")),
+    ("certificate of deposit", _("Certificate of Deposit")),
+    ("money market", _("Money Market")),
 )
 
 
@@ -48,7 +48,7 @@ class Account(AbstractUser):
         unique=True,
         null=True,
         blank=True,
-        validators=[MaxValueValidator(99999999, message="Invalid National ID")],
+        validators=[MaxValueValidator(99999999, message=_("Invalid National ID"))],
     )
     bank_balances = models.DecimalField(
         _("Balance"),
@@ -63,13 +63,15 @@ class Account(AbstractUser):
     is_blocked = models.BooleanField(_("Blocked"), default=False)
     session_key = models.CharField(max_length=40, blank=True, default="", editable=False,
                                    help_text=_("The only session allowed to stay signed in."))
-    deactivated_at = models.DateTimeField(null=True, blank=True, editable=False)
+    deactivated_at = models.DateTimeField(_("Deactivated"), null=True, blank=True, editable=False)
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username']
 
     class Meta:
         db_table = "auth_user"
+        verbose_name = _("account")
+        verbose_name_plural = _("accounts")
         constraints = [
             models.CheckConstraint(
                 name="account_bank_balances_non_negative",
@@ -103,6 +105,7 @@ class Profile(models.Model):
         Account,
         on_delete=models.CASCADE,
         related_name="profile",
+        verbose_name=_("Account"),
     )
     first_name = models.CharField(_("First Name"), max_length=50, blank=True, default="")
     last_name = models.CharField(_("Last Name"), max_length=50, blank=True, default="")
@@ -128,6 +131,8 @@ class Profile(models.Model):
 
     class Meta:
         db_table = "profile"
+        verbose_name = _("profile")
+        verbose_name_plural = _("profiles")
         ordering = ["-created"]
 
 
@@ -141,15 +146,22 @@ class NextOfKin(models.Model):
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="next_of_kin")
+    profile = models.ForeignKey(
+        Profile,
+        on_delete=models.CASCADE,
+        related_name="next_of_kin",
+        verbose_name=_("Profile"),
+    )
     full_name = models.CharField(_("Full Name"), max_length=100)
     relationship = models.CharField(_("Relationship"), max_length=20, choices=RELATIONSHIP_CHOICES)
     phone_number = models.CharField(_("Phone Number"), max_length=50)
     email = models.EmailField(_("Email"), blank=True)
-    created = models.DateTimeField(auto_now_add=True)
-    updated = models.DateTimeField(auto_now=True)
+    created = models.DateTimeField(_("Created"), auto_now_add=True)
+    updated = models.DateTimeField(_("Updated"), auto_now=True)
 
     class Meta:
+        verbose_name = _("next of kin")
+        verbose_name_plural = _("next of kin")
         ordering = ["created", "id"]
 
     def __str__(self):

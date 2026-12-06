@@ -7,6 +7,7 @@ from decimal import Decimal
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from accounts.models import Account
 from accounts.policies import ensure_not_own
@@ -20,7 +21,7 @@ class TransactionOnHoldError(ValueError):
     """Stays pending: approvable once the block is lifted, or rejected if the fraud is confirmed."""
 
     def __init__(self):
-        super().__init__("On hold: an account in this payment is blocked pending a fraud review.")
+        super().__init__(_("On hold: an account in this payment is blocked pending a fraud review."))
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,16 +37,16 @@ class BatchApprovalResult:
 def _validate_transaction_amount(amount):
     """Validate the transaction amount before modifying any database state."""
     if amount is None:
-        raise ValueError("Transaction amount is required.")
+        raise ValueError(_("Transaction amount is required."))
 
     if not isinstance(amount, Decimal):
         amount = Decimal(str(amount))
 
     if not amount.is_finite():
-        raise ValueError("Transaction amount must be finite.")
+        raise ValueError(_("Transaction amount must be finite."))
 
     if amount <= Decimal("0"):
-        raise ValueError("Transaction amount must be greater than zero.")
+        raise ValueError(_("Transaction amount must be greater than zero."))
 
 
 def lock_accounts(*account_ids) -> list[Account]:
@@ -55,7 +56,7 @@ def lock_accounts(*account_ids) -> list[Account]:
     try:
         return [locked[account_id] for account_id in account_ids]
     except KeyError:
-        raise ValueError("The account associated with this transaction no longer exists.") from None
+        raise ValueError(_("The account associated with this transaction no longer exists.")) from None
 
 
 def _reject_transaction(transaction_instance, message):
@@ -92,28 +93,30 @@ def approve_transaction(transaction_instance, approved_by=None):
                 .get(pk=transaction_instance.pk)
             )
         except Transaction.DoesNotExist:
-            raise ValueError("The transaction no longer exists.") from None
+            raise ValueError(_("The transaction no longer exists.")) from None
 
         if transaction_instance.status != Transaction.Status.PENDING:
-            raise ValueError("Only pending transactions can be approved.")
+            raise ValueError(_("Only pending transactions can be approved."))
 
         if approved_by is not None and not approved_by.can_approve_transactions():
             raise PermissionDenied(
-                "This user is not allowed to approve transactions."
+                _("This user is not allowed to approve transactions.")
             )
 
         _assert_not_self_approval(transaction_instance, approved_by)
 
         if transaction_instance.type not in REQUESTABLE_TYPES:
             raise ValueError(
-                f"Unsupported transaction type: {transaction_instance.type}"
+                _("Unsupported transaction type: %(transaction_type)s") % {
+                    "transaction_type": transaction_instance.type,
+                }
             )
 
         _validate_transaction_amount(transaction_instance.amount)
 
         if transaction_instance.type == TransactionType.TRANSFER:
             if transaction_instance.recipient_id == transaction_instance.account_id:
-                raise ValueError("An account cannot transfer funds to itself.")
+                raise ValueError(_("An account cannot transfer funds to itself."))
             account, recipient = lock_accounts(transaction_instance.account_id, transaction_instance.recipient_id)
             transaction_instance.account, transaction_instance.recipient = account, recipient
         else:
@@ -127,7 +130,7 @@ def approve_transaction(transaction_instance, approved_by=None):
             if account.bank_balances < transaction_instance.amount:
                 rejection_error = _reject_transaction(
                     transaction_instance,
-                    "The account does not have enough funds to complete this transfer.",
+                    _("The account does not have enough funds to complete this transfer."),
                 )
             else:
                 account.bank_balances -= transaction_instance.amount
@@ -142,7 +145,7 @@ def approve_transaction(transaction_instance, approved_by=None):
         ):
             rejection_error = _reject_transaction(
                 transaction_instance,
-                "The account does not have enough funds to complete this withdrawal.",
+                _("The account does not have enough funds to complete this withdrawal."),
             )
 
         elif transaction_instance.type == TransactionType.DEPOSIT:
@@ -178,7 +181,7 @@ def approve_batch(queryset, approved_by=None) -> BatchApprovalResult:
     prefetched to minimize database queries.
     """
     if approved_by is not None and not approved_by.can_approve_transactions():
-        raise PermissionDenied("This user is not allowed to approve transactions.")
+        raise PermissionDenied(_("This user is not allowed to approve transactions."))
 
     pending_txns = queryset.filter(status=Transaction.Status.PENDING).select_related(
         "account", "recipient"
@@ -199,7 +202,7 @@ def approve_batch(queryset, approved_by=None) -> BatchApprovalResult:
 def reject_batch(queryset, approved_by=None) -> int:
     """Reject a batch of pending transactions."""
     if approved_by is not None and not approved_by.can_approve_transactions():
-        raise PermissionDenied("This user is not allowed to reject transactions.")
+        raise PermissionDenied(_("This user is not allowed to reject transactions."))
 
     pending_txns = queryset.filter(status=Transaction.Status.PENDING)
     return pending_txns.update(

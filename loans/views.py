@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.contrib import messages
 from django.shortcuts import redirect
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _
 from django.views.generic import TemplateView
 
 from bank.views import OpenAccountRequiredMixin
@@ -35,11 +37,19 @@ class LoanView(OpenAccountRequiredMixin, TemplateView):
             try:
                 if action == "apply":
                     apply_for_loan(account=request.user, **form.cleaned_data)
-                    messages.success(request, "Your loan application was submitted for review.")
+                    messages.success(request, _("Your loan application was submitted for review."))
                 else:
                     loan = repay_loan(account=request.user, loan_id=request.POST.get("loan"), **form.cleaned_data)
-                    messages.success(request, "Loan fully repaid. Thank you!" if loan.status == Loan.Status.REPAID
-                                     else f"Payment received. Outstanding: {format_money(loan.outstanding)}.")
+                    if loan.status == Loan.Status.REPAID:
+                        messages.success(request, _("Loan fully repaid. Thank you!"))
+                    else:
+                        messages.success(
+                            request,
+                            format_lazy(
+                                _("Payment received. Outstanding: {amount}."),
+                                amount=format_money(loan.outstanding),
+                            ),
+                        )
                 return redirect("loans:index")
             except LoanError as error:
                 form.add_error(error.field if error.field in form.fields else None, error.message)

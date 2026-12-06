@@ -7,6 +7,7 @@ import secrets
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from accounts.models import Account
 from accounts.policies import ensure_not_own
@@ -60,7 +61,9 @@ def issue_card(account: Account) -> Card:
 def _lock_pending(account_id) -> Account:
     account = Account.objects.select_for_update().get(pk=account_id)
     if account.status != Account.Status.PENDING:
-        raise ApplicationError(f"{account.username}'s application has already been decided.")
+        raise ApplicationError(
+            _("%(username)s's application has already been decided.") % {"username": account.username}
+        )
     return account
 
 

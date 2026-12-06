@@ -10,6 +10,7 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from accounts.models import Account
 from bank.ledger import OUTGOING_TYPES, TransactionType
@@ -35,25 +36,35 @@ class TransactionRequestError(Exception):
 
 class AccountBlockedError(TransactionRequestError):
     def __init__(self):
-        super().__init__("Your account is restricted while we review recent activity, so withdrawals and transfers "
-                         "are paused. Contact support if you need help.", field=None)
+        super().__init__(
+            _("Your account is restricted while we review recent activity, so withdrawals and transfers "
+              "are paused. Contact support if you need help."),
+            field=None,
+        )
 
 
 class AccountNotOpenError(TransactionRequestError):
     def __init__(self):
-        super().__init__("Your account is not open yet. You can transact once your application is approved.", field=None)
+        super().__init__(
+            _("Your account is not open yet. You can transact once your application is approved."),
+            field=None,
+        )
 
 
 def validate_amount(txn_type: str, amount) -> Decimal:
     try:
         amount = Decimal(str(amount))
     except InvalidOperation:
-        raise TransactionRequestError("Enter a valid amount.") from None
+        raise TransactionRequestError(_("Enter a valid amount.")) from None
     minimum, maximum = settings.TRANSACTION_LIMITS[txn_type]
     if not amount.is_finite() or amount < minimum:
-        raise TransactionRequestError(f"The minimum amount is {format_money(minimum, places=0)}.")
+        raise TransactionRequestError(
+            _("The minimum amount is %(amount)s.") % {"amount": format_money(minimum, places=0)}
+        )
     if amount > maximum:
-        raise TransactionRequestError(f"The maximum amount is {format_money(maximum, places=0)}.")
+        raise TransactionRequestError(
+            _("The maximum amount is %(amount)s.") % {"amount": format_money(maximum, places=0)}
+        )
     return amount
 
 
@@ -61,11 +72,11 @@ def request_transaction(*, account, txn_type: str, amount, recipient: Account | 
     amount = validate_amount(txn_type, amount)
     if txn_type == TRANSFER:
         if recipient is None:
-            raise TransactionRequestError("Choose a recipient.", field="recipient")
+            raise TransactionRequestError(_("Choose a recipient."), field="recipient")
         if recipient.pk == account.pk:
-            raise TransactionRequestError("You cannot transfer money to your own account.", field="recipient")
+            raise TransactionRequestError(_("You cannot transfer money to your own account."), field="recipient")
         if recipient.status != Account.Status.ACTIVE or recipient.is_blocked:
-            raise TransactionRequestError("This account cannot receive payments.", field="recipient")
+            raise TransactionRequestError(_("This account cannot receive payments."), field="recipient")
     else:
         recipient = None
 
@@ -80,10 +91,15 @@ def request_transaction(*, account, txn_type: str, amount, recipient: Account | 
         if sender.status != Account.Status.ACTIVE:
             raise AccountNotOpenError()
         if txn_type == WITHDRAWAL and not has_usable_card(sender.pk):
-            raise TransactionRequestError("Withdrawals need an active debit card. Unfreeze your card and try again.",
-                                          field=None)
+            raise TransactionRequestError(
+                _("Withdrawals need an active debit card. Unfreeze your card and try again."),
+                field=None,
+            )
         if txn_type != DEPOSIT and amount > sender.bank_balances:
-            raise TransactionRequestError(f"Insufficient funds. Your balance is {format_money(sender.bank_balances)}.")
+            raise TransactionRequestError(
+                _("Insufficient funds. Your balance is %(balance)s.")
+                % {"balance": format_money(sender.bank_balances)}
+            )
 
         txn = Transaction.objects.create(
             account_id=sender.pk,

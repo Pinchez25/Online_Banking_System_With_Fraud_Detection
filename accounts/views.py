@@ -19,6 +19,8 @@ from django.db.models import prefetch_related_objects
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DetailView, FormView, UpdateView
 
@@ -51,8 +53,11 @@ class AccountRegisterView(CreateView):
         response = super().form_valid(form)
         login(self.request, self.object)
         logger.info("Account application received: %s", self.object.pk)
-        messages.success(self.request, "Application received. We'll verify your details and open your account; "
-                                       "you'll be notified here once it's ready.")
+        messages.success(
+            self.request,
+            _("Application received. We'll verify your details and open your account; "
+              "you'll be notified here once it's ready."),
+        )
         return response
 
 
@@ -65,7 +70,10 @@ class AccountLoginView(LoginView):
         response = super().form_valid(form)
         logger.info("Account logged in: %s", self.request.user.pk)
         get_login_agent(self.request)
-        messages.success(self.request, f"Welcome back, {self.request.user.email}.")
+        messages.success(
+            self.request,
+            format_lazy(_("Welcome back, {email}."), email=self.request.user.email),
+        )
         return response
 
     def form_invalid(self, form):
@@ -79,7 +87,7 @@ class AccountLogoutView(LogoutView):
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated:
             logger.info("Account logged out: %s", request.user.pk)
-            messages.info(request, "You have been logged out.")
+            messages.info(request, _("You have been logged out."))
         return super().dispatch(request, *args, **kwargs)
 
 
@@ -115,7 +123,7 @@ class AccountUpdateView(LoginRequiredMixin, UpdateView):
     def form_valid(self, form):
         response = super().form_valid(form)
         logger.info("Account %s updated fields: %s", self.object.pk, form.changed_data)
-        messages.success(self.request, "Your account details have been updated.")
+        messages.success(self.request, _("Your account details have been updated."))
         return response
 
 
@@ -162,7 +170,7 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
         logger.info("Profile %s updated fields: %s", self.object.pk, form.changed_data)
         if "profile_image" in form.changed_data and self.object.profile_image:
             process_profile_image(self.object.profile_image.path, 300, 300)
-        messages.success(self.request, "Your profile has been updated.")
+        messages.success(self.request, _("Your profile has been updated."))
         return redirect(self.get_success_url())
 
 
@@ -183,7 +191,7 @@ class AccountDeactivateView(LoginRequiredMixin, FormView):
         account.deactivate()
         logger.warning("Account deactivated: %s", account.pk)
         logout(self.request)
-        messages.info(self.request, "Your account has been deactivated.")
+        messages.info(self.request, _("Your account has been deactivated."))
         return super().form_valid(form)
 
 
@@ -194,7 +202,7 @@ class AccountPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
     def form_valid(self, form):
         response = super().form_valid(form)
         logger.info("Password changed for account: %s", self.request.user.pk)
-        messages.success(self.request, "Your password has been changed.")
+        messages.success(self.request, _("Your password has been changed."))
         return response
 
 

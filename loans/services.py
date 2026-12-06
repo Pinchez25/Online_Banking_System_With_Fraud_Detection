@@ -10,6 +10,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from accounts.models import Account
 from accounts.policies import ensure_not_own
@@ -63,9 +64,9 @@ def _money(value, field: str) -> Decimal:
     try:
         amount = Decimal(str(value)).quantize(CENT)
     except InvalidOperation:
-        raise LoanError("Enter a valid amount.", field=field) from None
+        raise LoanError(_("Enter a valid amount."), field=field) from None
     if not amount.is_finite() or amount <= 0:
-        raise LoanError("Enter an amount greater than zero.", field=field)
+        raise LoanError(_("Enter an amount greater than zero."), field=field)
     return amount
 
 
@@ -74,11 +75,11 @@ def apply_for_loan(*, account, principal, term_months: int, purpose: str) -> Loa
     principal = _money(principal, "principal")
     if not limits["MIN_AMOUNT"] <= principal <= limits["MAX_AMOUNT"]:
         low, high = (format_money(limits[k], places=0) for k in ("MIN_AMOUNT", "MAX_AMOUNT"))
-        raise LoanError(f"Loans range from {low} to {high}.", field="principal")
+        raise LoanError(_("Loans range from %(low)s to %(high)s.") % {"low": low, "high": high}, field="principal")
     if term_months not in limits["TERMS_MONTHS"]:
-        raise LoanError("Choose one of the available terms.", field="term_months")
+        raise LoanError(_("Choose one of the available terms."), field="term_months")
     if not account.can_transact:
-        raise LoanError("Your account must be open and in good standing to apply for a loan.")
+        raise LoanError(_("Your account must be open and in good standing to apply for a loan."))
 
     rate = annual_rate()
     instalment, total = quote(principal, term_months, rate)
@@ -89,7 +90,7 @@ def apply_for_loan(*, account, principal, term_months: int, purpose: str) -> Loa
                 monthly_instalment=instalment, total_repayable=total, purpose=purpose.strip(),
             )
     except IntegrityError:
-        raise LoanError("You already have a loan under review or being repaid.") from None
+        raise LoanError(_("You already have a loan under review or being repaid.")) from None
     logger.info("Loan %s applied for by account %s", loan.pk, account.pk)
     return loan
 
@@ -97,7 +98,10 @@ def apply_for_loan(*, account, principal, term_months: int, purpose: str) -> Loa
 def _lock_open(loan_id, status) -> Loan:
     loan = Loan.objects.select_for_update().get(pk=loan_id)
     if loan.status != status:
-        raise LoanError(f"Loan #{loan.pk} is {loan.get_status_display().lower()}.")
+        raise LoanError(_("Loan #%(loan_id)s is %(status)s.") % {
+            "loan_id": loan.pk,
+            "status": loan.get_status_display().lower(),
+        })
     return loan
 
 
@@ -114,7 +118,7 @@ def approve_loan(loan: Loan, *, reviewer) -> Loan:
         loan = _lock_open(loan.pk, Loan.Status.APPLIED)
         account = Account.objects.select_for_update().only("id", "status", "is_blocked").get(pk=loan.account_id)
         if not account.can_transact:
-            raise LoanError("The borrower's account is not open or is blocked.")
+            raise LoanError(_("The borrower's account is not open or is blocked."))
         loan.disbursement = _post(account_id=account.pk, txn_type=TransactionType.LOAN_DISBURSEMENT,
                                   amount=loan.principal, by=reviewer)
         Account.objects.filter(pk=account.pk).update(bank_balances=F("bank_balances") + loan.principal)
@@ -145,14 +149,21 @@ def repay_loan(*, account, loan_id, amount) -> Loan:
         payer = Account.objects.select_for_update().only("id", "status", "is_blocked", "bank_balances").get(
             pk=account.pk)
         if not payer.can_transact:
-            raise LoanError("Your account must be open and in good standing to make repayments.")
+            raise LoanError(_("Your account must be open and in good standing to make repayments."))
         loan = Loan.objects.select_for_update().filter(pk=loan_id, account_id=payer.pk).first()
         if loan is None or loan.status != Loan.Status.ACTIVE:
-            raise LoanError("This loan is not being repaid.")
+            raise LoanError(_("This loan is not being repaid."))
         if amount > loan.outstanding:
-            raise LoanError(f"The outstanding balance is {format_money(loan.outstanding)}.", field="amount")
+            raise LoanError(
+                _("The outstanding balance is %(balance)s.") % {"balance": format_money(loan.outstanding)},
+                field="amount",
+            )
         if amount > payer.bank_balances:
-            raise LoanError(f"Insufficient funds. Your balance is {format_money(payer.bank_balances)}.", field="amount")
+            raise LoanError(
+                _("Insufficient funds. Your balance is %(balance)s.")
+                % {"balance": format_money(payer.bank_balances)},
+                field="amount",
+            )
 
         payment = _post(account_id=payer.pk, txn_type=TransactionType.LOAN_REPAYMENT, amount=amount, by=None)
         Account.objects.filter(pk=payer.pk).update(bank_balances=F("bank_balances") - amount)
