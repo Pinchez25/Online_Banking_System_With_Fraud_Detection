@@ -124,7 +124,7 @@ jobs:
         run: uv sync --locked
       - name: Install Chromium
         run: uv run playwright install --with-deps chromium
-      - name: Compile translation catalogs
+      - name: Compile translation catalogues
         run: uv run bank_manage compilemessages -l sw
       - name: Run browser journeys
         run: uv run pytest -m e2e --no-cov --tracing=retain-on-failure
