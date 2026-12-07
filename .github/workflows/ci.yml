@@ -83,6 +83,8 @@ jobs:
         run: uv run bank_manage check --fail-level WARNING
       - name: No missing migrations
         run: uv run bank_manage makemigrations --check --dry-run
+      - name: Compile translation catalogs
+        run: uv run bank_manage compilemessages -l sw
       - name: Run tests
         run: uv run pytest -m "not e2e" --cov-fail-under=85
 
@@ -116,6 +118,8 @@ jobs:
         run: uv sync --locked
       - name: Install Chromium
         run: uv run playwright install --with-deps chromium
+      - name: Compile translation catalogs
+        run: uv run bank_manage compilemessages -l sw
       - name: Run browser journeys
         run: uv run pytest -m e2e --no-cov --tracing=retain-on-failure
       - name: Upload Playwright traces

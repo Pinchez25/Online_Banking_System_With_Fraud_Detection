@@ -30,6 +30,13 @@ repos:
         files: ^(pyproject\.toml|uv\.lock)$
         pass_filenames: false
 
+      - id: compilemessages
+        name: compile translation catalogs
+        entry: uv run bank_manage compilemessages -l sw
+        language: system
+        files: ^locale/sw/LC_MESSAGES/django\.po$
+        pass_filenames: false
+
       - id: django-migrations
         name: no missing migrations
         entry: uv run bank_manage makemigrations --check --dry-run
