@@ -36,6 +36,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+      - name: Install gettext
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y gettext
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -74,6 +76,8 @@ jobs:
       DB_CONN_MAX_AGE: "0"
     steps:
       - uses: actions/checkout@v7
+      - name: Install gettext
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y gettext
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -111,6 +115,8 @@ jobs:
       DB_CONN_MAX_AGE: "0"
     steps:
       - uses: actions/checkout@v7
+      - name: Install gettext
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y gettext
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
