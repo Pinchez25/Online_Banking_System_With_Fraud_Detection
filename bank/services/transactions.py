@@ -17,6 +17,7 @@ from bank.ledger import OUTGOING_TYPES, TransactionType
 from bank.models import Transaction
 from bank.services.beneficiaries import mark_used
 from bank.services.cards import has_usable_card
+from bank.services.idempotency import RequestKeyReused, earlier_request
 from bank.services.utils import insufficient_funds_message
 from events import outbox, topics
 from events.contracts import TransactionRequested
@@ -69,7 +70,8 @@ def validate_amount(txn_type: str, amount) -> Decimal:
     return amount
 
 
-def request_transaction(*, account, txn_type: str, amount, recipient: Account | None = None) -> Transaction:
+def request_transaction(*, account, txn_type: str, amount, recipient: Account | None = None,
+                        request_key=None) -> Transaction:
     amount = validate_amount(txn_type, amount)
     if txn_type == TRANSFER:
         if recipient is None:
@@ -89,6 +91,14 @@ def request_transaction(*, account, txn_type: str, amount, recipient: Account | 
             .only("id", "status", "bank_balances", "held_balance", "is_blocked")
             .get(pk=account.pk)
         )
+        try:
+            earlier = earlier_request(sender.pk, request_key, txn_type=txn_type, amount=amount,
+                                      recipient_id=recipient.pk if recipient else None)
+        except RequestKeyReused as error:
+            raise TransactionRequestError(str(error), field=None) from None
+        if earlier:
+            logger.info("Repeated request %s returns transaction %s", request_key, earlier.transaction_id)
+            return earlier
         if sender.is_blocked and txn_type in OUTGOING_TYPES:
             raise AccountBlockedError()
         if sender.status != Account.Status.ACTIVE:
@@ -107,6 +117,7 @@ def request_transaction(*, account, txn_type: str, amount, recipient: Account | 
             type=txn_type,
             amount=amount,
             status=Transaction.Status.SCREENING,
+            request_key=request_key,
         )
         event = TransactionRequested(
             transaction_id=str(txn.pk),

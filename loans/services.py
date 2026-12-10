@@ -16,6 +16,7 @@ from accounts.models import Account
 from accounts.policies import ensure_not_own
 from bank.ledger import TransactionType
 from bank.models import Notification, Transaction
+from bank.services.idempotency import RequestKeyReused, earlier_request
 from bank.services.notifications import create_alert
 from bank.services.utils import insufficient_funds_message
 from institution.services import format_money
@@ -106,10 +107,10 @@ def _lock_open(loan_id, status) -> Loan:
     return loan
 
 
-def _post(*, account_id, txn_type, amount, by) -> Transaction:
+def _post(*, account_id, txn_type, amount, by, request_key=None) -> Transaction:
     return Transaction.objects.create(
         account_id=account_id, type=txn_type, amount=amount, status=Transaction.Status.APPROVED,
-        approved_by=by, approved_at=timezone.now(),
+        approved_by=by, approved_at=timezone.now(), request_key=request_key,
     )
 
 
@@ -144,11 +145,19 @@ def reject_loan(loan: Loan, *, reviewer) -> Loan:
     return loan
 
 
-def repay_loan(*, account, loan_id, amount) -> Loan:
+def repay_loan(*, account, loan_id, amount, request_key=None) -> Loan:
     amount = _money(amount, "amount")
     with transaction.atomic():
         payer = Account.objects.select_for_update().only("id", "status", "is_blocked", "bank_balances", "held_balance").get(
             pk=account.pk)
+        try:
+            earlier = earlier_request(payer.pk, request_key, txn_type=TransactionType.LOAN_REPAYMENT, amount=amount)
+        except RequestKeyReused as error:
+            raise LoanError(str(error)) from None
+        if earlier:
+            if str(earlier.loan_repayment.loan_id) != str(loan_id):
+                raise LoanError(str(RequestKeyReused()))
+            return earlier.loan_repayment.loan
         if not payer.can_transact:
             raise LoanError(_("Your account must be open and in good standing to make repayments."))
         loan = Loan.objects.select_for_update().filter(pk=loan_id, account_id=payer.pk).first()
@@ -162,7 +171,8 @@ def repay_loan(*, account, loan_id, amount) -> Loan:
         if amount > payer.available_balance:
             raise LoanError(insufficient_funds_message(payer), field="amount")
 
-        payment = _post(account_id=payer.pk, txn_type=TransactionType.LOAN_REPAYMENT, amount=amount, by=None)
+        payment = _post(account_id=payer.pk, txn_type=TransactionType.LOAN_REPAYMENT, amount=amount, by=None,
+                        request_key=request_key)
         Account.objects.filter(pk=payer.pk).update(bank_balances=F("bank_balances") - amount)
         LoanRepayment.objects.create(loan=loan, transaction=payment)
         loan.amount_repaid += amount
