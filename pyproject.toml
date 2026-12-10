@@ -57,9 +57,8 @@ extend-exclude = ["*/migrations/*"]
 select = ["E", "F", "W", "I", "B", "UP", "PLC0415"]
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "Online_Banking_System.test_settings"
 testpaths = ["tests"]
-addopts = ["--strict-markers", "--cov", "--cov-report=term-missing:skip-covered"]
+addopts = ["--ds=Online_Banking_System.settings.test", "--strict-markers", "--cov", "--cov-report=term-missing:skip-covered"]
 markers = [
     "unit: pure logic, no database",
     "integration: services, views and admin against the database",
@@ -75,7 +74,7 @@ filterwarnings = [
 branch = true
 source = ["accounts", "bank", "events", "fraud", "institution", "loans", "Online_Banking_System"]
 omit = ["*/migrations/*", "Online_Banking_System/asgi.py", "Online_Banking_System/wsgi.py",
-        "Online_Banking_System/test_settings.py"]
+        "Online_Banking_System/settings/test.py"]
 
 [tool.coverage.report]
 show_missing = true
