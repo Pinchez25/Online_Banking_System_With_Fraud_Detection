@@ -1,9 +1,11 @@
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from unfold.admin import ModelAdmin
@@ -11,13 +13,13 @@ from unfold.contrib.filters.admin import ChoicesDropdownFilter, RangeDateTimeFil
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
 from unfold.forms import BaseDialogForm
-from unfold.widgets import UnfoldAdminTextInputWidget
+from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextareaWidget
 
 from fraud.models import RiskAssessment
 
-from .models import HELD_BY_BLOCK, Beneficiary, Card, Notification, Transaction
+from .models import HELD_BY_BLOCK, Beneficiary, Card, Notification, ReversalRequest, Transaction
 from .services.approval import approve_batch, reject_batch
-from .services.reversals import ReversalError, reverse_transaction
+from .services.reversals import ReversalError, decide, request_reversal
 
 HELD, REVERSED = "held", "reversed"
 STATUS_COLOURS = {
@@ -58,8 +60,15 @@ class HoldFilter(admin.SimpleListFilter):
 
 
 class ReversalForm(BaseDialogForm):
-    reason = forms.CharField(max_length=255, label=_("Reason"), widget=UnfoldAdminTextInputWidget,
-                             help_text=_("Recorded on the reversal and shown to the customer."))
+    reason = forms.ChoiceField(choices=ReversalRequest.Reason.choices, label=_("Reason"),
+                               widget=UnfoldAdminSelectWidget)
+    details = forms.CharField(max_length=500, label=_("Details"), widget=UnfoldAdminTextareaWidget,
+                              help_text=_("Recorded on the case and shown to the customer."))
+
+
+class DecisionForm(BaseDialogForm):
+    note = forms.CharField(max_length=500, label=_("Reason for the decision"), widget=UnfoldAdminTextareaWidget,
+                           help_text=_("Shown to both customers."))
 
 
 def _go(request, url):
@@ -152,6 +161,8 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
             return f"Reverses {obj.reverses.transaction_id}: {obj.reversal_reason}"
         if hasattr(obj, "reversal"):
             return f"Reversed by {obj.reversal.transaction_id}: {obj.reversal.reversal_reason}"
+        if case := obj.reversal_requests.filter(status__in=ReversalRequest.OPEN_STATUSES).first():
+            return f"Reversal case {case.reference}: {case.get_status_display()}"
         return "—"
 
     @display(description=_("Risk"), ordering="risk_assessment__risk_score", label=DECISION_COLOURS)
@@ -198,19 +209,22 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
     @action(description=_("Reverse"), url_path="reverse", icon="undo", variant=ActionVariant.WARNING,
             permissions=["approve"], dialog={
                 "title": _("Reverse this transaction"),
-                "description": _("Posts the opposite movement, linked to this one. Both stay on the record."),
+                "description": _("Opens a reversal case and holds the money on the account that would give it "
+                                 "back. A transfer's recipient is asked to agree first; anything else, or a "
+                                 "dispute, goes to another staff member to decide."),
                 "form_class": ReversalForm,
-                "form_submit_text": _("Reverse"),
+                "form_submit_text": _("Open case"),
             })
     def reverse_row(self, request, form, object_id):
         original = Transaction.objects.get(pk=object_id)
         try:
-            reversal = reverse_transaction(original, reversed_by=request.user, reason=form.cleaned_data["reason"])
+            case = request_reversal(original, requested_by=request.user, reason=form.cleaned_data["reason"],
+                                    details=form.cleaned_data["details"])
         except (ReversalError, PermissionDenied) as error:
             self.message_user(request, f"{original.transaction_id} was not reversed: {error}", messages.WARNING)
         else:
-            self.message_user(request, f"{original.transaction_id} was reversed by {reversal.transaction_id}.",
-                              messages.SUCCESS)
+            self.message_user(request, f"Reversal case {case.reference} opened for {original.transaction_id}: "
+                                       f"{case.get_status_display().lower()}.", messages.SUCCESS)
         return _go(request, reverse("admin:bank_transaction_change", args=[object_id]))
 
     def get_form(self, request, obj=None, **kwargs):
@@ -229,6 +243,112 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
             decide[obj.status](request, Transaction.objects.filter(pk=obj.pk))
             return
         super().save_model(request, obj, form, change)
+
+
+REVERSAL_COLOURS = {
+    "overdue": "danger",
+    ReversalRequest.Status.AWAITING_RECIPIENT: "warning",
+    ReversalRequest.Status.UNDER_REVIEW: "warning",
+    ReversalRequest.Status.REVERSED: "success",
+    ReversalRequest.Status.DECLINED: "info",
+    ReversalRequest.Status.CANCELLED: "info",
+}
+
+
+class ReversalQueueFilter(admin.SimpleListFilter):
+    title = _("queue")
+    parameter_name = "queue"
+
+    def lookups(self, request, model_admin):
+        return [("decide", _("Needs a decision")), ("overdue", _("Past its deadline"))]
+
+    def queryset(self, request, queryset):
+        now = timezone.now()
+        if self.value() == "decide":
+            return queryset.filter(status=ReversalRequest.Status.UNDER_REVIEW)
+        if self.value() == "overdue":
+            return queryset.filter(Q(status=ReversalRequest.Status.AWAITING_RECIPIENT, respond_by__lt=now)
+                                   | Q(status=ReversalRequest.Status.UNDER_REVIEW, review_by__lt=now))
+        return queryset
+
+
+@admin.register(ReversalRequest)
+class ReversalRequestAdmin(ModelAdmin):
+    list_display = ("reference", "original", "amount", "reason", "status_badge", "held_amount",
+                    "deadline", "requested_by", "requested_at")
+    list_filter = (ReversalQueueFilter, ("status", ChoicesDropdownFilter), ("reason", ChoicesDropdownFilter),
+                   ("requested_at", RangeDateTimeFilter))
+    list_filter_submit = True
+    search_fields = ("reference", "original__transaction_id", "original__account__username",
+                     "original__recipient__username")
+    list_select_related = ("original", "requested_by")
+    actions_detail = ["reverse_case", "decline_case"]
+    fieldsets = (
+        (None, {"fields": ("reference", "original", "amount", "status", "reason", "details",
+                           "requested_by", "requested_at")}),
+        (_("Hold"), {"fields": ("held_account", "held_amount")}),
+        (_("Recipient"), {"fields": ("respond_by", "response", "response_note", "responded_at")}),
+        (_("Decision"), {"fields": ("review_by", "decided_by", "decided_at", "decision_note", "reversal")}),
+    )
+
+    def get_readonly_fields(self, request, obj=None):
+        return [f for fieldset in self.fieldsets for f in fieldset[1]["fields"]]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_decide_permission(self, request, object_id=None):
+        return request.user.can_approve_transactions()
+
+    @display(description=_("Amount"), ordering="original__amount")
+    def amount(self, obj):
+        return obj.original.amount
+
+    @display(description=_("Deadline"))
+    def deadline(self, obj):
+        if obj.status == ReversalRequest.Status.AWAITING_RECIPIENT:
+            return obj.respond_by
+        return obj.review_by if obj.is_open else None
+
+    @display(description=_("Status"), ordering="status", label=REVERSAL_COLOURS)
+    def status_badge(self, obj):
+        if obj.overdue:
+            return "overdue", f"{obj.get_status_display()} · {_('overdue')}"
+        return obj.status, obj.get_status_display()
+
+    def _decide(self, request, object_id, form, *, reverse_it):
+        case = ReversalRequest.objects.get(pk=object_id)
+        try:
+            decide(case, decided_by=request.user, reverse=reverse_it, note=form.cleaned_data["note"])
+        except (ReversalError, PermissionDenied) as error:
+            self.message_user(request, f"{case.reference} was not decided: {error}", messages.WARNING)
+        else:
+            outcome = _("reversed") if reverse_it else _("declined")
+            self.message_user(request, f"{case.reference} was {outcome}.", messages.SUCCESS)
+        return _go(request, reverse("admin:bank_reversalrequest_change", args=[object_id]))
+
+    @action(description=_("Reverse"), url_path="reverse", icon="undo", variant=ActionVariant.WARNING,
+            permissions=["decide"], dialog={
+                "title": _("Rule for the reversal"),
+                "description": _("Takes the money back, using the hold first, and returns it."),
+                "form_class": DecisionForm,
+                "form_submit_text": _("Reverse"),
+            })
+    def reverse_case(self, request, form, object_id):
+        return self._decide(request, object_id, form, reverse_it=True)
+
+    @action(description=_("Decline"), url_path="decline", icon="block", variant=ActionVariant.DANGER,
+            permissions=["decide"], dialog={
+                "title": _("Rule against the reversal"),
+                "description": _("Closes the case and releases the held money to the account holder."),
+                "form_class": DecisionForm,
+                "form_submit_text": _("Decline"),
+            })
+    def decline_case(self, request, form, object_id):
+        return self._decide(request, object_id, form, reverse_it=False)
 
 
 CARD_COLOURS = {Card.Status.ACTIVE: "success", Card.Status.FROZEN: "warning", Card.Status.CANCELLED: "danger"}
