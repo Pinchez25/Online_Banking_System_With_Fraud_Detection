@@ -17,6 +17,7 @@ from accounts.policies import ensure_not_own
 from bank.ledger import TransactionType
 from bank.models import Notification, Transaction
 from bank.services.notifications import create_alert
+from bank.services.utils import insufficient_funds_message
 from institution.services import format_money
 from loans.models import Loan, LoanRepayment
 
@@ -146,7 +147,7 @@ def reject_loan(loan: Loan, *, reviewer) -> Loan:
 def repay_loan(*, account, loan_id, amount) -> Loan:
     amount = _money(amount, "amount")
     with transaction.atomic():
-        payer = Account.objects.select_for_update().only("id", "status", "is_blocked", "bank_balances").get(
+        payer = Account.objects.select_for_update().only("id", "status", "is_blocked", "bank_balances", "held_balance").get(
             pk=account.pk)
         if not payer.can_transact:
             raise LoanError(_("Your account must be open and in good standing to make repayments."))
@@ -158,12 +159,8 @@ def repay_loan(*, account, loan_id, amount) -> Loan:
                 _("The outstanding balance is %(balance)s.") % {"balance": format_money(loan.outstanding)},
                 field="amount",
             )
-        if amount > payer.bank_balances:
-            raise LoanError(
-                _("Insufficient funds. Your balance is %(balance)s.")
-                % {"balance": format_money(payer.bank_balances)},
-                field="amount",
-            )
+        if amount > payer.available_balance:
+            raise LoanError(insufficient_funds_message(payer), field="amount")
 
         payment = _post(account_id=payer.pk, txn_type=TransactionType.LOAN_REPAYMENT, amount=amount, by=None)
         Account.objects.filter(pk=payer.pk).update(bank_balances=F("bank_balances") - amount)
