@@ -36,6 +36,7 @@
                 {% csrf_token %}
                 <input type="hidden" name="action" value="repay">
                 <input type="hidden" name="loan" value="{{ current.pk }}">
+                {{ repay_form.request_key }}
                 <label class="field">
                     <span>{{ repay_form.amount.label }}</span>
                     {{ repay_form.amount }}

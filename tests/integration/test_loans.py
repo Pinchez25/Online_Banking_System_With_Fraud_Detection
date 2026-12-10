@@ -1,4 +1,5 @@
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from django.urls import reverse
@@ -95,7 +96,7 @@ def test_customers_apply_and_repay_from_the_page(client, staff):
     loan = approve_loan(Loan.objects.get(account=borrower), reviewer=staff)
     assert "Make a repayment" in client.get(url).content.decode()
 
-    client.post(url, {"action": "repay", "loan": loan.pk, "amount": "500"})
+    client.post(url, {"action": "repay", "loan": loan.pk, "amount": "500", "request_key": uuid4()})
     loan.refresh_from_db()
     assert loan.amount_repaid == Decimal("500")
 

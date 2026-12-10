@@ -1,4 +1,5 @@
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from django.urls import reverse
@@ -145,18 +146,21 @@ class TestPaymentViews:
     def test_transfer_form_takes_an_account_number(self, client, sender, payee, django_capture_on_commit_callbacks):
         client.force_login(sender)
         with django_capture_on_commit_callbacks(execute=True):
-            response = client.post(reverse("bank:send-money"), {"amount": "25", "recipient": payee.account_number})
+            response = client.post(reverse("bank:send-money"),
+                                   {"amount": "25", "recipient": payee.account_number, "request_key": uuid4()})
         assert response["Location"] == reverse("bank:dashboard")
         assert Transaction.objects.get(recipient=payee).status == S.PENDING
 
     def test_unknown_account_number_is_a_form_error(self, customer_client):
-        response = customer_client.post(reverse("bank:send-money"), {"amount": "25", "recipient": "019999999999"})
+        response = customer_client.post(reverse("bank:send-money"),
+                                        {"amount": "25", "recipient": "019999999999", "request_key": uuid4()})
         assert "No open account has this account number." in response.content.decode()
         assert not Transaction.objects.exists()
 
     @pytest.mark.parametrize(("name", "txn_type"), [("bank:deposit-money", "D"), ("bank:withdraw-money", "W")])
     def test_money_forms_create_screening_requests(self, customer_client, customer, name, txn_type):
-        assert customer_client.post(reverse(name), {"amount": "25"})["Location"] == reverse("bank:dashboard")
+        response = customer_client.post(reverse(name), {"amount": "25", "request_key": uuid4()})
+        assert response["Location"] == reverse("bank:dashboard")
         assert Transaction.objects.get(account=customer, type=txn_type).status == S.SCREENING
 
     def test_blocked_customers_keep_read_only_access(self, client):
@@ -165,6 +169,6 @@ class TestPaymentViews:
             response = client.get(reverse(name))
             assert response.status_code == 200 and "Your account is restricted." in response.content.decode(), name
 
-        response = client.post(reverse("bank:withdraw-money"), {"amount": "25"})
+        response = client.post(reverse("bank:withdraw-money"), {"amount": "25", "request_key": uuid4()})
         assert response.status_code == 200 and "withdrawals and transfers are paused" in response.content.decode()
         assert "_auth_user_id" in client.session and not Transaction.objects.exists()

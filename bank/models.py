@@ -116,6 +116,12 @@ class Transaction(models.Model):
         blank=True,
         editable=False,
     )
+    request_key = models.UUIDField(
+        _("Request key"),
+        null=True,
+        blank=True,
+        editable=False,
+    )
     date = models.DateTimeField(
         auto_now_add=True,
         verbose_name=_("Date"),
@@ -155,6 +161,10 @@ class Transaction(models.Model):
             models.CheckConstraint(
                 condition=Q(reverses__isnull=True) | ~Q(reversal_reason=""),
                 name="txn_reversal_has_reason",
+            ),
+            models.UniqueConstraint(
+                fields=["account", "request_key"],
+                name="txn_request_key_per_account",
             ),
         ]
         permissions = [
