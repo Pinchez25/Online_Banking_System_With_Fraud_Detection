@@ -55,6 +55,7 @@ jobs:
 
   test:
     name: Unit & integration tests
+    needs: lint
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -94,6 +95,7 @@ jobs:
 
   e2e:
     name: End-to-end (browser)
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -138,7 +140,7 @@ jobs:
 
   integration:
     name: Pipeline integration (Kafka)
-    needs: [lint, test]
+    needs: e2e
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Exercises what unit tests replace with fakes: the outbox relay through
