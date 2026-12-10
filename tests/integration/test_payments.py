@@ -142,6 +142,12 @@ class TestScreeningPipeline:
         assert OutboxEvent.objects.filter(topic=topics.FRAUD_DECISION).count() == 1
 
 
+    def test_a_redelivery_fills_in_a_profile_update_lost_after_scoring(self, submit, sender, profile_redis):
+        submit(txn_type="W", amount="100")
+        profile_redis.flushall()
+        score_transaction(OutboxEvent.objects.get(topic=topics.TRANSACTION_REQUESTED).payload)
+        assert profile_redis.hget(f"fp:{sender.pk}", "out_n") == "1"
+
 class TestPaymentViews:
     def test_transfer_form_takes_an_account_number(self, client, sender, payee, django_capture_on_commit_callbacks):
         client.force_login(sender)

@@ -88,33 +88,43 @@ class ProfileStore:
 
     def record(self, event: TransactionRequested, ts: float) -> bool:
         """Fold the event into the profiles. Returns False if already recorded."""
-        if not self.r.set(f"fp:seen:{event.transaction_id}", 1, nx=True, ex=SEEN_TTL_SECONDS):
-            return False
-
+        seen_key = f"fp:seen:{event.transaction_id}"
         member = f"{event.transaction_id}|{event.amount}"
         amount = float(event.amount)
-        pipe = self.r.pipeline(transaction=True)
+        while True:
+            pipe = self.r.pipeline(transaction=True)
+            try:
+                pipe.watch(seen_key)
+                if pipe.exists(seen_key):
+                    return False
 
-        if event.type in OUTFLOW_TYPES:
-            sender = _k(event.account_id)
-            pipe.hincrby(sender, "out_n", 1)
-            pipe.hincrbyfloat(sender, "out_sum", amount)
-            pipe.hincrbyfloat(sender, "out_sumsq", amount * amount)
-            pipe.hset(sender, "last_out_ts", ts)
-            pipe.hincrby(sender, f"h:{event.occurred.hour}", 1)
-            self._push_window(pipe, _k(event.account_id, "out"), member, ts)
+                pipe.multi()
+                pipe.set(seen_key, 1, ex=SEEN_TTL_SECONDS)
 
-        inbound_to = event.account_id if event.type == DEPOSIT else event.recipient_id if event.type == TRANSFER else None
-        if inbound_to:
-            pipe.hincrby(_k(inbound_to), "in_n", 1)
-            self._push_window(pipe, _k(inbound_to, "in"), member, ts)
+                if event.type in OUTFLOW_TYPES:
+                    sender = _k(event.account_id)
+                    pipe.hincrby(sender, "out_n", 1)
+                    pipe.hincrbyfloat(sender, "out_sum", amount)
+                    pipe.hincrbyfloat(sender, "out_sumsq", amount * amount)
+                    pipe.hset(sender, "last_out_ts", ts)
+                    pipe.hincrby(sender, f"h:{event.occurred.hour}", 1)
+                    self._push_window(pipe, _k(event.account_id, "out"), member, ts)
 
-        if event.type == TRANSFER and event.recipient_id:
-            pipe.sadd(_k(event.account_id, "payees"), event.recipient_id)
-            pipe.sadd(_k(event.recipient_id, "senders"), event.account_id)
+                inbound_to = event.account_id if event.type == DEPOSIT else event.recipient_id if event.type == TRANSFER else None
+                if inbound_to:
+                    pipe.hincrby(_k(inbound_to), "in_n", 1)
+                    self._push_window(pipe, _k(inbound_to, "in"), member, ts)
 
-        pipe.execute()
-        return True
+                if event.type == TRANSFER and event.recipient_id:
+                    pipe.sadd(_k(event.account_id, "payees"), event.recipient_id)
+                    pipe.sadd(_k(event.recipient_id, "senders"), event.account_id)
+
+                pipe.execute()
+                return True
+            except redis.WatchError:
+                continue
+            finally:
+                pipe.reset()
 
     @staticmethod
     def _push_window(pipe, key: str, member: str, ts: float) -> None:
