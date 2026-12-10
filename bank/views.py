@@ -130,6 +130,7 @@ class TransactionRequestView(LoginRequiredMixin, FormView):
                 txn_type=self.transaction_type,
                 amount=form.cleaned_data["amount"],
                 recipient=recipient,
+                request_key=form.cleaned_data["request_key"],
             )
         except TransactionRequestError as error:
             logger.info("%s request rejected for account %s: %s", self.title, self.request.user.pk, error)

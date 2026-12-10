@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 from django.urls import reverse
 
@@ -80,7 +82,8 @@ class TestBeneficiaries:
 
     def test_sending_can_save_the_payee_as_recently_used(self, customer_client, customer, payee):
         customer_client.post(reverse("bank:send-money"),
-                             {"recipient": payee.account_number, "amount": "50", "save_beneficiary": "on"})
+                             {"recipient": payee.account_number, "amount": "50", "save_beneficiary": "on",
+                              "request_key": uuid4()})
         beneficiary = Beneficiary.objects.get(owner=customer)
         assert beneficiary.recipient == payee and beneficiary.last_used_at
         assert f'data-recipient="{payee.account_number}"' in customer_client.get(reverse("bank:dashboard")).content.decode()

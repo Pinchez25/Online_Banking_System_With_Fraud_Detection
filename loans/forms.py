@@ -3,6 +3,8 @@ from django.conf import settings
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
+from bank.forms import RequestKeyForm
+
 
 class LoanApplicationForm(forms.Form):
     principal = forms.DecimalField(
@@ -18,7 +20,7 @@ class LoanApplicationForm(forms.Form):
                               widget=forms.TextInput(attrs={"placeholder": _("e.g. School fees")}))
 
 
-class RepaymentForm(forms.Form):
+class RepaymentForm(RequestKeyForm):
     amount = forms.DecimalField(label=format_lazy(_("Amount ({currency})"), currency=settings.BANK_CURRENCY),
                                 max_digits=12, decimal_places=2, min_value=1,
                                 widget=forms.NumberInput(attrs={"step": "0.01"}))

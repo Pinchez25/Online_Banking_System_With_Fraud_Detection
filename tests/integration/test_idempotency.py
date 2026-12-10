@@ -1,9 +1,11 @@
+import re
 import threading
 from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 from django.db import IntegrityError, connection, transaction
+from django.urls import reverse
 
 from accounts.models import Account
 from bank.ledger import TransactionType as T
@@ -93,6 +95,39 @@ class TestRepeatedRepayments:
         repay_loan(account=loan.account, loan_id=loan.pk, amount=Decimal("100"), request_key=key)
         with pytest.raises(LoanError, match="different request"):
             repay_loan(account=loan.account, loan_id=loan.pk, amount=Decimal("200"), request_key=key)
+        assert Loan.objects.get(pk=loan.pk).amount_repaid == Decimal("100")
+
+
+class TestForms:
+    def test_every_money_form_carries_a_fresh_key(self, customer_client):
+        keys = [re.findall(r'name="request_key" value="([0-9a-f-]{36})"',
+                           customer_client.get(reverse("bank:dashboard")).content.decode()) for _ in range(2)]
+        assert len(keys[0]) == 3 and len(set(keys[0] + keys[1])) == 6
+
+    @pytest.mark.parametrize(("name", "extra"), [
+        ("bank:deposit-money", {}),
+        ("bank:withdraw-money", {}),
+        ("bank:send-money", {"recipient": None}),
+    ])
+    def test_submitting_a_form_twice_makes_one_request(self, client, sender, payee, name, extra):
+        client.force_login(sender)
+        data = {"amount": "50", "request_key": uuid4(), **{k: payee.account_number for k in extra}}
+        responses = [client.post(reverse(name), data, follow=True) for _ in range(2)]
+        txn = Transaction.objects.get(account=sender)
+        for response in responses:
+            assert any(txn.transaction_id in str(m) for m in response.context["messages"])
+
+    def test_a_form_without_a_key_is_refused(self, customer_client, customer):
+        response = customer_client.post(reverse("bank:deposit-money"), {"amount": "50"})
+        assert "This form has expired" in response.content.decode()
+        assert not Transaction.objects.filter(account=customer).exists()
+
+    def test_repaying_twice_from_the_page_is_taken_once(self, client, loan):
+        client.force_login(loan.account)
+        assert 'name="request_key"' in client.get(reverse("loans:index")).content.decode()
+        data = {"action": "repay", "loan": loan.pk, "amount": "100", "request_key": uuid4()}
+        for _ in range(2):
+            client.post(reverse("loans:index"), data)
         assert Loan.objects.get(pk=loan.pk).amount_repaid == Decimal("100")
 
 

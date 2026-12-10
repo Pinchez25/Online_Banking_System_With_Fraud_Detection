@@ -1,3 +1,5 @@
+import uuid
+
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
@@ -8,7 +10,17 @@ from bank.services.reversals import reversible_transfers
 from institution.services import format_money
 
 
-class TransactionForm(forms.Form):
+class RequestKeyForm(forms.Form):
+    request_key = forms.UUIDField(required=False, initial=uuid.uuid4, widget=forms.HiddenInput)
+
+    def clean(self):
+        cleaned = super().clean()
+        if not cleaned.get("request_key"):
+            raise forms.ValidationError(_("This form has expired. Reload the page and try again."))
+        return cleaned
+
+
+class TransactionForm(RequestKeyForm):
     """Shape-only validation; business limits live in bank.services.transactions."""
 
     amount = forms.DecimalField(
