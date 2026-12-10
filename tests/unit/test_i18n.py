@@ -41,7 +41,7 @@ def test_language_switch_uses_django_set_language_view_and_cookie():
     assert response.cookies[settings.LANGUAGE_COOKIE_NAME].value == "sw"
 
 
-def test_swahili_catalog_translates_a_shell_label():
+def test_swahili_catalogue_translates_a_shell_label():
     with translation.override("sw"):
         assert gettext("Overview") == "Muhtasari"
 
