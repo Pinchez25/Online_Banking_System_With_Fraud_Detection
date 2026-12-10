@@ -1,10 +1,12 @@
 import re
 from datetime import timedelta
+from decimal import Decimal
 
 from django.utils import timezone
 from playwright.sync_api import expect
 
 from bank.models import Beneficiary
+from bank.services.approval import approve_transaction
 from loans.models import Loan
 from tests.factories import AccountFactory, NotificationFactory, TransactionFactory
 
@@ -34,6 +36,29 @@ def test_customers_add_and_remove_beneficiaries(sign_in, customer):
     page.get_by_role("button", name="Remove Landlord").click()
     expect(page.get_by_text("Beneficiary removed.")).to_be_visible()
     assert not Beneficiary.objects.exists()
+
+
+def test_a_transfer_sent_in_error_is_asked_back_and_returned(sign_in, browser, transactional_db):
+    sender, payee, staff = AccountFactory(bank_balances="1000"), AccountFactory(), AccountFactory(staff=True)
+    transfer = approve_transaction(
+        TransactionFactory(account=sender, type="T", recipient=payee, amount="250"), approved_by=staff)
+
+    page = sign_in(sender)
+    page.get_by_role("link", name="Reversals").click()
+    page.select_option("#id_original", str(transfer.pk))
+    page.select_option("#id_reason", "wrong_recipient")
+    page.fill("#id_details", "One digit off in the account number")
+    page.get_by_role("button", name="Send request").click()
+    expect(page.get_by_text("The recipient has been asked to return the money.")).to_be_visible()
+
+    recipient = sign_in(payee, on=browser.new_context().new_page())
+    expect(recipient.get_by_text("on hold for a reversal")).to_be_visible()
+    recipient.get_by_role("link", name="Reversals").click()
+    expect(recipient.get_by_text("One digit off in the account number")).to_be_visible()
+    recipient.get_by_role("button", name="Return the money").click()
+    expect(recipient.get_by_text("The money has been returned.")).to_be_visible()
+    sender.refresh_from_db()
+    assert sender.bank_balances == Decimal("1000")
 
 
 def test_filters_narrow_the_transaction_history(sign_in, customer):

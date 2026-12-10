@@ -188,6 +188,18 @@ CELERY_BEAT_SCHEDULE = {
     # anything left behind when the broker or Kafka was briefly unavailable.
     "relay-outbox": {"task": "events.tasks.relay_outbox", "schedule": 10.0},
     "purge-published-outbox": {"task": "events.tasks.purge_published_outbox", "schedule": 3600.0},
+    "escalate-unanswered-reversals": {"task": "bank.tasks.escalate_unanswered_reversals", "schedule": 300.0},
+}
+
+# ---------------------------------------------------------------------------
+# Reversal policy
+# ---------------------------------------------------------------------------
+REVERSALS = {
+    "CUSTOMER_WINDOW_DAYS": int(os.getenv("REVERSAL_CUSTOMER_WINDOW_DAYS", "14")),
+    "BANK_WINDOW_DAYS": int(os.getenv("REVERSAL_BANK_WINDOW_DAYS", "90")),
+    "RESPONSE_HOURS": int(os.getenv("REVERSAL_RESPONSE_HOURS", "48")),
+    "REVIEW_DAYS": int(os.getenv("REVERSAL_REVIEW_DAYS", "10")),
+    "MAX_OPEN_PER_CUSTOMER": int(os.getenv("REVERSAL_MAX_OPEN_PER_CUSTOMER", "3")),
 }
 
 # ---------------------------------------------------------------------------

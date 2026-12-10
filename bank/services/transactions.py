@@ -17,6 +17,7 @@ from bank.ledger import OUTGOING_TYPES, TransactionType
 from bank.models import Transaction
 from bank.services.beneficiaries import mark_used
 from bank.services.cards import has_usable_card
+from bank.services.utils import insufficient_funds_message
 from events import outbox, topics
 from events.contracts import TransactionRequested
 from institution.services import format_money
@@ -84,7 +85,9 @@ def request_transaction(*, account, txn_type: str, amount, recipient: Account | 
         # Lock only the sender: no balances change here, but this serialises a
         # customer's concurrent requests against the same balance snapshot.
         sender = (
-            Account.objects.select_for_update().only("id", "status", "bank_balances", "is_blocked").get(pk=account.pk)
+            Account.objects.select_for_update()
+            .only("id", "status", "bank_balances", "held_balance", "is_blocked")
+            .get(pk=account.pk)
         )
         if sender.is_blocked and txn_type in OUTGOING_TYPES:
             raise AccountBlockedError()
@@ -95,11 +98,8 @@ def request_transaction(*, account, txn_type: str, amount, recipient: Account | 
                 _("Withdrawals need an active debit card. Unfreeze your card and try again."),
                 field=None,
             )
-        if txn_type != DEPOSIT and amount > sender.bank_balances:
-            raise TransactionRequestError(
-                _("Insufficient funds. Your balance is %(balance)s.")
-                % {"balance": format_money(sender.bank_balances)}
-            )
+        if txn_type != DEPOSIT and amount > sender.available_balance:
+            raise TransactionRequestError(insufficient_funds_message(sender))
 
         txn = Transaction.objects.create(
             account_id=sender.pk,

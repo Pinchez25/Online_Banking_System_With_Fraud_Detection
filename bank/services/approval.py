@@ -127,7 +127,7 @@ def approve_transaction(transaction_instance, approved_by=None):
             raise TransactionOnHoldError()
 
         if transaction_instance.type == TransactionType.TRANSFER:
-            if account.bank_balances < transaction_instance.amount:
+            if account.available_balance < transaction_instance.amount:
                 rejection_error = _reject_transaction(
                     transaction_instance,
                     _("The account does not have enough funds to complete this transfer."),
@@ -141,7 +141,7 @@ def approve_transaction(transaction_instance, approved_by=None):
 
         elif (
                 transaction_instance.type == TransactionType.WITHDRAWAL
-                and account.bank_balances < transaction_instance.amount
+                and account.available_balance < transaction_instance.amount
         ):
             rejection_error = _reject_transaction(
                 transaction_instance,

@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from accounts.validators import validate_card_number
@@ -209,6 +210,94 @@ class Transaction(models.Model):
             raise StatusTransitionError(transition_error)
         super().save(*args, **kwargs)
         self._persisted_status = self.status
+
+
+class ReversalRequest(models.Model):
+    class Status(models.TextChoices):
+        AWAITING_RECIPIENT = "awaiting", _("Awaiting recipient")
+        UNDER_REVIEW = "review", _("Under bank review")
+        REVERSED = "reversed", _("Reversed")
+        DECLINED = "declined", _("Declined")
+        CANCELLED = "cancelled", _("Cancelled")
+
+    class Reason(models.TextChoices):
+        WRONG_RECIPIENT = "wrong_recipient", _("Sent to the wrong account")
+        WRONG_AMOUNT = "wrong_amount", _("Wrong amount sent")
+        DUPLICATE = "duplicate", _("Paid twice")
+        FRAUD = "fraud", _("Fraud or scam")
+        BANK_ERROR = "bank_error", _("Bank error")
+        OTHER = "other", _("Other")
+
+    class Response(models.TextChoices):
+        CONSENTED = "consented", _("Agreed to return it")
+        DISPUTED = "disputed", _("Disputed")
+        NO_RESPONSE = "no_response", _("Did not respond in time")
+
+    OPEN_STATUSES = (Status.AWAITING_RECIPIENT, Status.UNDER_REVIEW)
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    reference = models.CharField(_("Reference"), max_length=TRANSACTION_REFERENCE_LENGTH,
+                                 default=generate_transaction_id, unique=True, editable=False)
+    original = models.ForeignKey(Transaction, on_delete=models.PROTECT, related_name="reversal_requests",
+                                 verbose_name=_("Transaction"))
+    status = models.CharField(_("Status"), max_length=10, choices=Status.choices)
+    reason = models.CharField(_("Reason"), max_length=20, choices=Reason.choices)
+    details = models.CharField(_("Details"), max_length=500)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+",
+                                     verbose_name=_("Requested by"))
+    requested_at = models.DateTimeField(_("Requested at"), auto_now_add=True)
+    held_account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                     related_name="+", verbose_name=_("Funds held on"))
+    held_amount = models.DecimalField(_("Amount held"), max_digits=12, decimal_places=2, default=0)
+    respond_by = models.DateTimeField(_("Recipient must respond by"), null=True, blank=True)
+    response = models.CharField(_("Recipient's response"), max_length=12, choices=Response.choices, blank=True)
+    response_note = models.CharField(_("Recipient's explanation"), max_length=500, blank=True)
+    responded_at = models.DateTimeField(_("Responded at"), null=True, blank=True)
+    review_by = models.DateTimeField(_("Bank to decide by"), null=True, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                   related_name="+", verbose_name=_("Decided by"))
+    decided_at = models.DateTimeField(_("Closed at"), null=True, blank=True)
+    decision_note = models.CharField(_("Decision"), max_length=500, blank=True)
+    reversal = models.OneToOneField(Transaction, on_delete=models.PROTECT, null=True, blank=True,
+                                    related_name="reversal_request", verbose_name=_("Reversal posted"))
+
+    class Meta:
+        verbose_name = _("reversal request")
+        verbose_name_plural = _("reversal requests")
+        ordering = ["-requested_at"]
+        indexes = [
+            models.Index(fields=["status", "respond_by"], name="revreq_status_respond_idx"),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=["original"], condition=Q(status__in=["awaiting", "review"]),
+                                    name="revreq_one_open_per_txn"),
+            models.CheckConstraint(condition=Q(held_amount__gte=0), name="revreq_held_non_negative"),
+            models.CheckConstraint(condition=Q(status="reversed", reversal__isnull=False)
+                                   | (~Q(status="reversed") & Q(reversal__isnull=True)),
+                                   name="revreq_reversal_iff_reversed"),
+            models.CheckConstraint(condition=Q(status="awaiting", respond_by__isnull=False) | ~Q(status="awaiting"),
+                                   name="revreq_awaiting_has_deadline"),
+            models.CheckConstraint(condition=Q(decided_by__isnull=True) | ~Q(decision_note=""),
+                                   name="revreq_decision_explained"),
+            models.CheckConstraint(condition=Q(response__in=["", "no_response"]) | Q(responded_at__isnull=False),
+                                   name="revreq_response_dated"),
+        ]
+
+    def __str__(self):
+        return self.reference
+
+    @classmethod
+    def customer_reasons(cls) -> list[tuple[str, str]]:
+        return [(value, label) for value, label in cls.Reason.choices if value != cls.Reason.BANK_ERROR]
+
+    @property
+    def is_open(self) -> bool:
+        return self.status in self.OPEN_STATUSES
+
+    @property
+    def overdue(self) -> bool:
+        deadline = self.respond_by if self.status == self.Status.AWAITING_RECIPIENT else self.review_by
+        return self.is_open and deadline is not None and deadline < timezone.now()
 
 
 class Notification(models.Model):

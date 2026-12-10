@@ -1560,7 +1560,28 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .pill--screening, .pill--applied { background: #E7EEF8; color: #2B4C7E; }
 .pill--approved, .pill--active, .pill--repaid { background: var(--primary-soft); color: var(--primary-dark); }
 .pill--rejected, .pill--cancelled { background: var(--brick-soft); color: var(--brick); }
-.pill--frozen { background: var(--gold-soft); color: #8A6415; }
+.pill--frozen, .pill--awaiting, .pill--review { background: var(--gold-soft); color: #8A6415; }
+.pill--reversed { background: var(--primary-soft); color: var(--primary-dark); }
+.pill--declined { background: #E7EEF8; color: #2B4C7E; }
+
+.field textarea {
+    font: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    resize: vertical;
+}
+.field textarea:focus { border-color: var(--primary); background: var(--surface); outline: none; }
+.card--accent .card__sub a { color: inherit; }
+.case { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.case:last-child { border-bottom: 0; }
+.case__head { display: flex; justify-content: space-between; align-items: start; gap: 12px; flex-wrap: wrap; }
+.case__quote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--line); color: var(--ink-soft); font-size: 14px; }
+.case__answer { display: flex; flex-direction: column; gap: 10px; }
+.case__answer .row-list__actions { flex-wrap: wrap; }
 .prose h2 { font-size: 16px; margin: 20px 0 6px; }
 .prose h2:first-child { margin-top: 0; }
 .prose p { margin: 0; color: var(--ink-soft); line-height: 1.6; }

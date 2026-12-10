@@ -5,7 +5,9 @@
     <article class="card card--accent">
         <p class="card__label">{% translate "Total balance" %}</p>
         <p class="card__figure">{{ user.bank_balances|money }}</p>
-        {% if summary.change_percent is not None %}
+        {% if user.held_balance %}
+            <p class="card__sub"><a href="{% url 'bank:reversals' %}">{% blocktranslate with amount=user.held_balance|money %}{{ amount }} on hold for a reversal{% endblocktranslate %}</a></p>
+        {% elif summary.change_percent is not None %}
             <p class="card__sub {% if summary.change_percent >= 0 %}card__sub--up{% else %}card__sub--down{% endif %}">
                 {% if summary.change_percent >= 0 %}▲{% else %}▼{% endif %} {{ summary.change_percent|floatformat:1 }}% {% translate "this month" %}
             </p>

@@ -7,7 +7,7 @@ from institution.services import get_institution
 from tests.factories import AccountFactory, NotificationFactory, TransactionFactory
 
 pytestmark = pytest.mark.django_db
-SIDEBAR = ("bank:transactions", "bank:beneficiaries", "bank:cards", "loans:index", "bank:statements")
+SIDEBAR = ("bank:transactions", "bank:beneficiaries", "bank:reversals", "bank:cards", "loans:index", "bank:statements")
 
 
 def test_every_navigation_link_leads_to_a_page(customer_client):

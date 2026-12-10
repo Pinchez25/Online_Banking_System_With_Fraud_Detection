@@ -39,6 +39,8 @@ for customers to:
 - Session security: 5-minute idle timeout with a warning and "stay signed in", 8-hour absolute limit,
   sign-out when the browser closes, one active session per customer
 - Real-time fraud screening of every deposit, withdrawal and transfer, with a staff review queue
+- Reversals as cases, not one-click undos: the disputed money is held on the account that would return it, a
+  transfer's recipient agrees or disputes, and the bank decides disputes (see [Reversals](#reversals))
 - Real-time notification centre with read/unread tracking
 - Back office on Django Unfold (`/admin/`): operations dashboard, approval and manual-review queues with one-click
   approve/reject, model version activation
@@ -126,7 +128,7 @@ uv run honcho start                  # web, Celery workers + beat, both Kafka co
 | `web`            | Gunicorn + Uvicorn workers (HTTP, WebSockets; auto-reload when `DEBUG`), :8000 |
 | `worker`         | Celery default queue: outbox relay                           |
 | `ml_worker`      | Celery `ml` queue, concurrency 1 (memory-bound training)     |
-| `beat`           | Outbox sweep every 10s, published-outbox purge hourly        |
+| `beat`           | Outbox sweep every 10s, published-outbox purge hourly, unanswered reversals to review every 5 min |
 | `fraud_scorer`   | `run_consumer fraud-scorer`                                  |
 | `bank_screening` | `run_consumer bank-screening`                                |
 
@@ -253,9 +255,32 @@ Nothing about the bank's identity is hard-coded.
 | Currency code | `BANK_CURRENCY` | No: amounts are stored without a currency |
 | Time zone | `TIME_ZONE` | No |
 | Transaction limits, loan terms and rate, session timeouts | `Online_Banking_System/settings.py` | No |
+| Reversal time limits, response window and open-request cap | `REVERSALS` in settings, overridable with `REVERSAL_*` env vars | No |
 
 Templates read the profile as `{{ institution }}` and format amounts with `{{ amount|money }}`; Python code uses
 `institution.services.get_institution()` and `format_money()`.
+
+## Reversals
+
+A posted transaction is never edited. It is undone by a linked reversal, and the reversal starts as a case
+(`ReversalRequest`) that only moves money when the person who would give it back agrees, or when the bank rules on it.
+
+1. **Time limit.** A customer can ask for a transfer back within 14 days of its approval, from the **Reversals**
+   page. Staff can open a case on any deposit, withdrawal or transfer within 90 days.
+2. **Hold.** Opening a case holds the amount (as much of it as is there) on the account that would return it.
+   Held money still counts in the balance but cannot be spent. The database enforces
+   `bank_balances >= held_balance`, so no code path can debit it.
+3. **Recipient's answer.** A transfer's recipient has 48 hours to agree, which returns the money immediately, or to
+   dispute it with an explanation. A dispute, or no answer, sends the case to the bank. Silence is never consent.
+4. **Bank review.** Cases under review are in the back office under **Reversal requests** (filter "Needs a
+   decision" or "Past its deadline"; the target is 10 days). The member of staff who decides must not be a party to
+   the payment or the one who opened the case, and must record a reason. Ruling against the reversal releases
+   the hold.
+5. **Limits.** One open case per transaction; three open cases per customer, since each one freezes someone
+   else's money. Reversals cannot be reversed, and loan postings are corrected from the loan.
+
+If the money was spent before the case opened, the reversal recovers what is in the account, and both parties are
+told about the shortfall.
 
 ## Environment Notes
 

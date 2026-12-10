@@ -56,6 +56,13 @@ class Account(AbstractUser):
         decimal_places=2,
         default=0,
     )
+    held_balance = models.DecimalField(
+        _("On hold"),
+        max_digits=12,
+        decimal_places=2,
+        default=0,
+        editable=False,
+    )
     status = models.CharField(_("Status"), max_length=10, choices=Status.choices, default=Status.PENDING)
     account_number = models.CharField(_("Account number"), max_length=12, unique=True, null=True, blank=True,
                                       editable=False)
@@ -77,10 +84,18 @@ class Account(AbstractUser):
                 name="account_bank_balances_non_negative",
                 condition=models.Q(bank_balances__gte=0),
             ),
+            models.CheckConstraint(
+                name="account_held_within_balance",
+                condition=models.Q(held_balance__gte=0, bank_balances__gte=models.F("held_balance")),
+            ),
         ]
 
     def __str__(self):
         return self.username
+
+    @property
+    def available_balance(self):
+        return self.bank_balances - self.held_balance
 
     @property
     def can_transact(self) -> bool:
