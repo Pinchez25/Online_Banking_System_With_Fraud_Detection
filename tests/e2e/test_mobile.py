@@ -1,7 +1,7 @@
 import pytest
 from playwright.sync_api import expect
 
-PAGES = ["/", "/transactions/", "/beneficiaries/", "/cards/", "/loans/", "/statements/", "/notifications/",
+PAGES = ["/", "/transactions/", "/beneficiaries/", "/cards/", "/loans/", "/statements/", "/reversals/", "/notifications/",
          "/settings/", "/accounts/profile/", "/help/fees/"]
 
 

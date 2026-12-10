@@ -313,6 +313,53 @@ class TestRecord:
             ReversalRequest.objects.filter(pk=asked().pk).update(status=RS.REVERSED)
 
 
+class TestCustomerPage:
+    def test_asking_from_the_page(self, client, approved, sender, payee):
+        original = approved()
+        client.force_login(sender)
+        page = client.get(reverse("bank:reversals"))
+        assert original in page.context["form"].fields["original"].queryset
+        assert "Bank error" not in page.content.decode()
+
+        response = client.post(reverse("bank:reversals"), {
+            "original": original.pk, "reason": R.WRONG_RECIPIENT, "details": "Wrong number"}, follow=True)
+        case = ReversalRequest.objects.get(original=original)
+        assert any(case.reference in str(m) for m in response.context["messages"])
+        assert original not in response.context["form"].fields["original"].queryset
+
+    def test_answering_from_the_page(self, client, asked, payee):
+        case = asked()
+        client.force_login(payee)
+        page = client.get(reverse("bank:reversals"))
+        assert list(page.context["awaiting_answer"]) == [case]
+
+        url = reverse("bank:reversal-answer", args=[case.pk])
+        response = client.post(url, {"decision": "dispute", "note": ""}, follow=True)
+        assert any("why you are keeping" in str(m) for m in response.context["messages"])
+        client.post(url, {"decision": "dispute", "note": "Goods delivered"})
+        case.refresh_from_db()
+        assert case.status == RS.UNDER_REVIEW
+
+    def test_withdrawing_from_the_page(self, client, asked, sender):
+        case = asked()
+        client.force_login(sender)
+        client.post(reverse("bank:reversal-withdraw", args=[case.pk]))
+        case.refresh_from_db()
+        assert case.status == RS.CANCELLED
+
+    def test_strangers_cannot_see_or_touch_a_case(self, client, asked):
+        case = asked()
+        client.force_login(AccountFactory())
+        assert client.get(reverse("bank:reversals")).context["cases"].count() == 0
+        for name in ("bank:reversal-answer", "bank:reversal-withdraw"):
+            assert client.post(reverse(name, args=[case.pk]), {"decision": "agree"}).status_code == 404
+
+    def test_the_balance_card_shows_money_on_hold(self, client, asked, payee):
+        asked()
+        client.force_login(payee)
+        assert "on hold for a reversal" in client.get(reverse("bank:dashboard")).content.decode()
+
+
 class TestBackOffice:
     def test_staff_open_a_case_from_the_transaction(self, staff_client, approved, sender, payee):
         original = approved()

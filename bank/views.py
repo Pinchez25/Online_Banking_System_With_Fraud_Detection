@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -19,13 +20,21 @@ from django.views.generic.list import ListView
 from institution.services import format_money
 
 from . import ledger
-from .forms import BeneficiaryForm, HistoryFilterForm, SendMoneyForm, TransactionForm
-from .models import Beneficiary, Card, Notification
+from .forms import (
+    BeneficiaryForm,
+    HistoryFilterForm,
+    ReversalRequestForm,
+    ReversalResponseForm,
+    SendMoneyForm,
+    TransactionForm,
+)
+from .models import Beneficiary, Card, Notification, ReversalRequest
 from .services import documents, history
 from .services.beneficiaries import BeneficiaryError, add_beneficiary, mark_used, remove_beneficiary
 from .services.cards import set_card_state
 from .services.dashboard import dashboard_context
 from .services.notifications import publish_notification_snapshot
+from .services.reversals import ReversalError, cancel, request_reversal, requests_involving, respond
 from .services.statements import build_statement, statement_months
 from .services.transactions import (
     DEPOSIT,
@@ -311,6 +320,79 @@ def delete_beneficiary(request, pk):
     if remove_beneficiary(owner=request.user, beneficiary_id=pk):
         messages.success(request, _("Beneficiary removed."))
     return redirect("bank:beneficiaries")
+
+
+class ReversalListView(LoginRequiredMixin, FormView):
+    template_name = "bank/reversals.html"
+    form_class = ReversalRequestForm
+    success_url = reverse_lazy("bank:reversals")
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), "account": self.request.user}
+
+    def get_context_data(self, **kwargs):
+        user_id = self.request.user.pk
+        cases = requests_involving(user_id)
+        return super().get_context_data(
+            awaiting_answer=cases.filter(status=ReversalRequest.Status.AWAITING_RECIPIENT,
+                                         original__recipient_id=user_id).order_by("respond_by"),
+            cases=cases[:50],
+            policy=settings.REVERSALS,
+            response_form=ReversalResponseForm(),
+            **kwargs,
+        )
+
+    def form_valid(self, form):
+        if not self.request.user.can_transact:
+            messages.error(self.request, _("Your account must be open and in good standing to ask for a reversal."))
+            return redirect("bank:reversals")
+        try:
+            case = request_reversal(form.cleaned_data["original"], requested_by=self.request.user,
+                                    reason=form.cleaned_data["reason"], details=form.cleaned_data["details"])
+        except ReversalError as error:
+            form.add_error(None, str(error))
+            return self.form_invalid(form)
+        messages.success(self.request, format_lazy(
+            _("Reversal request {reference} sent. The recipient has been asked to return the money."),
+            reference=case.reference))
+        return super().form_valid(form)
+
+
+def _own_case(request, pk) -> ReversalRequest:
+    return get_object_or_404(requests_involving(request.user.pk), pk=pk)
+
+
+@login_required
+@require_POST
+def answer_reversal(request, pk):
+    case = _own_case(request, pk)
+    form = ReversalResponseForm(request.POST)
+    if not form.is_valid():
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, error)
+        return redirect("bank:reversals")
+    agree = form.cleaned_data["decision"] == "agree"
+    try:
+        respond(case, responder=request.user, agree=agree, note=form.cleaned_data["note"])
+    except (ReversalError, PermissionDenied) as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, _("The money has been returned.") if agree
+                         else _("Thanks. The bank will review the request; the money stays on hold until then."))
+    return redirect("bank:reversals")
+
+
+@login_required
+@require_POST
+def withdraw_reversal(request, pk):
+    try:
+        cancel(_own_case(request, pk), cancelled_by=request.user)
+    except (ReversalError, PermissionDenied) as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, _("Reversal request withdrawn."))
+    return redirect("bank:reversals")
 
 
 class InfoPageView(TemplateView):

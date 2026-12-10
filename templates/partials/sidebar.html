@@ -16,6 +16,9 @@
         <a href="{% url 'bank:beneficiaries' %}" class="sidebar__link{% if request.resolver_match.namespace == 'bank' and request.resolver_match.url_name == 'beneficiaries' %} is-active{% endif %}">
             <span class="sidebar__icon" data-icon="user"></span> {% translate "Beneficiaries" %}
         </a>
+        <a href="{% url 'bank:reversals' %}" class="sidebar__link{% if request.resolver_match.namespace == 'bank' and request.resolver_match.url_name == 'reversals' %} is-active{% endif %}">
+            <span class="sidebar__icon" data-icon="undo"></span> {% translate "Reversals" %}
+        </a>
         <a href="{% url 'bank:cards' %}" class="sidebar__link{% if request.resolver_match.namespace == 'bank' and request.resolver_match.url_name == 'cards' %} is-active{% endif %}">
             <span class="sidebar__icon" data-icon="card"></span> {% translate "Cards" %}
         </a>

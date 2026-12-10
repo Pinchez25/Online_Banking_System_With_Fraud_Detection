@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% load i18n money %}
+
+{% block title %}{% translate "Reversals" %}{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <div>
+        <h1>{% translate "Reversals" %}</h1>
+        <p>{% translate "Ask for money sent in error to be returned, and answer requests about money you received." %}</p>
+    </div>
+</header>
+
+{% if awaiting_answer %}
+<div class="banner banner--info" role="status">
+    <strong>{% blocktranslate count total=awaiting_answer|length %}A reversal request needs your answer{% plural %}{{ total }} reversal requests need your answer{% endblocktranslate %}</strong>
+    {% translate "The money is on hold until you answer. If you don't answer in time, the bank will decide." %}
+</div>
+{% endif %}
+
+<div class="content__split">
+    <div class="content__main">
+        {% if awaiting_answer %}
+        <section class="panel">
+            <div class="panel__head"><h2>{% translate "Waiting for your answer" %}</h2></div>
+            {% for case in awaiting_answer %}
+            <article class="case">
+                <div class="case__head">
+                    <div>
+                        <p class="row-list__title">{% blocktranslate with amount=case.original.amount|money name=case.original.account.get_full_name|default:case.original.account.username %}{{ amount }} from {{ name }}{% endblocktranslate %}</p>
+                        <p class="row-list__meta">
+                            <span class="table__mono">{{ case.original.transaction_id }}</span> ·
+                            {{ case.get_reason_display }} ·
+                            {% blocktranslate with deadline=case.respond_by|date:"j M Y, H:i" %}Answer by {{ deadline }}{% endblocktranslate %}
+                        </p>
+                    </div>
+                    <span class="pill pill--awaiting">{% blocktranslate with amount=case.held_amount|money %}{{ amount }} on hold{% endblocktranslate %}</span>
+                </div>
+                <blockquote class="case__quote">{{ case.details }}</blockquote>
+                <form method="post" action="{% url 'bank:reversal-answer' case.pk %}" class="case__answer">
+                    {% csrf_token %}
+                    <label class="field">
+                        <span>{% translate "If you are keeping the money, tell the bank why" %}</span>
+                        <textarea name="note" rows="2" maxlength="500"></textarea>
+                    </label>
+                    <div class="row-list__actions">
+                        <button class="btn btn--primary" type="submit" name="decision" value="agree">{% translate "Return the money" %}</button>
+                        <button class="btn btn--ghost" type="submit" name="decision" value="dispute">{% translate "Dispute" %}</button>
+                    </div>
+                </form>
+            </article>
+            {% endfor %}
+        </section>
+        {% endif %}
+
+        <section class="panel">
+            <div class="panel__head"><h2>{% translate "Cases" %}</h2></div>
+            {% for case in cases %}
+            {% with txn=case.original %}
+            <article class="case">
+                <div class="case__head">
+                    <div>
+                        <p class="row-list__title">
+                            {% if txn.account_id == user.pk %}
+                                {% if txn.type == "T" %}{% blocktranslate with amount=txn.amount|money name=txn.recipient.get_full_name|default:txn.recipient.username %}{{ amount }} sent to {{ name }}{% endblocktranslate %}
+                                {% else %}{% blocktranslate with amount=txn.amount|money kind=txn.get_type_display %}{{ kind }} of {{ amount }}{% endblocktranslate %}{% endif %}
+                            {% else %}{% blocktranslate with amount=txn.amount|money name=txn.account.get_full_name|default:txn.account.username %}{{ amount }} received from {{ name }}{% endblocktranslate %}{% endif %}
+                        </p>
+                        <p class="row-list__meta">
+                            {% translate "Case" %} <span class="table__mono">{{ case.reference }}</span> ·
+                            {% translate "payment" %} <span class="table__mono">{{ txn.transaction_id }}</span> ·
+                            {{ case.get_reason_display }} · {{ case.requested_at|date:"j M Y" }}
+                        </p>
+                    </div>
+                    <span class="pill pill--{{ case.status }}">{{ case.get_status_display }}</span>
+                </div>
+                <p class="row-list__meta">
+                    {% if case.status == "awaiting" and txn.recipient_id == user.pk %}
+                        {% blocktranslate with deadline=case.respond_by|date:"j M Y, H:i" amount=case.held_amount|money %}{{ amount }} of your balance is on hold. You have until {{ deadline }} to answer.{% endblocktranslate %}
+                    {% elif case.status == "awaiting" %}
+                        {% blocktranslate with deadline=case.respond_by|date:"j M Y, H:i" amount=case.held_amount|money %}{{ amount }} on hold. The recipient has until {{ deadline }} to answer.{% endblocktranslate %}
+                    {% elif case.status == "review" %}
+                        {% blocktranslate with deadline=case.review_by|date:"j M Y" amount=case.held_amount|money %}{{ amount }} on hold while the bank reviews this. Decision expected by {{ deadline }}.{% endblocktranslate %}
+                    {% elif case.status == "reversed" %}
+                        {% blocktranslate with amount=case.reversal.amount|money ref=case.reversal.transaction_id %}{{ amount }} returned (ref {{ ref }}).{% endblocktranslate %}
+                    {% elif case.status == "declined" %}
+                        {% translate "The bank decided not to reverse this payment." %}
+                    {% else %}
+                        {% translate "Withdrawn by the sender." %}
+                    {% endif %}
+                </p>
+                {% if case.response_note %}<blockquote class="case__quote">{% translate "Recipient:" %} {{ case.response_note }}</blockquote>{% endif %}
+                {% if case.decision_note %}<blockquote class="case__quote">{% translate "Bank:" %} {{ case.decision_note }}</blockquote>{% endif %}
+                {% if case.is_open and case.requested_by_id == user.pk %}
+                <form method="post" action="{% url 'bank:reversal-withdraw' case.pk %}">
+                    {% csrf_token %}
+                    <button class="btn btn--ghost" type="submit">{% translate "Withdraw request" %}</button>
+                </form>
+                {% endif %}
+            </article>
+            {% endwith %}
+            {% empty %}
+            <p class="panel__empty">{% translate "No reversal requests yet." %}</p>
+            {% endfor %}
+        </section>
+    </div>
+
+    <div class="content__side">
+        <section class="panel panel--tight">
+            <div class="panel__head panel__head--tight"><h2>{% translate "Ask for a transfer back" %}</h2></div>
+            {% if form.fields.original.queryset.exists %}
+            <form method="post" class="stack">
+                {% csrf_token %}
+                {% for error in form.non_field_errors %}<span class="field__error">{{ error }}</span>{% endfor %}
+                {% for field in form %}
+                <label class="field">
+                    <span>{{ field.label }}</span>
+                    {{ field }}
+                    {% for error in field.errors %}<span class="field__error">{{ error }}</span>{% endfor %}
+                </label>
+                {% endfor %}
+                <button class="btn btn--primary" type="submit">{% translate "Send request" %}</button>
+            </form>
+            {% else %}
+            <p class="panel__empty">{% blocktranslate with days=policy.CUSTOMER_WINDOW_DAYS %}You have no transfers from the last {{ days }} days that can be reversed.{% endblocktranslate %}</p>
+            {% endif %}
+        </section>
+
+        <section class="panel panel--tight">
+            <div class="panel__head panel__head--tight"><h2>{% translate "How reversals work" %}</h2></div>
+            <ol class="stack row-list__meta">
+                <li>{% blocktranslate with days=policy.CUSTOMER_WINDOW_DAYS %}Ask within {{ days }} days of the transfer.{% endblocktranslate %}</li>
+                <li>{% translate "The amount is held on the recipient's account straight away, so it can't be spent." %}</li>
+                <li>{% blocktranslate with hours=policy.RESPONSE_HOURS %}The recipient has {{ hours }} hours to return it or dispute it.{% endblocktranslate %}</li>
+                <li>{% blocktranslate with days=policy.REVIEW_DAYS %}If they dispute it or don't answer, the bank investigates and decides, usually within {{ days }} days.{% endblocktranslate %}</li>
+                <li>{% blocktranslate with count=policy.MAX_OPEN_PER_CUSTOMER %}You can have up to {{ count }} requests open at once.{% endblocktranslate %}</li>
+            </ol>
+        </section>
+    </div>
+</div>
+{% endblock %}

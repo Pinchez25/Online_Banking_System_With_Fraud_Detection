@@ -2,8 +2,10 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from bank.ledger import TransactionType
-from bank.models import Transaction
+from bank.models import ReversalRequest, Transaction
 from bank.services.beneficiaries import BeneficiaryError, find_payee
+from bank.services.reversals import reversible_transfers
+from institution.services import format_money
 
 
 class TransactionForm(forms.Form):
@@ -63,3 +65,34 @@ class HistoryFilterForm(forms.Form):
     def filters(self) -> dict:
         """Valid filters only; an invalid form filters nothing."""
         return {k: v for k, v in self.cleaned_data.items() if v} if self.is_valid() else {}
+
+
+class TransferChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, txn):
+        recipient = txn.recipient.get_full_name() or txn.recipient.username
+        return f"{txn.transaction_id} · {format_money(txn.amount)} to {recipient} · {txn.approved_at:%d %b %Y}"
+
+
+class ReversalRequestForm(forms.Form):
+    original = TransferChoiceField(queryset=Transaction.objects.none(), label=_("Payment"),
+                                   empty_label=_("Choose a transfer"))
+    reason = forms.ChoiceField(label=_("What went wrong?"), choices=ReversalRequest.customer_reasons)
+    details = forms.CharField(label=_("Details"), max_length=500,
+                              widget=forms.Textarea(attrs={"rows": 3, "placeholder": _(
+                                  "e.g. I typed the account number wrong; it was meant for my landlord.")}))
+
+    def __init__(self, *args, account, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["original"].queryset = reversible_transfers(account.pk)
+
+
+class ReversalResponseForm(forms.Form):
+    decision = forms.ChoiceField(choices=[("agree", _("Return the money")), ("dispute", _("Dispute"))])
+    note = forms.CharField(label=_("Why should you keep it?"), max_length=500, required=False,
+                           widget=forms.Textarea(attrs={"rows": 2}))
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("decision") == "dispute" and not (cleaned.get("note") or "").strip():
+            self.add_error("note", _("Tell the bank why you are keeping the money."))
+        return cleaned
