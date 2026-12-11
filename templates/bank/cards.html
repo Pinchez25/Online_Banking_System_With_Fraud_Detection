@@ -1,8 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% load static %}
-
 {% block title %}{% translate "Cards" %}{% endblock %}
 
 {% block content %}
@@ -70,8 +68,4 @@
 
 {% block modals %}
     {% include "partials/modals/card_details_modal.html" %}
-{% endblock %}
-
-{% block extra_js %}
-    <script src="{% static 'js/cards.js' %}" defer></script>
 {% endblock %}

@@ -476,6 +476,15 @@ button {
     border-radius: var(--radius-sm);
 }
 
+[data-notification-view] {
+    cursor: pointer;
+}
+
+[data-notification-view]:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+}
+
 .popover__item form {
     margin-left: auto;
     align-self: center;

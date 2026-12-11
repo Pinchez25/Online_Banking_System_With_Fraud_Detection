@@ -134,6 +134,7 @@ def test_customers_open_a_savings_account_and_answer_a_joint_invitation(sign_in,
     page.get_by_role("link", name="Accounts", exact=True).click()
     page.get_by_label("Current").check()
     page.get_by_role("button", name="Open account").click()
+    expect(page.get_by_text(re.compile(r"Account \S+ is open\."))).to_be_visible()
     current = BankAccount.objects.held_by(customer).get(type=BankAccount.Type.CURRENT)
     expect(page.get_by_text(f"Account {current.number} is open.")).to_be_visible()
     expect(page.locator(".topbar__profile")).to_contain_text(current.number)

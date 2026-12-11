@@ -57,6 +57,20 @@ class TestNotifications:
         assert customer_client.post(reverse("bank:notification-read", args=[notification.pk])).status_code == 404
         assert Notification.objects.get(pk=notification.pk).read_at is None
 
+    def test_marking_a_notification_read_publishes_an_updated_snapshot(
+        self, customer_client, customer, monkeypatch
+    ):
+        notification = NotificationFactory(recipient=customer)
+        published_users = []
+        monkeypatch.setattr("bank.views.publish_notification_snapshot", published_users.append)
+
+        response = customer_client.post(reverse("bank:notification-read", args=[notification.pk]))
+
+        notification.refresh_from_db()
+        assert response.status_code == 302
+        assert notification.read_at is not None
+        assert published_users == [customer.pk]
+
     def test_mark_all_read_can_be_limited_to_a_kind(self, customer_client, customer):
         alert = NotificationFactory(recipient=customer)
         message = NotificationFactory(recipient=customer, kind=Notification.Kind.MESSAGE)
@@ -70,3 +84,4 @@ class TestNotifications:
         NotificationFactory(recipient=other, title="Private message")
         page = customer_client.get(reverse("bank:notification-centre")).content.decode()
         assert "Welcome aboard" in page and "Private message" not in page
+        assert 'data-notification-view role="button"' in page

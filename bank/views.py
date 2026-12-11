@@ -170,6 +170,7 @@ def mark_notification_read(request, pk):
     if notification.read_at is None:
         notification.read_at = timezone.now()
         notification.save(update_fields=["read_at"])
+        publish_notification_snapshot(request.user.pk)
     return redirect("bank:notification-centre")
 
 

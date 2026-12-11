@@ -26,7 +26,8 @@
     <ul class="notification-centre__list">
         {% for notification in notifications %}
         <li class="notification-centre__item{% if not notification.read_at %} is-unread{% endif %}">
-            <div class="notification-centre__copy">
+            <div class="notification-centre__copy"{% if not notification.read_at %} data-notification-view role="button" tabindex="0"
+                 aria-label="{% blocktranslate with title=notification.title %}View {{ title }}{% endblocktranslate %}"{% endif %}>
                 <div class="notification-centre__title-row">
                     <h2>{{ notification.title }}</h2>
                     <span>{{ notification.get_kind_display }}</span>
