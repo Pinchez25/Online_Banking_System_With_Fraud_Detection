@@ -91,6 +91,12 @@ event-driven fraud pipeline first, then waits for staff approval.
   no delete. A customer's instruction is never edited; staff only approve or reject it. An approved
   deposit, withdrawal or transfer is corrected with **Reverse**, which posts the opposite movement
   linked to the original with a required reason. Both rows stay visible to staff and the customer.
+- **Card numbers** (`bank/services/card_vault.py`): stored encrypted with `CARD_ENCRYPTION_KEY`
+  (Fernet), alongside the last four digits for display and a keyed digest that keeps numbers unique.
+  Customers see the masked number. *Show card details* asks for their password, then shows the full
+  number and expiry for `CARD_DETAILS_VISIBLE_SECONDS` (default 60) with a copy button. Every attempt
+  is logged on the card in the admin, attempts are capped at `CARD_DETAILS_MAX_ATTEMPTS_PER_HOUR`
+  (default 5), a success alerts the customer, and frozen cards and restricted accounts show nothing.
 - **One feature contract** (`fraud/features.py`): training (vectorised over 6.3M PaySim rows) and
   serving (one event against Redis) produce the same raw signals and share the same feature code.
   `fraud.tests.test_parity` asserts they agree exactly.
@@ -146,6 +152,7 @@ fresh instance, this seeds them with development values:
 infisical secrets set --env=dev \
   DJANGO_SETTINGS_MODULE=Online_Banking_System.settings.dev \
   SECRET_KEY="$(openssl rand -base64 48)" \
+  CARD_ENCRYPTION_KEY="$(openssl rand -base64 32 | tr '+/' '-_')" \
   ALLOWED_HOSTS=localhost,127.0.0.1 CSRF_TRUSTED_ORIGINS=http://localhost:8000 \
   POSTGRES_DB=bank POSTGRES_USER=postgres POSTGRES_PASSWORD="$(openssl rand -hex 16)" \
   POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5433 DB_CONN_MAX_AGE=60 \
@@ -357,9 +364,10 @@ told about the shortfall.
 ## Production Considerations
 
 Production processes must use `DJANGO_SETTINGS_MODULE=Online_Banking_System.settings.prod`. That profile requires
-`SECRET_KEY`, `ALLOWED_HOSTS`, `EMAIL_HOST` and `EMAIL_PORT`, enables secure cookies, HTTPS redirects, and HSTS, and uses
+`SECRET_KEY`, `CARD_ENCRYPTION_KEY`, `ALLOWED_HOSTS`, `EMAIL_HOST` and `EMAIL_PORT`, enables secure cookies, HTTPS redirects, and HSTS, and uses
 Django's SMTP backend. The TLS proxy must replace `X-Forwarded-Proto` with the external request scheme. Set
-`CSRF_TRUSTED_ORIGINS`, database SSL, Redis, Kafka, and mail provider values for the deployment. Keep `USE_TZ`
+`CSRF_TRUSTED_ORIGINS`, database SSL, Redis, Kafka, and mail provider values for the deployment. Keep `CARD_ENCRYPTION_KEY` in the secret store and never change it without re-encrypting
+stored cards: card numbers cannot be read without it. Keep `USE_TZ`
 consistent across environments; changing it for an existing database requires a timestamp data review.
 
 ## License
