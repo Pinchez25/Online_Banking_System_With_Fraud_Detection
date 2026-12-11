@@ -1,0 +1,57 @@
+name: bank-infisical
+
+services:
+  infisical:
+    image: infisical/infisical:v0.167.23
+    pull_policy: missing
+    restart: unless-stopped
+    depends_on:
+      infisical-db:
+        condition: service_healthy
+      infisical-redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${INFISICAL_PORT:-8081}:8080"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      ENCRYPTION_KEY: ${INFISICAL_ENCRYPTION_KEY:?Set INFISICAL_ENCRYPTION_KEY in .env.infisical}
+      AUTH_SECRET: ${INFISICAL_AUTH_SECRET:?Set INFISICAL_AUTH_SECRET in .env.infisical}
+      DB_CONNECTION_URI: "postgres://infisical:${INFISICAL_DB_PASSWORD:?Set INFISICAL_DB_PASSWORD in .env.infisical}@infisical-db:5432/infisical"
+      REDIS_URL: redis://infisical-redis:6379
+      SITE_URL: http://localhost:${INFISICAL_PORT:-8081}
+      INSTANCE_SETUP_TOKEN: ${INFISICAL_INSTANCE_SETUP_TOKEN:-}
+      TELEMETRY_ENABLED: "false"
+
+  infisical-db:
+    image: postgres:17-alpine
+    pull_policy: missing
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: infisical
+      POSTGRES_USER: infisical
+      POSTGRES_PASSWORD: ${INFISICAL_DB_PASSWORD:?Set INFISICAL_DB_PASSWORD in .env.infisical}
+    volumes:
+      - infisical_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U infisical -d infisical"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  infisical-redis:
+    image: redis:7-alpine
+    pull_policy: missing
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - infisical_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  infisical_postgres_data:
+  infisical_redis_data:

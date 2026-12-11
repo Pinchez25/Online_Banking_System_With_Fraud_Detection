@@ -2,14 +2,10 @@
 HTTP and WebSockets share one server. Each value can be overridden from the environment."""
 import multiprocessing
 import os
-from pathlib import Path
 
 import django
 from django.conf import settings
 from django.core.management import call_command
-from dotenv import load_dotenv
-
-load_dotenv(Path(__file__).with_name(".env"))
 
 debug = settings.DEBUG
 

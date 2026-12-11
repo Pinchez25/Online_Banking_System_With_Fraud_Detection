@@ -21,6 +21,7 @@ for customers to:
 - Apache Kafka (KRaft) with a transactional outbox
 - Celery (outbox relay, model-training DAG)
 - Django Channels, served by Gunicorn with Uvicorn workers; WhiteNoise for static files
+- Infisical (self-hosted local secrets manager)
 - HTML, CSS, JavaScript
 - scikit-learn (HistGradientBoosting), pandas, PyArrow; trained on PaySim
 
@@ -115,14 +116,75 @@ Save the CSV as `ml/data/paysim.csv`. PaySim types map onto the bank's: `CASH_IN
 ```bash
 uv sync
 uv run pre-commit install            # ruff, hygiene, lockfile and migration checks on every commit
-cp .env.example .env
-docker compose up -d                 # Postgres, Redis (:6380), Kafka KRaft (:9094), Kafka UI (:8089), Mailpit
-export DJANGO_SETTINGS_MODULE=Online_Banking_System.settings.dev
-uv run bank_manage migrate
-uv run bank_manage kafka_topics
-uv run bank_manage train_fraud_model --inline     # ~3-5 min, peaks around 3-4 GB RAM
-uv run honcho start                  # web, Celery workers + beat, both Kafka consumer groups
+cp .env.infisical.example .env.infisical
+chmod 600 .env.infisical
+# Fill INFISICAL_ENCRYPTION_KEY with `openssl rand -hex 16` and INFISICAL_AUTH_SECRET with `openssl rand -base64 32`.
+# Fill INFISICAL_DB_PASSWORD with `openssl rand -hex 32` (hex avoids URL-encoding issues).
+docker compose --env-file .env.infisical -f docker-compose.infisical.yml up -d
 ```
+
+Infisical's local Compose stack is separate from the bank's supporting services. It pins the Infisical
+image version, reuses only images already present locally (`pull_policy: missing`), persists its own
+PostgreSQL and Redis data, and exposes the web UI only on `127.0.0.1:8081`. This local setup is for
+development, not a production deployment. For production, follow Infisical's
+[self-hosting guidance](https://infisical.com/docs/self-hosting/deployment-options/docker-compose) and
+[production hardening guide](https://infisical.com/docs/self-hosting/guides/production-hardening).
+
+Open `http://localhost:8081` and create the first administrator. If you set an
+`INFISICAL_INSTANCE_SETUP_TOKEN`, provide it during the first-admin setup. Then link this repository to
+an Infisical project:
+
+```bash
+infisical login --domain=http://localhost:8081
+infisical init
+```
+
+In the project's `dev` environment, store the application's variables at the root secret path (`/`). On a
+fresh instance, this seeds them with development values:
+
+```bash
+infisical secrets set --env=dev \
+  DJANGO_SETTINGS_MODULE=Online_Banking_System.settings.dev \
+  SECRET_KEY="$(openssl rand -base64 48)" \
+  ALLOWED_HOSTS=localhost,127.0.0.1 CSRF_TRUSTED_ORIGINS=http://localhost:8000 \
+  POSTGRES_DB=bank POSTGRES_USER=postgres POSTGRES_PASSWORD="$(openssl rand -hex 16)" \
+  POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5433 DB_CONN_MAX_AGE=60 \
+  REDIS_URL=redis://127.0.0.1:6380/0 CHANNEL_REDIS_URL=redis://127.0.0.1:6380/1 \
+  CELERY_BROKER_URL=redis://127.0.0.1:6380/2 CELERY_RESULT_BACKEND=redis://127.0.0.1:6380/3 \
+  FRAUD_PROFILE_REDIS_URL=redis://127.0.0.1:6380/4 FRAUD_ALERT_EMAIL=fraud-ops@example.com \
+  EMAIL_HOST=localhost EMAIL_PORT=1025 EMAIL_USE_TLS=False DEFAULT_FROM_EMAIL=no-reply@example.com \
+  EVENT_BUS=kafka KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:9094 \
+  BANK_NAME="Demo Bank" BANK_LEGAL_NOTICE="Registered in Kenya." BANK_SUPPORT_EMAIL=support@example.com \
+  BANK_SUPPORT_PHONE="+254 20 000 0000" BANK_CURRENCY=KES TIME_ZONE=Africa/Nairobi \
+  ALLOW_SELF_APPROVAL=false
+```
+
+`EVENT_BUS=inline` runs event handlers in-process without Kafka. `BANK_*` values seed the back-office bank
+profile on first use, and `BANK_CURRENCY` is fixed per deployment because amounts are stored without a
+currency. Do not reuse development values for production.
+`infisical init` creates `.infisical.yaml`, which contains the project ID but no secrets. It is ignored
+here because each workstation runs its own local Infisical instance; commit it only when the project
+uses a shared Infisical instance. Keep the generated `.env.infisical` file private; back up Infisical's
+persistent data and `INFISICAL_ENCRYPTION_KEY` together. The first startup runs database migrations
+and may take a few minutes before the web UI is ready.
+
+Run the app's supporting services and processes through the CLI so their environment variables come
+from Infisical. `infisical secrets-manager run` injects values into the command and its child processes;
+the application reads them as normal environment variables:
+
+```bash
+infisical secrets-manager run --env=dev -- docker compose up -d
+infisical secrets-manager run --env=dev -- uv run bank_manage migrate
+infisical secrets-manager run --env=dev -- uv run bank_manage kafka_topics
+infisical secrets-manager run --env=dev -- uv run bank_manage train_fraud_model --inline  # ~3-5 min
+infisical secrets-manager run --env=dev -- uv run honcho start
+```
+
+For non-local workloads, use a dedicated machine identity with read-only access to only the required project
+environment, and provide its short-lived credentials through the deployment platform's secret store.
+See Infisical's [local development guide](https://infisical.com/docs/documentation/guides/local-development)
+and [CLI run reference](https://infisical.com/docs/cli/reference#secrets-manager-run), plus
+[machine identity guidance](https://infisical.com/docs/documentation/platform/identities/machine-identities).
 
 | Process          | What it does                                                 |
 |------------------|--------------------------------------------------------------|
@@ -318,7 +380,7 @@ Contributions are welcome. For a clean workflow:
 
 ### Database connection errors
 
-Verify PostgreSQL is running and ensure the database credentials in `.env` match your local service configuration.
+Verify PostgreSQL is running and that the `POSTGRES_*` values in Infisical match your local service configuration.
 
 ### Redis errors or WebSocket issues
 
@@ -330,7 +392,8 @@ Use Mailpit at `http://localhost:8025` to inspect outbound messages during devel
 
 ### Missing environment variables
 
-Ensure `DJANGO_SETTINGS_MODULE` is set and your `.env` file includes the values that settings profile reads before running the app.
+Run the command through `infisical secrets-manager run --env=dev -- ...`, and check that the environment holds
+`DJANGO_SETTINGS_MODULE` and the values that settings profile reads.
 
 ---
 
