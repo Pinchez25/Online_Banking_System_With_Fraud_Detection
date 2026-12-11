@@ -462,6 +462,18 @@ class ReversalRequest(models.Model):
         return self.is_open and deadline is not None and deadline < timezone.now()
 
 
+class NotificationQuerySet(models.QuerySet):
+    def for_recipient(self, user_id):
+        return self.filter(recipient_id=user_id)
+
+    def unread(self):
+        return self.filter(read_at__isnull=True)
+
+    def of_kind(self, kind: str):
+        """Only notifications of `kind`; an empty kind means all of them."""
+        return self.filter(kind=kind) if kind else self
+
+
 class Notification(models.Model):
     class Kind(models.TextChoices):
         ALERT = "alert", _("Alert")
@@ -472,6 +484,8 @@ class Notification(models.Model):
         SUCCESS = "success", _("Success")
         WARNING = "warning", _("Warning")
         DANGER = "danger", _("Urgent")
+
+    objects = NotificationQuerySet.as_manager()
 
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,

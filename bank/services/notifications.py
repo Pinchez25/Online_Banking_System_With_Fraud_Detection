@@ -3,6 +3,7 @@ import logging
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db.models import Count, Q
+from django.utils import timezone
 
 from bank.models import AccountHolder, Notification
 
@@ -30,7 +31,12 @@ def alert_holders(account_id, *, title, body, level=Notification.Level.INFO) -> 
 
 
 def unread(user_id):
-    return Notification.objects.filter(recipient_id=user_id, read_at__isnull=True)
+    return Notification.objects.for_recipient(user_id).unread()
+
+
+def kind_or_all(value) -> str:
+    """`value` if it is a notification kind, otherwise "" (every kind)."""
+    return value if value in Notification.Kind.values else ""
 
 
 def unread_counts(user_id) -> dict[str, int]:
@@ -86,3 +92,15 @@ def publish_notification(notification):
 
 def publish_notification_snapshot(user_id):
     _group_send(user_id, {"type": "notifications.refresh"})
+
+
+def mark_read(notification: Notification) -> None:
+    if notification.read_at is None:
+        notification.read_at = timezone.now()
+        notification.save(update_fields=["read_at"])
+        publish_notification_snapshot(notification.recipient_id)
+
+
+def mark_all_read(user_id, *, kind: str = "") -> None:
+    unread(user_id).of_kind(kind).update(read_at=timezone.now())
+    publish_notification_snapshot(user_id)

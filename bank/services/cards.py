@@ -40,6 +40,12 @@ class CardDetails:
     holder: str
 
 
+def cards_of(owner):
+    """The customer's own cards, active ones first, newest first."""
+    return (Card.objects.filter(holder_id=owner.pk).select_related("account", "holder")
+            .order_by("status", "-issued_at"))
+
+
 def set_card_state(*, owner, card_id, action: str) -> Card:
     """Freeze, unfreeze or cancel one of `owner`'s cards. Cancelled cards cannot change."""
     from_statuses, to_status = _TRANSITIONS[action]

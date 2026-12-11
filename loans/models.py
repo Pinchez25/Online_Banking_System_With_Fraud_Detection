@@ -56,6 +56,11 @@ class Loan(models.Model):
         return self.total_repayable - self.amount_repaid
 
     @property
+    def next_payment(self) -> Decimal:
+        """One instalment, or what is left if that is less."""
+        return min(self.monthly_instalment, self.outstanding)
+
+    @property
     def instalments_paid(self) -> int:
         return int(self.amount_repaid // self.monthly_instalment) if self.monthly_instalment else 0
 

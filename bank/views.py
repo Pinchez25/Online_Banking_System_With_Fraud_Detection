@@ -18,9 +18,6 @@ from django.views.decorators.http import require_POST
 from django.views.generic import FormView, TemplateView
 from django.views.generic.list import ListView
 
-from institution.services import format_money
-
-from . import ledger
 from .forms import (
     AccountRequestForm,
     BeneficiaryForm,
@@ -31,41 +28,59 @@ from .forms import (
     SendMoneyForm,
     TransactionForm,
 )
-from .models import AccountRequest, Beneficiary, Card, Notification, ReversalRequest, Transaction
-from .services import documents, history
-from .services.account_requests import AccountRequestError, cancel_request, request_account, respond_to_invitation
+from .mixins import OpenAccountRequiredMixin
+from .models import AccountRequest, Notification, ReversalRequest
+from .services import exports, history, notifications
+from .services.account_requests import (
+    AccountRequestError,
+    cancel_request,
+    invitations_for,
+    joint_requests_by,
+    request_account,
+    respond_to_invitation,
+)
 from .services.bank_accounts import current_account, request_accounts, select_account
-from .services.beneficiaries import BeneficiaryError, add_beneficiary, mark_used, payee_name, remove_beneficiary
-from .services.cards import CardDetailsError, CardRequestError, request_card, reveal_card_details, set_card_state
+from .services.beneficiaries import (
+    BeneficiaryError,
+    add_beneficiary,
+    beneficiaries_of,
+    remember_payee,
+    remove_beneficiary,
+)
+from .services.cards import (
+    CardDetailsError,
+    CardRequestError,
+    cards_of,
+    request_card,
+    reveal_card_details,
+    set_card_state,
+)
 from .services.dashboard import dashboard_context
-from .services.notifications import publish_notification_snapshot
-from .services.reversals import ReversalError, cancel, request_reversal, requests_involving, respond
+from .services.preferences import settings_page_context
+from .services.reversals import (
+    ReversalError,
+    awaiting_answer_from,
+    cancel,
+    request_reversal,
+    requests_involving,
+    respond,
+)
 from .services.statements import build_statement, statement_months
 from .services.transactions import (
     DEPOSIT,
     TRANSFER,
     WITHDRAWAL,
     TransactionRequestError,
+    limits_table,
     request_transaction,
 )
 
 logger = logging.getLogger(__name__)
 
 
-class OpenAccountRequiredMixin(LoginRequiredMixin):
-    """Pages that only make sense with an open bank account that money may leave."""
-
-    def dispatch(self, request, *args, **kwargs):
-        account = current_account(request) if request.user.is_authenticated else None
-        if request.user.is_authenticated and not (account and account.can_transact):
-            messages.info(request, _("This is available once your account is open and in good standing."))
-            return redirect("bank:dashboard")
-        return super().dispatch(request, *args, **kwargs)
-
-
-def _selected_kind(params) -> str:
-    kind = params.get("kind")
-    return kind if kind in Notification.Kind.values else ""
+def _attachment(response, filename: str):
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
 
 
 class HomeView(LoginRequiredMixin, TemplateView):
@@ -84,13 +99,11 @@ class BankAccountsView(LoginRequiredMixin, FormView):
     success_url = reverse_lazy("bank:accounts")
 
     def get_context_data(self, **kwargs):
-        user = self.request.user
-        requests = AccountRequest.objects.select_related("requested_by", "co_holder", "account")
         return {
             **super().get_context_data(**kwargs),
             "accounts": request_accounts(self.request),
-            "invitations": requests.filter(co_holder=user, status=AccountRequest.Status.AWAITING_CO_HOLDER),
-            "requests": requests.filter(requested_by=user).exclude(co_holder=None)[:10],
+            "invitations": invitations_for(self.request.user),
+            "requests": joint_requests_by(self.request.user),
         }
 
     def form_valid(self, form):
@@ -108,14 +121,14 @@ class BankAccountsView(LoginRequiredMixin, FormView):
         return super().form_valid(form)
 
 
-def _account_request_action(request, pk, act, done):
+def _account_request_action(request, pk, action, success_message):
     account_request = get_object_or_404(AccountRequest, pk=pk)
     try:
-        act(account_request)
+        action(account_request)
     except AccountRequestError as error:
         messages.error(request, str(error))
     else:
-        messages.success(request, done)
+        messages.success(request, success_message)
     return redirect("bank:accounts")
 
 
@@ -154,36 +167,25 @@ class NotificationCentreView(LoginRequiredMixin, ListView):
     paginate_by = 25
 
     def get_queryset(self):
-        queryset = Notification.objects.filter(recipient_id=self.request.user.pk)
-        if kind := _selected_kind(self.request.GET):
-            queryset = queryset.filter(kind=kind)
-        return queryset
+        self.kind = notifications.kind_or_all(self.request.GET.get("kind"))
+        return Notification.objects.for_recipient(self.request.user.pk).of_kind(self.kind)
 
     def get_context_data(self, **kwargs):
-        return super().get_context_data(active_notification_kind=_selected_kind(self.request.GET), **kwargs)
+        return super().get_context_data(active_notification_kind=self.kind, **kwargs)
 
 
 @login_required
 @require_POST
 def mark_notification_read(request, pk):
-    notification = get_object_or_404(Notification, pk=pk, recipient_id=request.user.pk)
-    if notification.read_at is None:
-        notification.read_at = timezone.now()
-        notification.save(update_fields=["read_at"])
-        publish_notification_snapshot(request.user.pk)
+    notifications.mark_read(get_object_or_404(Notification.objects.for_recipient(request.user.pk), pk=pk))
     return redirect("bank:notification-centre")
 
 
 @login_required
 @require_POST
 def mark_all_notifications_read(request):
-    queryset = Notification.objects.filter(recipient_id=request.user.pk, read_at__isnull=True)
-    if kind := _selected_kind(request.POST):
-        queryset = queryset.filter(kind=kind)
-    queryset.update(read_at=timezone.now())
-    publish_notification_snapshot(request.user.pk)
+    notifications.mark_all_read(request.user.pk, kind=notifications.kind_or_all(request.POST.get("kind")))
     return redirect("bank:notification-centre")
-
 
 
 class TransactionRequestView(LoginRequiredMixin, FormView):
@@ -217,13 +219,8 @@ class TransactionRequestView(LoginRequiredMixin, FormView):
             return self.form_invalid(form)
 
         if recipient:
-            if form.cleaned_data.get("save_beneficiary"):
-                try:
-                    add_beneficiary(owner=self.request.user, account_number=recipient.number,
-                                    nickname=payee_name(recipient))
-                except BeneficiaryError:
-                    pass
-            mark_used(owner_id=self.request.user.pk, recipient_id=recipient.pk)
+            remember_payee(owner=self.request.user, recipient=recipient,
+                           save=bool(form.cleaned_data.get("save_beneficiary")))
         messages.success(
             self.request,
             format_lazy(
@@ -252,12 +249,11 @@ class SendMoneyView(TransactionRequestView):
     form_class = SendMoneyForm
 
 
-
 def _filtered_history(request):
+    """The filter form, the selected account and its transactions narrowed by the form."""
     form = HistoryFilterForm(request.GET or None)
     account = current_account(request)
-    queryset = history.transactions_for(account.pk) if account else Transaction.objects.none()
-    return form, history.apply_filters(queryset, **form.filters)
+    return form, account, history.filtered_for(account, form.filters)
 
 
 class TransactionListView(LoginRequiredMixin, ListView):
@@ -265,7 +261,7 @@ class TransactionListView(LoginRequiredMixin, ListView):
     paginate_by = settings.TRANSACTIONS_PER_PAGE
 
     def get_queryset(self):
-        self.filter_form, queryset = _filtered_history(self.request)
+        self.filter_form, self.account, queryset = _filtered_history(self.request)
         return queryset
 
     def get_context_data(self, **kwargs):
@@ -274,7 +270,7 @@ class TransactionListView(LoginRequiredMixin, ListView):
         query.pop("page", None)
         context.update(
             filter_form=self.filter_form,
-            rows=[history.to_row(txn, current_account(self.request).pk) for txn in context["object_list"]],
+            rows=[history.to_row(txn, self.account.pk) for txn in context["object_list"]],
             querystring=query.urlencode(),
         )
         return context
@@ -282,32 +278,14 @@ class TransactionListView(LoginRequiredMixin, ListView):
 
 class TransactionExportView(LoginRequiredMixin, View):
     def get(self, request, fmt):
-        form, queryset = _filtered_history(request)
+        form, account, queryset = _filtered_history(request)
         stamp = timezone.now().strftime("%Y%m%d")
-        account = current_account(request)
-        account_id = account.pk if account else None
         if fmt == "csv":
-            lines = documents.csv_lines(history.EXPORT_HEADERS,
-                                        (row.export_cells() for row in history.rows(queryset, account_id)))
-            response = StreamingHttpResponse(lines, content_type="text/csv; charset=utf-8")
-            response["Content-Disposition"] = f'attachment; filename="transactions-{stamp}.csv"'
-            return response
-
-        limit = settings.EXPORT_PDF_MAX_ROWS
-        rows = [row.export_cells() for row in history.rows(queryset[: limit + 1], account_id)]
-        note = (f"Showing the {limit:,} most recent matching transactions. Narrow the date range to export the rest."
-                if len(rows) > limit else "")
-        pdf = documents.render_pdf(
-            title="Transaction history",
-            details=[("Account holder", request.user.get_full_name() or request.user.username),
-                     ("Account number", account.number if account else "Not yet assigned"),
-                     ("Filters", ", ".join(f"{form.fields[k].label}: {v}" for k, v in form.filters.items()) or "None")],
-            headers=history.EXPORT_HEADERS, rows=rows[:limit], numeric_columns=(5,),
-            col_widths=(32, 28, 90, 35, 35, 37), note=note,
-        )
-        response = HttpResponse(pdf, content_type="application/pdf")
-        response["Content-Disposition"] = f'attachment; filename="transactions-{stamp}.pdf"'
-        return response
+            lines = exports.history_csv(queryset, account.pk if account else None)
+            return _attachment(StreamingHttpResponse(lines, content_type="text/csv; charset=utf-8"),
+                               f"transactions-{stamp}.csv")
+        pdf = exports.history_pdf(queryset, user=request.user, account=account, filters=form.described_filters())
+        return _attachment(HttpResponse(pdf, content_type="application/pdf"), f"transactions-{stamp}.pdf")
 
 
 class StatementListView(LoginRequiredMixin, TemplateView):
@@ -320,36 +298,12 @@ class StatementListView(LoginRequiredMixin, TemplateView):
 
 
 class StatementDownloadView(LoginRequiredMixin, View):
-    STATEMENT_HEADERS = ("Date", "Reference", "Description", "Money out", "Money in", "Balance")
-
     def get(self, request, year, month):
         account = current_account(request)
         if account is None or (year, month) not in statement_months(account):
             raise Http404("No statement for this month.")
-        statement = build_statement(account, year, month)
-        rows = [
-            (line.row.date.strftime("%d %b %Y"), line.row.reference, line.row.description,
-             f"{line.row.amount:,.2f}" if line.row.direction == ledger.DEBIT else "",
-             f"{line.row.amount:,.2f}" if line.row.direction == ledger.CREDIT else "",
-             f"{line.balance:,.2f}")
-            for line in statement.lines
-        ]
-        pdf = documents.render_pdf(
-            title=f"Statement · {statement.label}",
-            details=[("Account holder", request.user.get_full_name() or request.user.username),
-                     ("Account number", account.number),
-                     ("Opening balance", f"{format_money(statement.opening_balance)}"),
-                     ("Money in", f"{format_money(statement.money_in)}"),
-                     ("Money out", f"{format_money(statement.money_out)}"),
-                     ("Closing balance", f"{format_money(statement.closing_balance)}")],
-            headers=self.STATEMENT_HEADERS, rows=rows, numeric_columns=(3, 4, 5),
-            col_widths=(30, 30, 97, 35, 35, 40),
-            note="" if rows else "No completed transactions in this period.",
-        )
-        response = HttpResponse(pdf, content_type="application/pdf")
-        response["Content-Disposition"] = f'attachment; filename="statement-{year}-{month:02d}.pdf"'
-        return response
-
+        pdf = exports.statement_pdf(build_statement(account, year, month), user=request.user, account=account)
+        return _attachment(HttpResponse(pdf, content_type="application/pdf"), f"statement-{year}-{month:02d}.pdf")
 
 
 class CardListView(LoginRequiredMixin, FormView):
@@ -370,10 +324,8 @@ class CardListView(LoginRequiredMixin, FormView):
         return {**super().get_form_kwargs(), "user": self.request.user}
 
     def get_context_data(self, **kwargs):
-        cards = (Card.objects.filter(holder_id=self.request.user.pk).select_related("account", "holder")
-                 .order_by("status", "-issued_at"))
-        return super().get_context_data(cards=cards, details_visible_seconds=settings.CARD_DETAILS["VISIBLE_SECONDS"],
-                                        **kwargs)
+        return super().get_context_data(cards=cards_of(self.request.user),
+                                        details_visible_seconds=settings.CARD_DETAILS["VISIBLE_SECONDS"], **kwargs)
 
     def form_valid(self, form):
         try:
@@ -418,9 +370,7 @@ class BeneficiaryListView(OpenAccountRequiredMixin, FormView):
     success_url = reverse_lazy("bank:beneficiaries")
 
     def get_context_data(self, **kwargs):
-        beneficiaries = (Beneficiary.objects.filter(owner_id=self.request.user.pk)
-                         .select_related("recipient").only("nickname", "last_used_at", "recipient__number"))
-        return super().get_context_data(beneficiaries=beneficiaries, **kwargs)
+        return super().get_context_data(beneficiaries=beneficiaries_of(self.request.user), **kwargs)
 
     def form_valid(self, form):
         try:
@@ -453,12 +403,10 @@ class ReversalListView(LoginRequiredMixin, FormView):
 
     def get_context_data(self, **kwargs):
         account = current_account(self.request)
-        cases = requests_involving(account.pk) if account else ReversalRequest.objects.none()
+        none = ReversalRequest.objects.none()
         return super().get_context_data(
-            awaiting_answer=cases.filter(status=ReversalRequest.Status.AWAITING_RECIPIENT,
-                                         original__recipient_id=account.pk if account else None)
-            .order_by("respond_by"),
-            cases=cases[:50],
+            awaiting_answer=awaiting_answer_from(account.pk) if account else none,
+            cases=(requests_involving(account.pk) if account else none)[:50],
             policy=settings.REVERSALS,
             response_form=ReversalResponseForm(),
             **kwargs,
@@ -488,6 +436,17 @@ def _own_case(request, pk) -> ReversalRequest:
     return get_object_or_404(requests_involving(account.pk), pk=pk)
 
 
+def _reversal_action(request, action, success_message):
+    """Run a reversal operation and turn its refusal into a message."""
+    try:
+        action()
+    except (ReversalError, PermissionDenied) as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, success_message)
+    return redirect("bank:reversals")
+
+
 @login_required
 @require_POST
 def answer_reversal(request, pk):
@@ -499,26 +458,26 @@ def answer_reversal(request, pk):
                 messages.error(request, error)
         return redirect("bank:reversals")
     agree = form.cleaned_data["decision"] == "agree"
-    try:
-        respond(case, responder=request.user, agree=agree, note=form.cleaned_data["note"])
-    except (ReversalError, PermissionDenied) as error:
-        messages.error(request, str(error))
-    else:
-        messages.success(request, _("The money has been returned.") if agree
-                         else _("Thanks. The bank will review the request; the money stays on hold until then."))
-    return redirect("bank:reversals")
+    success_message = (
+        _("The money has been returned.")
+        if agree
+        else _("Thanks. The bank will review the request; the money stays on hold until then.")
+    )
+    return _reversal_action(
+        request,
+        lambda: respond(case, responder=request.user, agree=agree, note=form.cleaned_data["note"]),
+        success_message,
+    )
 
 
 @login_required
 @require_POST
 def withdraw_reversal(request, pk):
-    try:
-        cancel(_own_case(request, pk), cancelled_by=request.user)
-    except (ReversalError, PermissionDenied) as error:
-        messages.error(request, str(error))
-    else:
-        messages.success(request, _("Reversal request withdrawn."))
-    return redirect("bank:reversals")
+    return _reversal_action(
+        request,
+        lambda: cancel(_own_case(request, pk), cancelled_by=request.user),
+        _("Reversal request withdrawn."),
+    )
 
 
 class InfoPageView(TemplateView):
@@ -526,30 +485,9 @@ class InfoPageView(TemplateView):
         return [f"bank/info/{self.kwargs['page']}.html"]
 
     def get_context_data(self, **kwargs):
-        limits = [(label, *settings.TRANSACTION_LIMITS[code]) for code, label in
-                  ((DEPOSIT, "Deposit"), (WITHDRAWAL, "Withdrawal"), (TRANSFER, "Transfer"))]
         return super().get_context_data(
-            limits=limits, loans=settings.LOANS, loan_rate_percent=float(settings.LOANS["ANNUAL_RATE"]) * 100,
+            limits=limits_table(), loans=settings.LOANS, loan_rate_percent=float(settings.LOANS["ANNUAL_RATE"]) * 100,
             idle_minutes=settings.SESSION_IDLE_TIMEOUT_SECONDS // 60, **kwargs)
-
-
-SETTINGS_CONTEXT = {
-    "notification_settings": [
-        {"label": _("Transaction alerts"), "hint": _("Get notified for every debit or credit"), "enabled": True},
-        {
-            "label": _("Low balance warnings"),
-            "enabled": True,
-            "hint": format_lazy(
-                _("Alert when balance drops below {amount}"),
-                amount=format_money(5000, places=0),
-            ),
-        },
-        {"label": _("Marketing emails"), "hint": _("Product news, offers and surveys"), "enabled": False},
-        {"label": _("SMS notifications"), "hint": _("Mirror alerts to your registered phone number"), "enabled": True},
-    ],
-    "security": {"password_changed": _("N/A"), "two_factor_enabled": False, "biometric_enabled": False},
-    "preferences": {"currency": settings.BANK_CURRENCY, "statement_delivery": "Email"},
-}
 
 
 @login_required
@@ -557,4 +495,4 @@ def settings_view(request):
     if request.method == "POST":
         messages.success(request, _("Your preferences have been saved."))
         return redirect("bank:settings")
-    return render(request, "settings.html", SETTINGS_CONTEXT)
+    return render(request, "settings.html", settings_page_context())

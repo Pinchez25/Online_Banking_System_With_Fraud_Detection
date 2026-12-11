@@ -181,5 +181,9 @@ def repay_loan(*, account, loan_id, amount, request_key=None) -> Loan:
     return loan
 
 
+def loans_of(account_id) -> list[Loan]:
+    return list(Loan.objects.filter(account_id=account_id))
+
+
 def open_loan(account_id) -> Loan | None:
     return Loan.objects.filter(account_id=account_id, status__in=Loan.OPEN_STATUSES).first()

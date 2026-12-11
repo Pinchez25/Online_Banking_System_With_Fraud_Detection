@@ -57,6 +57,12 @@ def transactions_for(account_id) -> QuerySet[Transaction]:
     )
 
 
+def filtered_for(account, filters: dict) -> QuerySet[Transaction]:
+    """`account`'s history narrowed by `filters`; nothing when there is no account."""
+    queryset = transactions_for(account.pk) if account else Transaction.objects.none()
+    return apply_filters(queryset, **filters)
+
+
 def apply_filters(queryset: QuerySet[Transaction], *, type="", status="", date_from: date | None = None,
                   date_to: date | None = None, q="") -> QuerySet[Transaction]:
     if type:

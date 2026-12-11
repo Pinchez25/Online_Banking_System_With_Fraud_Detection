@@ -44,6 +44,13 @@ def requests_involving(account_id) -> QuerySet[ReversalRequest]:
             .prefetch_related("original__account__holders", "original__recipient__holders"))
 
 
+def awaiting_answer_from(account_id) -> QuerySet[ReversalRequest]:
+    """Requests the holders of `account_id` must answer because they received the money, soonest deadline first."""
+    return (requests_involving(account_id)
+            .filter(status=ReversalRequest.Status.AWAITING_RECIPIENT, original__recipient_id=account_id)
+            .order_by("respond_by"))
+
+
 def reversible_transfers(account_id) -> QuerySet[Transaction]:
     since = timezone.now() - timedelta(days=policy("CUSTOMER_WINDOW_DAYS"))
     return (Transaction.objects

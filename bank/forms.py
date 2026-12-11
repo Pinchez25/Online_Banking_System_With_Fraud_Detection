@@ -83,6 +83,10 @@ class HistoryFilterForm(forms.Form):
         """Valid filters only; an invalid form filters nothing."""
         return {k: v for k, v in self.cleaned_data.items() if v} if self.is_valid() else {}
 
+    def described_filters(self) -> list[tuple[str, str]]:
+        """The applied filters as (label, value) pairs, for documents."""
+        return [(self.fields[name].label, value) for name, value in self.filters.items()]
+
 
 class TransferChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, txn):

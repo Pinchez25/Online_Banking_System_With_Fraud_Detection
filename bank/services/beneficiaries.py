@@ -33,6 +33,21 @@ def add_beneficiary(*, owner, account_number: str, nickname: str) -> Beneficiary
         raise BeneficiaryError(_("This account is already one of your beneficiaries.")) from None
 
 
+def beneficiaries_of(owner):
+    return (Beneficiary.objects.filter(owner_id=owner.pk)
+            .select_related("recipient").only("nickname", "last_used_at", "recipient__number"))
+
+
+def remember_payee(*, owner, recipient: BankAccount, save: bool) -> None:
+    """After a transfer: optionally save the recipient as a beneficiary, and mark them recently used."""
+    if save:
+        try:
+            add_beneficiary(owner=owner, account_number=recipient.number, nickname=payee_name(recipient))
+        except BeneficiaryError:
+            pass
+    mark_used(owner_id=owner.pk, recipient_id=recipient.pk)
+
+
 def remove_beneficiary(*, owner, beneficiary_id) -> int:
     deleted, _ = Beneficiary.objects.filter(pk=beneficiary_id, owner_id=owner.pk).delete()
     return deleted

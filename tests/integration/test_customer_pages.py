@@ -62,7 +62,7 @@ class TestNotifications:
     ):
         notification = NotificationFactory(recipient=customer)
         published_users = []
-        monkeypatch.setattr("bank.views.publish_notification_snapshot", published_users.append)
+        monkeypatch.setattr("bank.services.notifications.publish_notification_snapshot", published_users.append)
 
         response = customer_client.post(reverse("bank:notification-read", args=[notification.pk]))
 

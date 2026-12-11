@@ -190,11 +190,7 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
         return context
 
     def form_valid(self, form):
-        formset = NextOfKinFormSet(
-            self.request.POST,
-            instance=form.instance,
-            prefix="next_of_kin",
-        )
+        formset = self.get_formset()
         if not formset.is_valid():
             self.next_of_kin_formset = formset
             return self.form_invalid(form)

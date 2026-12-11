@@ -25,6 +25,12 @@ logger = logging.getLogger(__name__)
 DEPOSIT, WITHDRAWAL, TRANSFER = TransactionType.DEPOSIT, TransactionType.WITHDRAWAL, TransactionType.TRANSFER
 
 
+def limits_table() -> list[tuple]:
+    """(label, *limits) for each kind of customer request, as configured in TRANSACTION_LIMITS."""
+    return [(label, *settings.TRANSACTION_LIMITS[code])
+            for code, label in ((DEPOSIT, "Deposit"), (WITHDRAWAL, "Withdrawal"), (TRANSFER, "Transfer"))]
+
+
 class TransactionRequestError(Exception):
     """A request the customer can fix; `field` names the form field at fault."""
 

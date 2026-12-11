@@ -69,6 +69,20 @@ def request_account(customer: User, account_type: str, *, co_holder_email: str =
     return request
 
 
+def _with_people():
+    return AccountRequest.objects.select_related("requested_by", "co_holder", "account")
+
+
+def invitations_for(customer: User):
+    """Joint-account invitations waiting for `customer` to answer."""
+    return _with_people().filter(co_holder=customer, status=AccountRequest.Status.AWAITING_CO_HOLDER)
+
+
+def joint_requests_by(customer: User, *, limit: int = 10):
+    """The joint accounts `customer` has asked for, most recent first."""
+    return _with_people().filter(requested_by=customer).exclude(co_holder=None)[:limit]
+
+
 def _lock(request: AccountRequest, status: str) -> AccountRequest:
     request = (AccountRequest.objects.select_for_update(of=("self",)).select_related("requested_by", "co_holder")
                .get(pk=request.pk))
