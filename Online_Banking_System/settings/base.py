@@ -43,6 +43,8 @@ INSTALLED_APPS = [
     'fraud.apps.FraudConfig',
     'loans.apps.LoansConfig',
     'institution.apps.InstitutionConfig',
+    # Last, so it sees every model: deletes a stored file once nothing points at it any more.
+    'django_cleanup.apps.CleanupConfig',
 ]
 
 

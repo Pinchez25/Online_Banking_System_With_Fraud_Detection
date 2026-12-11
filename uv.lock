@@ -83,6 +83,7 @@ dependencies = [
     { name = "confluent-kafka" },
     { name = "cryptography" },
     { name = "django" },
+    { name = "django-cleanup" },
     { name = "django-storages", extra = ["s3"] },
     { name = "django-unfold" },
     { name = "fpdf2" },
@@ -122,6 +123,7 @@ requires-dist = [
     { name = "confluent-kafka", specifier = ">=2.10" },
     { name = "cryptography", specifier = ">=51.0.1" },
     { name = "django", specifier = ">=6.1.4" },
+    { name = "django-cleanup", specifier = ">=9.0" },
     { name = "django-storages", extras = ["s3"], specifier = ">=1.14" },
     { name = "django-unfold", specifier = ">=0.111.0" },
     { name = "fpdf2", specifier = ">=2.8" },
@@ -584,6 +586,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/24/ee/343918ea09635e6971a2ade48e3d5faf44a2fc26d5b2afc83aa818b66ecd/django-6.1.4.tar.gz", hash = "sha256:15426d60693e8d1cdeb73cbbb776a2222a6953cf9e16de32e303bd9581e3cbef", size = 11335413, upload-time = "2026-12-02T12:54:18.173Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/5e/fa/9d178231a76bcfbf70335e39dabdb7ab78ab31ed8b88592c2e984fc7f506/django-6.1.4-py3-none-any.whl", hash = "sha256:941282c664a01ab88c5d895c53ddcd30bb171df880a8f21cae526823ee6ce57b", size = 8440762, upload-time = "2026-12-02T12:54:11.868Z" },
+]
+
+[[package]]
+name = "django-cleanup"
+version = "9.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/4b/01/b15a8de8b9ec75ea157ec58f86411894ca1182305fabaee31193076e7f62/django_cleanup-9.0.0.tar.gz", hash = "sha256:bb9fb560aaf62959c81e31fa40885c36bbd5854d5aa21b90df2c7e4ba633531e", size = 17917, upload-time = "2024-09-18T21:58:06.089Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/87/d7/a83dc87c2383e125da29948f7bccf5b30126c087a5a831316482407a960f/django_cleanup-9.0.0-py3-none-any.whl", hash = "sha256:19f8b0e830233f9f0f683b17181f414672a0f48afe3ea3cc80ba47ae40ad880c", size = 10726, upload-time = "2024-09-18T21:58:04.626Z" },
 ]
 
 [[package]]

@@ -7,6 +7,7 @@ from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django_cleanup import cleanup
 
 from accounts.uploads import kyc_document_path, kyc_storage, profile_photo_path
 from bank.products import AccountType
@@ -130,9 +131,11 @@ def validate_adult(born: date) -> None:
         raise ValidationError(_("You must be at least %(age)d years old to open an account.") % {"age": ADULT_AGE})
 
 
+@cleanup.ignore
 class KYC(models.Model):
     """What a customer tells the bank about themselves before it opens an account (know your customer),
-    and the bank's review of it. Contact details live on the Profile."""
+    and the bank's review of it. Contact details live on the Profile. Its documents are never deleted
+    automatically, not even when replaced: identity records are kept for as long as the law requires."""
 
     class Status(models.TextChoices):
         SUBMITTED = "submitted", _("Under review")

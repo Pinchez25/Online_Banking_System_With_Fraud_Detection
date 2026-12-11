@@ -100,17 +100,19 @@ class TestKYCDocuments:
         response = client.post(reverse("accounts:kyc"), {**KYC_FORM, **documents(), "selfie": fake})
         assert response.context["form"].errors["selfie"] == ["That file isn't an image we can read."]
 
-    def test_resubmitting_keeps_documents_unless_replaced(self, client, staff):
+    def test_resubmitting_keeps_documents_unless_replaced(self, client, staff, django_capture_on_commit_callbacks):
         kyc = KYCFactory(status=KYC.Status.SUBMITTED, id_front=ContentFile(b"%PDF-1.4", name="a.pdf"),
                          id_back=ContentFile(b"%PDF-1.4", name="b.pdf"), selfie=ContentFile(b"x", name="c.jpg"))
-        kept = kyc.id_front.name
+        kept, replaced = kyc.id_front.name, kyc.selfie.name
         request_kyc_changes(kyc, reviewer=staff, note="Selfie is blurred.")
         client.force_login(kyc.user)
-        client.post(reverse("accounts:kyc"), {**KYC_FORM, "id_number": kyc.id_number, "kra_pin": kyc.kra_pin,
-                                              "selfie": jpeg("new.jpg")})
+        with django_capture_on_commit_callbacks(execute=True):
+            client.post(reverse("accounts:kyc"), {**KYC_FORM, "id_number": kyc.id_number, "kra_pin": kyc.kra_pin,
+                                                  "selfie": jpeg("new.jpg")})
         kyc.refresh_from_db()
         assert kyc.status == KYC.Status.SUBMITTED and kyc.id_front.name == kept
-        assert kyc.selfie.name.endswith(".jpg") and kyc.selfie.name != "c.jpg"
+        assert kyc.selfie.name.endswith(".jpg") and kyc.selfie.name != replaced
+        assert kyc.selfie.storage.exists(replaced), "replaced KYC documents are retained"
 
     def test_reviewers_see_the_documents_behind_links(self, staff_client):
         kyc = KYCFactory(status=KYC.Status.SUBMITTED, id_front=ContentFile(b"%PDF-1.4", name="a.pdf"),
