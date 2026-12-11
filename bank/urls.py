@@ -5,6 +5,7 @@ from . import views
 app_name = "bank"
 urlpatterns = [
     path("", views.HomeView.as_view(), name="dashboard"),
+    path("accounts/switch/", views.switch_account, name="switch-account"),
     path("deposit/", views.DepositMoneyView.as_view(), name="deposit-money"),
     path("withdraw/", views.WithdrawMoneyView.as_view(), name="withdraw-money"),
     path("send/", views.SendMoneyView.as_view(), name="send-money"),

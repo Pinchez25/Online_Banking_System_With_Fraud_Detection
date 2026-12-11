@@ -39,3 +39,9 @@ def current_account(request) -> BankAccount | None:
     accounts = request_accounts(request)
     chosen = request.session.get(SESSION_KEY)
     return next((a for a in accounts if str(a.pk) == chosen), accounts[0] if accounts else None)
+
+
+def select_account(request, account_id) -> BankAccount:
+    account = held_account(request.user, account_id)
+    request.session[SESSION_KEY] = str(account.pk)
+    return account

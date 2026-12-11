@@ -10,6 +10,7 @@ from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpRespon
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -30,7 +31,7 @@ from .forms import (
 )
 from .models import Beneficiary, Card, Notification, ReversalRequest, Transaction
 from .services import documents, history
-from .services.bank_accounts import current_account
+from .services.bank_accounts import current_account, select_account
 from .services.beneficiaries import BeneficiaryError, add_beneficiary, mark_used, payee_name, remove_beneficiary
 from .services.cards import CardDetailsError, reveal_card_details, set_card_state
 from .services.dashboard import dashboard_context
@@ -70,6 +71,19 @@ class HomeView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         return {**super().get_context_data(**kwargs),
                 **dashboard_context(self.request.user, current_account(self.request))}
+
+
+@login_required
+@require_POST
+def switch_account(request):
+    """Make another of the customer's accounts the one their pages work on."""
+    account = select_account(request, request.POST.get("account"))
+    messages.info(request, format_lazy(_("Showing {account}."), account=account))
+    target = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()},
+                                           require_https=request.is_secure()):
+        target = reverse_lazy("bank:dashboard")
+    return redirect(target)
 
 
 class NotificationCentreView(LoginRequiredMixin, ListView):

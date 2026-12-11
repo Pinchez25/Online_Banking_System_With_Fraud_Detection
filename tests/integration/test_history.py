@@ -47,6 +47,26 @@ class TestTransactionsPage:
         [row] = customer_client.get(reverse("bank:transactions")).context["rows"]
         assert (row.reference, row.direction) == (incoming.transaction_id, "credit")
 
+    def test_history_follows_the_account_the_customer_switches_to(self, customer_client, customer, account):
+        current = BankAccountFactory(holder=customer, type=BankAccount.Type.CURRENT, card=False)
+        TransactionFactory(account=account, amount=10)
+        on_current = TransactionFactory(account=current, amount=20)
+
+        assert len(customer_client.get(reverse("bank:transactions")).context["rows"]) == 1
+        customer_client.post(reverse("bank:switch-account"), {"account": current.pk})
+        [row] = customer_client.get(reverse("bank:transactions")).context["rows"]
+        assert row.reference == on_current.transaction_id
+
+    def test_customers_can_only_switch_to_their_own_accounts(self, customer_client):
+        assert customer_client.post(reverse("bank:switch-account"),
+                                    {"account": BankAccountFactory().pk}).status_code == 404
+        assert customer_client.post(reverse("bank:switch-account"), {"account": "nope"}).status_code == 404
+
+    def test_switching_never_redirects_off_site(self, customer_client, customer, account):
+        response = customer_client.post(reverse("bank:switch-account"),
+                                        {"account": account.pk, "next": "https://evil.example/"})
+        assert response["Location"] == reverse("bank:dashboard")
+
     def test_invalid_filters_are_ignored(self, customer_client):
         assert customer_client.get(reverse("bank:transactions"), {"date_from": "nope", "type": "Z"}).status_code == 200
 

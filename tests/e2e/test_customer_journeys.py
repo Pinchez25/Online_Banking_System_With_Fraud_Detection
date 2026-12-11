@@ -3,7 +3,7 @@ import re
 from playwright.sync_api import expect
 
 from accounts.models import User
-from bank.models import Transaction
+from bank.models import BankAccount, Transaction
 from bank.services.onboarding import approve_application
 from tests.factories import PASSWORD, BankAccountFactory, BeneficiaryFactory, account_of
 
@@ -86,6 +86,20 @@ def test_back_after_signing_out_shows_the_login_page_not_the_account(sign_in, cu
     page.go_back()
     page.wait_for_url(re.compile(r"/accounts/login/"))
     expect(page.locator(".sidebar")).to_have_count(0)
+
+
+def test_a_customer_with_two_accounts_switches_between_them(sign_in, customer):
+    savings = account_of(customer)
+    current = BankAccountFactory(holder=customer, type=BankAccount.Type.CURRENT, balance="7000", card=False)
+    page = sign_in(customer)
+    expect(page.locator(".topbar__profile")).to_contain_text(savings.number)
+
+    page.locator(".account-strip").get_by_role("button", name=re.compile(current.number)).click()
+    expect(page.locator(".topbar__profile")).to_contain_text(current.number)
+    expect(page.locator(".card--accent .card__figure")).to_contain_text("7,000.00")
+
+    page.get_by_role("button", name="Deposit").click()
+    expect(page.locator("#depositModal select[name='account']")).to_have_value(str(current.pk))
 
 
 def test_a_blocked_customer_can_look_but_not_send(sign_in, customer):
