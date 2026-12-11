@@ -4,7 +4,6 @@ from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.utils import timezone
-from PIL import Image, ImageOps
 from user_agents import parse as parse_user_agent
 
 from institution.services import get_institution
@@ -68,21 +67,3 @@ def get_login_agent(request) -> None:
         logger.exception("Failed to send login alert email for account %s", account.pk)
     else:
         logger.info("Login alert email sent for account %s", account.pk)
-
-
-def process_profile_image(path: str, width: int, height: int) -> None:
-    """Resizes an uploaded profile image in place to fit within (width, height).
-
-    Best-effort: image processing failing should never block the profile save
-    that triggered it, so errors are logged and swallowed rather than raised.
-    """
-    try:
-        with Image.open(path) as image:
-            original_format = image.format
-            image = ImageOps.exif_transpose(image)
-            image.thumbnail((width, height), Image.Resampling.LANCZOS)
-            if original_format == "JPEG" and image.mode in ("RGBA", "P"):
-                image = image.convert("RGB")
-            image.save(path, format=original_format)
-    except (OSError, ValueError):
-        logger.exception("Failed to process profile image at %s", path)

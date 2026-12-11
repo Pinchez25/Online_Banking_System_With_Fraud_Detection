@@ -7,6 +7,7 @@ from django.utils.translation import gettext_lazy as _
 from loans.models import Loan
 
 from .models import KYC, NextOfKin, Profile, User
+from .uploads import DOCUMENT_ACCEPT, DOCUMENT_MAX_SIDE, IMAGE_ACCEPT, clean_document, clean_image
 
 
 class AccountRegistrationForm(UserCreationForm):
@@ -24,7 +25,8 @@ class AccountRegistrationForm(UserCreationForm):
 
 
 class KYCForm(forms.ModelForm):
-    """Identity, tax and source-of-funds details, plus where the customer lives (kept on their Profile)."""
+    """Identity, tax and source-of-funds details with the ID document and a photo of the customer
+    holding it, plus where the customer lives (kept on their Profile)."""
 
     CONTACT_FIELDS = ("phone_number", "address", "city", "postal_code")
 
@@ -33,7 +35,17 @@ class KYCForm(forms.ModelForm):
     address = forms.CharField(label=_("Residential address"), max_length=50)
     city = forms.CharField(label=_("Town or city"), max_length=50)
     postal_code = forms.CharField(label=_("Postal code"), max_length=50, required=False)
+    id_front = forms.FileField(label=_("ID document, front"), required=False, help_text=_(
+        "A clear photo or scan (JPEG, PNG, WebP or PDF)."), widget=forms.ClearableFileInput(
+        attrs={"accept": DOCUMENT_ACCEPT}))
+    id_back = forms.FileField(label=_("ID document, back"), required=False, help_text=_(
+        "Not needed for a passport."), widget=forms.ClearableFileInput(attrs={"accept": DOCUMENT_ACCEPT}))
+    selfie = forms.FileField(label=_("Photo of you holding the ID"), required=False, help_text=_(
+        "Your face and the document should both be clear."), widget=forms.ClearableFileInput(
+        attrs={"accept": IMAGE_ACCEPT, "capture": "user"}))
     declaration = forms.BooleanField(label=_("The details I've given are true and complete."))
+
+    DOCUMENT_FIELDS = ("id_front", "id_back", "selfie")
 
     class Meta:
         model = KYC
@@ -49,6 +61,32 @@ class KYCForm(forms.ModelForm):
             for name in self.CONTACT_FIELDS:
                 self.initial.setdefault(name, getattr(profile, name) or "")
 
+    def _document(self, name: str, *, clean, needed: bool):
+        upload = self.files.get(name)
+        if upload:
+            return clean(upload)
+        if needed and not getattr(self.instance, name):
+            raise ValidationError(_("Upload this document."), code="required")
+        return None
+
+    def clean_id_front(self):
+        return self._document("id_front", clean=clean_document, needed=True)
+
+    def clean_selfie(self):
+        return self._document("selfie", clean=lambda upload: clean_image(upload, max_side=DOCUMENT_MAX_SIDE),
+                              needed=True)
+
+    def clean_id_back(self):
+        # Checked in clean(), once the document type is known.
+        return self._document("id_back", clean=clean_document, needed=False)
+
+    def clean(self):
+        data = super().clean()
+        if (data.get("id_type") and data["id_type"] != KYC.IdType.PASSPORT and not data.get("id_back")
+                and not self.instance.id_back and "id_back" not in self.errors):
+            self.add_error("id_back", ValidationError(_("Upload the back of the document."), code="required"))
+        return data
+
     def clean_id_number(self):
         return self.cleaned_data["id_number"].replace(" ", "").upper()
 
@@ -58,7 +96,8 @@ class KYCForm(forms.ModelForm):
     def split(self) -> tuple[dict, dict]:
         """The cleaned data as (KYC fields, Profile contact fields)."""
         data = self.cleaned_data
-        return ({name: data[name] for name in self.Meta.fields},
+        documents = {name: data[name] for name in self.DOCUMENT_FIELDS if data.get(name)}
+        return ({**{name: data[name] for name in self.Meta.fields}, **documents},
                 {name: data[name] for name in self.CONTACT_FIELDS})
 
 
@@ -71,10 +110,19 @@ class AccountUpdateForm(forms.ModelForm):
 
 
 class ProfileUpdateForm(forms.ModelForm):
+    PHOTO_SIDE = 300
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["first_name"].required = True
         self.fields["last_name"].required = True
+        self.fields["profile_image"].widget.attrs["accept"] = IMAGE_ACCEPT
+
+    def clean_profile_image(self):
+        upload = self.files.get("profile_image")
+        if upload:
+            return clean_image(upload, max_side=self.PHOTO_SIDE)
+        return self.cleaned_data["profile_image"]
 
     class Meta:
         model = Profile

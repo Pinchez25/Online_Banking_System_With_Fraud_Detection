@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
@@ -146,6 +146,12 @@ class KYCNoteForm(BaseDialogForm):
                            help_text=_("Shown to the customer."))
 
 
+def _preview(file) -> str:
+    if file.name.lower().endswith(".pdf"):
+        return format_html('<span style="font-weight:600">{}</span>', _("Open PDF"))
+    return format_html('<img src="{}" alt="" style="max-width:220px;max-height:160px;border-radius:6px">', file.url)
+
+
 def _go(request, url):
     """Redirect, including out of an htmx dialog."""
     return HttpResponse(headers={"HX-Redirect": url}) if request.headers.get("HX-Request") else redirect(url)
@@ -163,6 +169,7 @@ class KYCAdmin(ModelAdmin):
     fieldsets = (
         (None, {"fields": ("user", "status", "submitted_at")}),
         (_("Identity"), {"fields": ("id_type", "id_number", "date_of_birth", "kra_pin")}),
+        (_("Documents"), {"fields": ("documents",)}),
         (_("Contact"), {"fields": ("phone_number", "address")}),
         (_("Work and money"), {"fields": ("occupation", "employer", "source_of_funds", "monthly_income", "is_pep",
                                           "first_account_type")}),
@@ -204,6 +211,19 @@ class KYCAdmin(ModelAdmin):
     def address(self, obj):
         profile = obj.user.profile
         return ", ".join(part for part in (profile.address, profile.city, profile.postal_code) if part)
+
+    @display(description=_("Documents"))
+    def documents(self, obj):
+        """Each upload behind a signed link that expires within minutes; images are previewed."""
+        items = [(field, getattr(obj, field.name)) for field in (KYC._meta.get_field(name)
+                                                                 for name in ("id_front", "id_back", "selfie"))]
+        uploaded = [(field.verbose_name, file) for field, file in items if file]
+        if not uploaded:
+            return _("None uploaded")
+        return format_html_join("", '<figure style="display:inline-block;margin:0 16px 8px 0">'
+                                    '<a href="{}" target="_blank" rel="noopener noreferrer">'
+                                    '{}</a><figcaption>{}</figcaption></figure>',
+                                ((file.url, _preview(file), label) for label, file in uploaded))
 
     @display(description=_("Suggested risk"))
     def suggested_risk_display(self, obj):

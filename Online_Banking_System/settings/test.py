@@ -1,4 +1,3 @@
-from . import base
 from .base import *  # noqa: F403
 
 DEBUG = False
@@ -16,7 +15,8 @@ ALLOW_SELF_APPROVAL = False
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 STORAGES = {
-    **base.STORAGES,
+    "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
+    "kyc": {"BACKEND": "django.core.files.storage.InMemoryStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
 WHITENOISE_USE_FINDERS = True

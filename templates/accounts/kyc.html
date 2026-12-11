@@ -23,7 +23,7 @@
 {% endif %}
 
 {% if editable %}
-<form method="post" class="panel stack kyc-form" novalidate>
+<form method="post" enctype="multipart/form-data" class="panel stack kyc-form" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<p class="field__error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
 
@@ -33,6 +33,14 @@
         {% include "partials/form_field.html" with field=form.id_number %}
         {% include "partials/form_field.html" with field=form.date_of_birth %}
         {% include "partials/form_field.html" with field=form.kra_pin %}
+    </div>
+
+    <h2 class="kyc-form__heading">{% translate "Documents" %}</h2>
+    {% if kyc.id_front %}<p class="field__hint">{% translate "We have the documents you sent. Upload a file only to replace one." %}</p>{% endif %}
+    <div class="form-grid">
+        {% include "partials/form_field.html" with field=form.id_front required=True %}
+        {% include "partials/form_field.html" with field=form.id_back required=True %}
+        {% include "partials/form_field.html" with field=form.selfie required=True full=True %}
     </div>
 
     <h2 class="kyc-form__heading">{% translate "Where you live" %}</h2>
@@ -71,6 +79,7 @@
         <div class="detail-item"><dt>{% translate "Occupation" %}</dt><dd>{{ kyc.occupation }}</dd></div>
         <div class="detail-item"><dt>{% translate "Main source of funds" %}</dt><dd>{{ kyc.get_source_of_funds_display }}</dd></div>
         <div class="detail-item"><dt>{% translate "First account" %}</dt><dd>{{ kyc.get_first_account_type_display }}</dd></div>
+        <div class="detail-item"><dt>{% translate "Documents" %}</dt><dd>{% if kyc.id_front and kyc.selfie %}{% translate "Received" %}{% else %}{% translate "Missing" %}{% endif %}</dd></div>
     </dl>
     {% if kyc.status == "submitted" %}<p class="panel__note">{% translate "We usually finish within one working day and will let you know here." %}</p>{% endif %}
 </section>

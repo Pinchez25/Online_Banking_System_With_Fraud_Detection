@@ -7,7 +7,7 @@
     {% translate "N/A" as not_available %}
     {% translate "Not provided" as not_provided %}
     <div class="profile-head">
-        <span class="profile-head__avatar">{% if profile.first_name or profile.last_name %}{{ profile.first_name|first|upper }}{{ profile.last_name|first|upper }}{% else %}{{ account.username|first|upper }}{% endif %}</span>
+        <span class="profile-head__avatar">{% if profile.profile_image %}<img src="{{ profile.profile_image.url }}" alt="" class="avatar-photo">{% elif profile.first_name or profile.last_name %}{{ profile.first_name|first|upper }}{{ profile.last_name|first|upper }}{% else %}{{ account.username|first|upper }}{% endif %}</span>
         <div class="profile-head__info">
             <h2>{% if profile.first_name or profile.last_name %}{{ profile.first_name }}{% if profile.first_name and profile.last_name %} {% endif %}{{ profile.last_name }}{% else %}{{ not_available }}{% endif %}</h2>
             <p>{{ account.email|default:not_available }} · {% blocktranslate with year=account.date_joined|date:"Y" %}Customer since {{ year }}{% endblocktranslate %}</p>

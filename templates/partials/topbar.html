@@ -84,7 +84,7 @@
 
         <div class="popover" data-popover>
             <button class="topbar__profile" data-popover-trigger aria-haspopup="true" aria-expanded="false">
-                <span class="topbar__avatar">{% if user.is_authenticated %}{{ user_data.initials }}{% else %}?{% endif %}</span>
+                <span class="topbar__avatar">{% if user_data.photo %}<img src="{{ user_data.photo }}" alt="" class="avatar-photo">{% elif user.is_authenticated %}{{ user_data.initials }}{% else %}?{% endif %}</span>
                 <span class="topbar__profile-text">
                     <strong>{% if user.is_authenticated %}{{ user_data.full_name }}{% else %}{% translate "Guest" %}{% endif %}</strong>
                     <small>{% if current_account %}{{ current_account }}{% elif user.is_authenticated %}{{ user_data.tier }}{% else %}{% translate "Not signed in" %}{% endif %}</small>

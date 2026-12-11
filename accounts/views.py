@@ -37,7 +37,7 @@ from .forms import (
     ProfileUpdateForm,
 )
 from .models import KYC, Profile, User
-from .utils import get_login_agent, process_profile_image
+from .utils import get_login_agent
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +173,9 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
     success_url = reverse_lazy("accounts:profile-detail")
 
     def get_object(self, queryset=None):
-        return self.request.user.profile
+        profile = self.request.user.profile
+        self.previous_photo = profile.profile_image.name
+        return profile
 
     def get_formset(self):
         return NextOfKinFormSet(
@@ -205,8 +207,8 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
             formset.save()
 
         logger.info("Profile %s updated fields: %s", self.object.pk, form.changed_data)
-        if "profile_image" in form.changed_data and self.object.profile_image:
-            process_profile_image(self.object.profile_image.path, 300, 300)
+        if self.previous_photo and self.previous_photo != self.object.profile_image.name:
+            self.object.profile_image.storage.delete(self.previous_photo)
         messages.success(self.request, _("Your profile has been updated."))
         return redirect(self.get_success_url())
 

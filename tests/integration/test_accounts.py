@@ -2,12 +2,15 @@ from unittest.mock import patch
 
 import pytest
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import resolve, reverse
+from PIL import Image
 
-from accounts.models import NextOfKin, User
+from accounts.models import NextOfKin, Profile, User
 from loans.services import apply_for_loan
 from tests.factories import CustomerFactory
+from tests.uploads import jpeg
 
 pytestmark = pytest.mark.django_db
 
@@ -128,6 +131,32 @@ def test_profile_update_saves_details_and_next_of_kin(customer_client, customer)
 
     page = customer_client.get(reverse("accounts:profile-detail")).content.decode()
     assert "Amina Wanjiru" in page and "Hi, Amina" in page
+
+
+def profile_form(**extra):
+    return {"first_name": "Amina", "last_name": "Wanjiru", "next_of_kin-TOTAL_FORMS": "0",
+            "next_of_kin-INITIAL_FORMS": "0", "next_of_kin-MIN_NUM_FORMS": "0", "next_of_kin-MAX_NUM_FORMS": "1000",
+            **extra}
+
+
+def test_a_profile_photo_is_shrunk_shown_and_replaced(customer_client, customer):
+    customer_client.post(reverse("accounts:profile-update"), profile_form(profile_image=jpeg(gps=True)))
+    photo = Profile.objects.get(user=customer).profile_image
+    assert photo.name.startswith(f"profiles/{customer.pk}/")
+    with Image.open(photo) as image:
+        assert max(image.size) == 300 and not image.getexif()
+    assert f'<img src="{photo.url}"' in customer_client.get(reverse("bank:dashboard")).content.decode()
+
+    customer_client.post(reverse("accounts:profile-update"), profile_form(profile_image=jpeg("new.jpg")))
+    assert not photo.storage.exists(photo.name)
+    assert Profile.objects.get(user=customer).profile_image.name != photo.name
+
+
+def test_a_profile_photo_must_be_an_image(customer_client, customer):
+    fake = SimpleUploadedFile("me.png", b"<html></html>", content_type="image/png")
+    response = customer_client.post(reverse("accounts:profile-update"), profile_form(profile_image=fake))
+    assert response.status_code == 200 and response.context["form"].errors["profile_image"]
+    assert not Profile.objects.get(user=customer).profile_image
 
 
 def test_account_and_profile_names_stay_in_sync(customer):

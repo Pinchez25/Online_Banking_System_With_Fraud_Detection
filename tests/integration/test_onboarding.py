@@ -1,6 +1,9 @@
 from uuid import uuid4
 
 import pytest
+from django.core.files.base import ContentFile
+from django.core.files.storage import storages
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
 from accounts.models import KYC, User
@@ -10,6 +13,7 @@ from bank.services.beneficiaries import BeneficiaryError, add_beneficiary
 from bank.services.cards import CardRequestError, request_card
 from bank.services.onboarding import KYCError, approve_kyc, open_bank_account, reject_kyc, request_kyc_changes
 from tests.factories import BankAccountFactory, BeneficiaryFactory, CustomerFactory, KYCFactory
+from tests.uploads import documents, jpeg
 
 pytestmark = pytest.mark.django_db
 
@@ -30,8 +34,10 @@ class TestKYCForm:
     def test_customers_submit_their_details_for_review(self, client):
         applicant = CustomerFactory(unverified=True)
         client.force_login(applicant)
-        assert client.post(reverse("accounts:kyc"), KYC_FORM)["Location"] == reverse("bank:dashboard")
+        assert client.post(reverse("accounts:kyc"), {**KYC_FORM, **documents()})["Location"] == reverse("bank:dashboard")
         kyc = KYC.objects.get(user=applicant)
+        assert kyc.id_front.name.startswith(f"kyc/{applicant.pk}/") and kyc.id_front.name.endswith(".pdf")
+        assert kyc.selfie.storage is storages["kyc"] and kyc.id_back.read()[:2] == b"\xff\xd8"
         assert (kyc.status, kyc.id_number, kyc.kra_pin) == (KYC.Status.SUBMITTED, "31234567", "A123456789B")
         applicant.profile.refresh_from_db()
         assert (applicant.profile.phone_number, applicant.profile.city) == ("+254712345678", "Nairobi")
@@ -43,14 +49,15 @@ class TestKYCForm:
     def test_invalid_details_are_refused(self, client, field, value):
         applicant = CustomerFactory(unverified=True)
         client.force_login(applicant)
-        response = client.post(reverse("accounts:kyc"), {**KYC_FORM, field: value})
+        response = client.post(reverse("accounts:kyc"), {**KYC_FORM, **documents(), field: value})
         assert response.status_code == 200 and response.context["form"].errors[field]
         assert not KYC.objects.filter(user=applicant).exists()
 
     def test_an_id_document_belongs_to_one_customer(self, client):
         KYCFactory(id_number="31234567")
         client.force_login(CustomerFactory(unverified=True))
-        assert "already exists" in str(client.post(reverse("accounts:kyc"), KYC_FORM).context["form"].errors)
+        response = client.post(reverse("accounts:kyc"), {**KYC_FORM, **documents()})
+        assert "already exists" in str(response.context["form"].errors)
 
     def test_submitted_details_are_shown_not_editable(self, client):
         kyc = submitted()
@@ -64,9 +71,52 @@ class TestKYCForm:
         kyc = request_kyc_changes(submitted(), reviewer=staff, note="The ID photo is blurred.")
         client.force_login(kyc.user)
         assert "The ID photo is blurred." in client.get(reverse("accounts:kyc")).content.decode()
-        client.post(reverse("accounts:kyc"), {**KYC_FORM, "id_number": kyc.id_number, "occupation": "Pilot"})
+        client.post(reverse("accounts:kyc"), {**KYC_FORM, **documents(), "id_number": kyc.id_number,
+                                              "occupation": "Pilot"})
         kyc.refresh_from_db()
         assert (kyc.status, kyc.occupation, kyc.review_note) == (KYC.Status.SUBMITTED, "Pilot", "")
+
+
+class TestKYCDocuments:
+    @pytest.fixture
+    def applicant(self, client):
+        applicant = CustomerFactory(unverified=True)
+        client.force_login(applicant)
+        return applicant
+
+    @pytest.mark.parametrize("missing", ["id_front", "id_back", "selfie"])
+    def test_the_documents_are_required(self, client, applicant, missing):
+        files = {k: v for k, v in documents().items() if k != missing}
+        response = client.post(reverse("accounts:kyc"), {**KYC_FORM, **files})
+        assert response.context["form"].errors[missing] and not KYC.objects.filter(user=applicant).exists()
+
+    def test_a_passport_has_no_back(self, client, applicant):
+        files = {k: v for k, v in documents().items() if k != "id_back"}
+        client.post(reverse("accounts:kyc"), {**KYC_FORM, **files, "id_type": "passport", "id_number": "AK123456"})
+        assert KYC.objects.get(user=applicant).id_back.name == ""
+
+    def test_a_fake_image_is_refused(self, client, applicant):
+        fake = SimpleUploadedFile("selfie.jpg", b"#!/bin/sh\necho hi", content_type="image/jpeg")
+        response = client.post(reverse("accounts:kyc"), {**KYC_FORM, **documents(), "selfie": fake})
+        assert response.context["form"].errors["selfie"] == ["That file isn't an image we can read."]
+
+    def test_resubmitting_keeps_documents_unless_replaced(self, client, staff):
+        kyc = KYCFactory(status=KYC.Status.SUBMITTED, id_front=ContentFile(b"%PDF-1.4", name="a.pdf"),
+                         id_back=ContentFile(b"%PDF-1.4", name="b.pdf"), selfie=ContentFile(b"x", name="c.jpg"))
+        kept = kyc.id_front.name
+        request_kyc_changes(kyc, reviewer=staff, note="Selfie is blurred.")
+        client.force_login(kyc.user)
+        client.post(reverse("accounts:kyc"), {**KYC_FORM, "id_number": kyc.id_number, "kra_pin": kyc.kra_pin,
+                                              "selfie": jpeg("new.jpg")})
+        kyc.refresh_from_db()
+        assert kyc.status == KYC.Status.SUBMITTED and kyc.id_front.name == kept
+        assert kyc.selfie.name.endswith(".jpg") and kyc.selfie.name != "c.jpg"
+
+    def test_reviewers_see_the_documents_behind_links(self, staff_client):
+        kyc = KYCFactory(status=KYC.Status.SUBMITTED, id_front=ContentFile(b"%PDF-1.4", name="a.pdf"),
+                         selfie=ContentFile(jpeg().read(), name="c.jpg"))
+        page = staff_client.get(reverse("admin:accounts_kyc_change", args=[kyc.pk])).content.decode()
+        assert kyc.id_front.url in page and "Open PDF" in page and f'<img src="{kyc.selfie.url}"' in page
 
 
 class TestKYCReview:
