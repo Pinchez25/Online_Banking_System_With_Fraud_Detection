@@ -1,0 +1,14 @@
+{% load i18n %}
+{% if checkbox %}
+<label class="field field--checkbox{% if full %} field--full{% endif %}" for="{{ field.id_for_label }}">
+    {{ field }}<span>{{ field.label }}</span>
+</label>
+{% for error in field.errors %}<span class="field__error">{{ error }}</span>{% endfor %}
+{% else %}
+<div class="field{% if full %} field--full{% endif %}">
+    <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required and not required %} <small>{% translate "(optional)" %}</small>{% endif %}</label>
+    {{ field }}
+    {% if field.help_text %}<span class="field__hint">{{ field.help_text }}</span>{% endif %}
+    {% for error in field.errors %}<span class="field__error">{{ error }}</span>{% endfor %}
+</div>
+{% endif %}

@@ -30,7 +30,7 @@
         </a>
 
         <p class="sidebar__group">{% translate "Account" %}</p>
-        <a href="{% url 'accounts:profile-detail' %}" class="sidebar__link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name in 'profile-detail profile-update account-update' %} is-active{% endif %}">
+        <a href="{% url 'accounts:profile-detail' %}" class="sidebar__link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name in 'profile-detail profile-update account-update kyc' %} is-active{% endif %}">
             <span class="sidebar__icon" data-icon="user"></span> {% translate "Profile & KYC" %}
         </a>
         <a href="{% url 'bank:settings' %}#security" class="sidebar__link">

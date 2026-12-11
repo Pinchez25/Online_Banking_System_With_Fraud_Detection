@@ -1763,3 +1763,22 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .account-strip__type { font-size: 12px; color: var(--muted); }
 .account-strip__number { font-family: var(--font-mono); font-size: 13px; }
 .account-strip__balance { font-family: var(--font-mono); font-size: 16px; font-weight: 600; }
+
+.banner--warning { background: var(--gold-soft); color: #6E5112; }
+.panel__note { margin-top: 12px; font-size: 13px; color: var(--muted); }
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.kyc-form { gap: 16px; }
+.kyc-form__heading { font-size: 15px; margin-top: 8px; color: var(--ink); }
+.field label small { color: var(--muted); font-weight: 400; }
+
+/* Radio choices (account type) */
+.field div:has(> div > label > input[type="radio"]) { display: flex; flex-wrap: wrap; gap: 8px; }
+.field label:has(> input[type="radio"]) {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer;
+    border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper);
+    font-size: 14px; color: var(--ink);
+}
+.field label:has(> input[type="radio"]:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.field input[type="radio"] { accent-color: var(--primary); }
+
+.banner a { color: inherit; font-weight: 600; text-decoration: underline; }

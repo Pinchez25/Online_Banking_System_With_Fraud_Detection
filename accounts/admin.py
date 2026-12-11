@@ -1,22 +1,26 @@
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
+from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 from unfold.contrib.filters.admin import BooleanRadioFilter, ChoicesDropdownFilter
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
-from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
+from unfold.forms import AdminPasswordChangeForm, BaseDialogForm, UserChangeForm, UserCreationForm
+from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextareaWidget
 
 from bank.models import AccountHolder
-from bank.services.onboarding import ApplicationError, approve_application, reject_application
+from bank.services.onboarding import KYCError, approve_kyc, reject_kyc, request_kyc_changes
 
-from .models import NextOfKin, Profile, User
+from .models import KYC, NextOfKin, Profile, User
 
 admin.site.unregister(Group)
 
@@ -43,26 +47,25 @@ class CustomerAdmin(UserAdmin, ModelAdmin):
     form = UserChangeForm
     add_form = UserCreationForm
     change_password_form = AdminPasswordChangeForm
-    list_display = ("username", "email", "national_id", "status_badge", "date_joined")
+    list_display = ("username", "email", "status_badge", "date_joined")
     list_filter = (
-        ("status", ChoicesDropdownFilter),
+        ("kyc__status", ChoicesDropdownFilter),
         ("is_blocked", BooleanRadioFilter),
         ("is_active", BooleanRadioFilter),
         ("is_staff", BooleanRadioFilter),
     )
     list_filter_submit = True
-    search_fields = ("username", "email", "national_id", "bank_accounts__number")
+    search_fields = ("username", "email", "kyc__id_number", "bank_accounts__number")
     ordering = ("-date_joined",)
     list_per_page = 25
     actions = ["deactivate_selected_customers", "unblock_selected_customers"]
-    readonly_fields = ("status", "last_login", "date_joined", "deactivated_at")
-    actions_row = ["approve_application_row", "reject_application_row"]
-    actions_detail = ["approve_application_row", "reject_application_row"]
+    readonly_fields = ("kyc_link", "last_login", "date_joined", "deactivated_at")
+    list_select_related = ("kyc",)
     inlines = [HoldingInline]
     fieldsets = (
         (None, {"fields": ("email", "username", "password")}),
-        (_("Personal info"), {"fields": ("first_name", "last_name", "national_id")}),
-        (_("Standing"), {"fields": ("status", "is_blocked")}),
+        (_("Personal info"), {"fields": ("first_name", "last_name")}),
+        (_("Standing"), {"fields": ("kyc_link", "is_blocked")}),
         (_("Permissions"), {
             "classes": ("collapse",),
             "fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions"),
@@ -73,34 +76,26 @@ class CustomerAdmin(UserAdmin, ModelAdmin):
         (None, {"classes": ("wide",), "fields": ("email", "username", "password1", "password2")}),
     )
 
-    @display(description=_("Status"), ordering="status",
-             label={"active": "success", "pending": "warning", "blocked": "danger", "rejected": "danger",
-                    "inactive": "info"})
+    @display(description=_("Status"), ordering="kyc__status",
+             label={"approved": "success", "submitted": "warning", "changes": "warning", "blocked": "danger",
+                    "rejected": "danger", "inactive": "info", "staff": "info", "none": "info"})
     def status_badge(self, obj):
         if obj.is_blocked:
             return "blocked", _("Blocked")
         if not obj.is_active:
             return "inactive", _("Deactivated")
-        return obj.status, obj.get_status_display()
+        if obj.is_staff:
+            return "staff", _("Staff")
+        kyc = getattr(obj, "kyc", None)
+        return (kyc.status, kyc.get_status_display()) if kyc else ("none", _("Not verified"))
 
-    def _decide(self, request, object_id, decide, verb):
-        customer = User.objects.get(pk=object_id)
-        try:
-            decide(customer, reviewer=request.user)
-            self.message_user(request, f"{customer.username}'s application was {verb}.", messages.SUCCESS)
-        except (ApplicationError, PermissionDenied) as error:
-            self.message_user(request, str(error), messages.WARNING)
-        return redirect(request.headers.get("referer") or reverse("admin:accounts_user_changelist"))
-
-    @action(description=_("Approve & open"), url_path="approve-application", icon="how_to_reg",
-            variant=ActionVariant.SUCCESS, permissions=["change"])
-    def approve_application_row(self, request, object_id):
-        return self._decide(request, object_id, approve_application, "approved: account opened and card issued")
-
-    @action(description=_("Reject"), url_path="reject-application", icon="person_off",
-            variant=ActionVariant.DANGER, permissions=["change"])
-    def reject_application_row(self, request, object_id):
-        return self._decide(request, object_id, reject_application, "rejected")
+    @display(description=_("KYC"))
+    def kyc_link(self, obj):
+        kyc = getattr(obj, "kyc", None)
+        if kyc is None:
+            return _("Not submitted")
+        url = reverse("admin:accounts_kyc_change", args=[kyc.pk])
+        return format_html('<a href="{}">{}</a>', url, kyc.get_status_display())
 
     @admin.action(description=_("Deactivate selected customers"))
     def deactivate_selected_customers(self, request, queryset):
@@ -139,3 +134,123 @@ class ProfileAdmin(ModelAdmin):
     autocomplete_fields = ("user",)
     inlines = (NextOfKinInline,)
     list_per_page = 25
+
+
+class ApproveKYCForm(BaseDialogForm):
+    risk = forms.ChoiceField(choices=KYC.Risk.choices, label=_("Risk rating"), widget=UnfoldAdminSelectWidget,
+                             help_text=_("Politically exposed people should be rated high."))
+
+
+class KYCNoteForm(BaseDialogForm):
+    note = forms.CharField(max_length=500, label=_("Note to the customer"), widget=UnfoldAdminTextareaWidget,
+                           help_text=_("Shown to the customer."))
+
+
+def _go(request, url):
+    """Redirect, including out of an htmx dialog."""
+    return HttpResponse(headers={"HX-Redirect": url}) if request.headers.get("HX-Request") else redirect(url)
+
+
+@admin.register(KYC)
+class KYCAdmin(ModelAdmin):
+    list_display = ("user", "id_type", "id_number", "pep_badge", "status_badge", "risk_rating", "submitted_at")
+    list_filter = (("status", ChoicesDropdownFilter), ("risk_rating", ChoicesDropdownFilter), "is_pep")
+    list_filter_submit = True
+    search_fields = ("user__username", "user__email", "user__first_name", "user__last_name", "id_number", "kra_pin")
+    list_select_related = ("user",)
+    list_per_page = 25
+    actions_detail = ["approve_kyc", "request_changes", "reject_kyc"]
+    fieldsets = (
+        (None, {"fields": ("user", "status", "submitted_at")}),
+        (_("Identity"), {"fields": ("id_type", "id_number", "date_of_birth", "kra_pin")}),
+        (_("Contact"), {"fields": ("phone_number", "address")}),
+        (_("Work and money"), {"fields": ("occupation", "employer", "source_of_funds", "monthly_income", "is_pep",
+                                          "first_account_type")}),
+        (_("Review"), {"fields": ("suggested_risk_display", "risk_rating", "reviewed_by", "reviewed_at",
+                                  "review_note")}),
+    )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("user__profile", "reviewed_by")
+
+    def get_readonly_fields(self, request, obj=None):
+        return [f for fieldset in self.fieldsets for f in fieldset[1]["fields"]]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_review_permission(self, request, object_id=None):
+        if not request.user.has_perm("accounts.change_kyc"):
+            return False
+        return object_id is None or KYC.objects.filter(pk=object_id, status=KYC.Status.SUBMITTED).exists()
+
+    @display(description=_("Status"), ordering="status",
+             label={"submitted": "warning", "changes": "info", "approved": "success", "rejected": "danger"})
+    def status_badge(self, obj):
+        return obj.status, obj.get_status_display()
+
+    @display(description=_("PEP"), boolean=True, ordering="is_pep")
+    def pep_badge(self, obj):
+        return obj.is_pep
+
+    @display(description=_("Phone number"))
+    def phone_number(self, obj):
+        return obj.user.profile.phone_number
+
+    @display(description=_("Address"))
+    def address(self, obj):
+        profile = obj.user.profile
+        return ", ".join(part for part in (profile.address, profile.city, profile.postal_code) if part)
+
+    @display(description=_("Suggested risk"))
+    def suggested_risk_display(self, obj):
+        return KYC.Risk(obj.suggested_risk).label
+
+    def _review(self, request, object_id, decide, done):
+        kyc = KYC.objects.select_related("user").get(pk=object_id)
+        try:
+            decide(kyc)
+        except (KYCError, PermissionDenied) as error:
+            self.message_user(request, str(error), messages.WARNING)
+        else:
+            self.message_user(request, f"{kyc.user.get_full_name() or kyc.user.username}: {done}", messages.SUCCESS)
+        return _go(request, reverse("admin:accounts_kyc_change", args=[object_id]))
+
+    @action(description=_("Approve & open"), url_path="approve", icon="how_to_reg", variant=ActionVariant.SUCCESS,
+            permissions=["review"], dialog={
+                "title": _("Verify this customer"),
+                "description": _("Opens the account they chose and issues a debit card."),
+                "form_class": ApproveKYCForm,
+                "form_submit_text": _("Approve & open"),
+            })
+    def approve_kyc(self, request, form, object_id):
+        return self._review(request, object_id,
+                            lambda kyc: approve_kyc(kyc, reviewer=request.user, risk=form.cleaned_data["risk"]),
+                            _("verified; account opened and card issued."))
+
+    @action(description=_("Ask for changes"), url_path="request-changes", icon="edit_note",
+            variant=ActionVariant.WARNING, permissions=["review"], dialog={
+                "title": _("Ask the customer to fix their details"),
+                "description": _("They can correct the form and send it again."),
+                "form_class": KYCNoteForm,
+                "form_submit_text": _("Ask for changes"),
+            })
+    def request_changes(self, request, form, object_id):
+        return self._review(request, object_id,
+                            lambda kyc: request_kyc_changes(kyc, reviewer=request.user, note=form.cleaned_data["note"]),
+                            _("asked for changes."))
+
+    @action(description=_("Reject"), url_path="reject", icon="person_off", variant=ActionVariant.DANGER,
+            permissions=["review"], dialog={
+                "title": _("Reject this application"),
+                "description": _("The customer can't resubmit. No account is opened."),
+                "form_class": KYCNoteForm,
+                "form_submit_text": _("Reject"),
+            })
+    def reject_kyc(self, request, form, object_id):
+        return self._review(request, object_id,
+                            lambda kyc: reject_kyc(kyc, reviewer=request.user, note=form.cleaned_data["note"]),
+                            _("rejected."))

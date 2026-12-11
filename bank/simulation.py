@@ -2,18 +2,20 @@
 for smoke tests, demos and seeding. Nothing here fakes a fraud decision."""
 from __future__ import annotations
 
+import secrets
 import time
 import uuid
 from collections.abc import Iterable
 from contextlib import contextmanager
+from datetime import date
 from decimal import Decimal
 
 from django.test.utils import override_settings
 
-from accounts.models import User
+from accounts.models import KYC, User
 from bank.ledger import TransactionType as T
 from bank.models import BankAccount, Transaction
-from bank.services.onboarding import approve_application
+from bank.services.onboarding import approve_kyc, submit_kyc
 from bank.services.transactions import request_transaction
 from Online_Banking_System.celery import app as celery_app
 
@@ -22,12 +24,30 @@ class PipelineTimeout(RuntimeError):
     pass
 
 
-def open_account(username: str, *, balance="0", password: str | None = None, **fields) -> BankAccount:
-    """A new, approved customer and their first bank account, holding `balance`."""
+def kyc_details(**overrides) -> dict:
+    """Plausible KYC answers with a fresh ID number and KRA PIN."""
+    digits = "".join(secrets.choice("0123456789") for _ in range(9))
+    return {"id_type": KYC.IdType.NATIONAL_ID, "id_number": digits[:8], "kra_pin": f"A{digits}Z",
+            "date_of_birth": date(1990, 1, 1), "occupation": "Teacher", "employer": "",
+            "source_of_funds": KYC.SourceOfFunds.SALARY, "monthly_income": KYC.Income.UP_TO_100K,
+            "is_pep": False, "first_account_type": BankAccount.Type.SAVINGS, **overrides}
+
+
+def sign_up(username: str, *, password: str | None = None, kyc: dict | None = None, **fields) -> User:
+    """A new customer who has submitted KYC, still waiting for review."""
     customer = User.objects.create_user(
         username=username, email=f"{username}@example.com", password=password or uuid.uuid4().hex, **fields,
     )
-    account = approve_application(customer)
+    submit_kyc(customer, details=kyc_details(**(kyc or {})),
+               contact={"phone_number": "+254700000000", "address": "1 Moi Avenue", "city": "Nairobi"})
+    return customer
+
+
+def open_account(username: str, *, balance="0", password: str | None = None, kyc: dict | None = None,
+                 **fields) -> BankAccount:
+    """A new, verified customer and their first bank account, holding `balance`."""
+    customer = sign_up(username, password=password, kyc=kyc, **fields)
+    account = approve_kyc(customer.kyc)
     account.balance = Decimal(balance)
     account.save(update_fields=["balance"])
     return account

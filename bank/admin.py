@@ -437,7 +437,7 @@ class BankAccountAdmin(ModelAdmin):
     list_display = ("number", "type", "holder_names", "balance", "held_balance", "status_badge", "opened_at")
     list_filter = (("status", ChoicesDropdownFilter), ("type", ChoicesDropdownFilter))
     list_filter_submit = True
-    search_fields = ("number", "holders__username", "holders__email", "holders__national_id")
+    search_fields = ("number", "holders__username", "holders__email", "holders__kyc__id_number")
     readonly_fields = ("number", "held_balance", "opened_at")
     fields = ("number", "type", "status", "balance", "held_balance", "opened_at")
     inlines = [AccountHolderInline]

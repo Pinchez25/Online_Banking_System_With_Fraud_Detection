@@ -3,52 +3,131 @@ from uuid import uuid4
 import pytest
 from django.urls import reverse
 
-from accounts.models import User
+from accounts.models import KYC
 from accounts.validators import luhn_checksum_ok
 from bank.models import BankAccount, Beneficiary, Card, Notification
 from bank.services.beneficiaries import BeneficiaryError, add_beneficiary
-from bank.services.onboarding import ApplicationError, approve_application, open_bank_account, reject_application
-from tests.factories import BankAccountFactory, BeneficiaryFactory, CustomerFactory
+from bank.services.onboarding import KYCError, approve_kyc, open_bank_account, reject_kyc, request_kyc_changes
+from tests.factories import BankAccountFactory, BeneficiaryFactory, CustomerFactory, KYCFactory
 
 pytestmark = pytest.mark.django_db
 
 
-class TestApplications:
-    def test_approval_opens_a_first_account_and_issues_a_valid_card(self):
-        applicant = CustomerFactory(pending=True)
-        account = approve_application(applicant)
+KYC_FORM = {
+    "id_type": "national_id", "id_number": "3123 4567", "date_of_birth": "1992-03-04", "kra_pin": "a123456789b",
+    "occupation": "Nurse", "employer": "Kenyatta Hospital", "source_of_funds": "salary", "monthly_income": "50k_100k",
+    "first_account_type": "current", "phone_number": "+254712345678", "address": "4 Ngong Road",
+    "city": "Nairobi", "declaration": "on",
+}
+
+
+def submitted(**overrides) -> KYC:
+    return CustomerFactory(pending=True, **{f"kyc__{k}": v for k, v in overrides.items()}).kyc
+
+
+class TestKYCForm:
+    def test_customers_submit_their_details_for_review(self, client):
+        applicant = CustomerFactory(unverified=True)
+        client.force_login(applicant)
+        assert client.post(reverse("accounts:kyc"), KYC_FORM)["Location"] == reverse("bank:dashboard")
+        kyc = KYC.objects.get(user=applicant)
+        assert (kyc.status, kyc.id_number, kyc.kra_pin) == (KYC.Status.SUBMITTED, "31234567", "A123456789B")
+        applicant.profile.refresh_from_db()
+        assert (applicant.profile.phone_number, applicant.profile.city) == ("+254712345678", "Nairobi")
+        assert "checking your details" in client.get(reverse("bank:dashboard")).content.decode()
+
+    @pytest.mark.parametrize(("field", "value"), [
+        ("date_of_birth", "2015-01-01"), ("kra_pin", "123"), ("phone_number", "call me"), ("declaration", ""),
+    ])
+    def test_invalid_details_are_refused(self, client, field, value):
+        applicant = CustomerFactory(unverified=True)
+        client.force_login(applicant)
+        response = client.post(reverse("accounts:kyc"), {**KYC_FORM, field: value})
+        assert response.status_code == 200 and response.context["form"].errors[field]
+        assert not KYC.objects.filter(user=applicant).exists()
+
+    def test_an_id_document_belongs_to_one_customer(self, client):
+        KYCFactory(id_number="31234567")
+        client.force_login(CustomerFactory(unverified=True))
+        assert "already exists" in str(client.post(reverse("accounts:kyc"), KYC_FORM).context["form"].errors)
+
+    def test_submitted_details_are_shown_not_editable(self, client):
+        kyc = submitted()
+        client.force_login(kyc.user)
+        page = client.get(reverse("accounts:kyc")).content.decode()
+        assert kyc.id_number in page and 'name="id_number"' not in page
+        client.post(reverse("accounts:kyc"), {**KYC_FORM, "occupation": "Pilot"})
+        assert KYC.objects.get(pk=kyc.pk).occupation == "Teacher"
+
+    def test_customers_fix_their_details_when_asked(self, client, staff):
+        kyc = request_kyc_changes(submitted(), reviewer=staff, note="The ID photo is blurred.")
+        client.force_login(kyc.user)
+        assert "The ID photo is blurred." in client.get(reverse("accounts:kyc")).content.decode()
+        client.post(reverse("accounts:kyc"), {**KYC_FORM, "id_number": kyc.id_number, "occupation": "Pilot"})
+        kyc.refresh_from_db()
+        assert (kyc.status, kyc.occupation, kyc.review_note) == (KYC.Status.SUBMITTED, "Pilot", "")
+
+
+class TestKYCReview:
+    def test_approval_opens_the_chosen_account_and_issues_a_valid_card(self, staff):
+        kyc = submitted(first_account_type=BankAccount.Type.CURRENT)
+        account = approve_kyc(kyc, reviewer=staff, risk=KYC.Risk.MEDIUM)
         card = Card.objects.get(account=account)
-        applicant.refresh_from_db()
-        assert applicant.status == User.Status.ACTIVE and account.status == BankAccount.Status.ACTIVE
-        assert account.primary_holder() == applicant and account.type == BankAccount.Type.SAVINGS
+        kyc.refresh_from_db()
+        assert (kyc.status, kyc.risk_rating, kyc.reviewed_by) == (KYC.Status.APPROVED, KYC.Risk.MEDIUM, staff)
+        assert kyc.user.is_verified and account.status == BankAccount.Status.ACTIVE
+        assert account.primary_holder() == kyc.user and account.type == BankAccount.Type.CURRENT
         assert account.number.startswith("01") and len(account.number) == 12
-        assert card.holder == applicant and card.status == Card.Status.ACTIVE
+        assert card.holder == kyc.user and card.status == Card.Status.ACTIVE
         assert luhn_checksum_ok(card.decrypt_number())
-        assert Notification.objects.filter(recipient=applicant, title="Your account is open").exists()
+        assert Notification.objects.filter(recipient=kyc.user, title="Your account is open").exists()
+
+    @pytest.mark.parametrize(("pep", "income", "risk"), [
+        (False, KYC.Income.UP_TO_100K, KYC.Risk.LOW), (False, KYC.Income.OVER_500K, KYC.Risk.MEDIUM),
+        (True, KYC.Income.UNDER_50K, KYC.Risk.HIGH),
+    ])
+    def test_the_risk_rating_defaults_to_the_suggested_one(self, pep, income, risk):
+        kyc = submitted(is_pep=pep, monthly_income=income)
+        approve_kyc(kyc)
+        kyc.refresh_from_db()
+        assert kyc.risk_rating == risk
 
     def test_a_customer_can_hold_several_accounts(self, customer, account):
         current = open_bank_account(customer, BankAccount.Type.CURRENT)
         assert set(BankAccount.objects.held_by(customer)) == {account, current}
         assert current.number != account.number
 
-    def test_rejection_notifies_and_applications_are_decided_once(self):
-        applicant = reject_application(CustomerFactory(pending=True), reason="ID mismatch")
-        assert applicant.status == User.Status.REJECTED
-        assert Notification.objects.filter(recipient=applicant, body="ID mismatch").exists()
-        with pytest.raises(ApplicationError):
-            approve_application(applicant)
+    def test_rejection_notifies_and_kyc_is_decided_once(self, staff):
+        kyc = reject_kyc(submitted(), reviewer=staff, note="ID mismatch")
+        assert kyc.status == KYC.Status.REJECTED and not kyc.user.bank_accounts.exists()
+        assert Notification.objects.filter(recipient=kyc.user, body="ID mismatch").exists()
+        with pytest.raises(KYCError):
+            approve_kyc(kyc)
 
-    def test_staff_open_accounts_from_the_application_queue(self, staff_client):
-        applicant = CustomerFactory(pending=True)
-        queue = staff_client.get(reverse("admin:accounts_user_changelist"), {"status__exact": "pending"})
-        assert applicant.username in queue.content.decode()
+    @pytest.mark.parametrize("decide", [request_kyc_changes, reject_kyc])
+    def test_refusals_must_say_why(self, decide):
+        with pytest.raises(KYCError, match="why"):
+            decide(submitted(), note="  ")
 
-        staff_client.get(reverse("admin:accounts_user_approve_application_row", args=[applicant.pk]))
-        applicant.refresh_from_db()
-        assert applicant.status == User.Status.ACTIVE and applicant.bank_accounts.exists() and applicant.cards.exists()
+    def test_staff_open_accounts_from_the_review_queue(self, staff_client):
+        kyc = submitted()
+        queue = staff_client.get(reverse("admin:accounts_kyc_changelist"), {"status__exact": "submitted"})
+        assert kyc.id_number in queue.content.decode()
+        assert staff_client.get(reverse("admin:accounts_kyc_change", args=[kyc.pk])).status_code == 200
+
+        staff_client.post(reverse("admin:accounts_kyc_approve_kyc", args=[kyc.pk]), {"risk": "low", "_form_submitted": "on"})
+        kyc.user.refresh_from_db()
+        assert kyc.user.is_verified and kyc.user.bank_accounts.exists() and kyc.user.cards.exists()
+
+    def test_staff_ask_for_changes_from_the_admin(self, staff_client):
+        kyc = submitted()
+        staff_client.post(reverse("admin:accounts_kyc_request_changes", args=[kyc.pk]),
+                          {"note": "Use your KRA PIN.", "_form_submitted": "on"})
+        kyc.refresh_from_db()
+        assert (kyc.status, kyc.review_note) == (KYC.Status.CHANGES_REQUESTED, "Use your KRA PIN.")
 
     @pytest.mark.parametrize("name", ["bank:beneficiaries", "bank:cards", "loans:index"])
-    def test_applicants_are_sent_back_to_the_dashboard(self, client, name):
+    def test_unverified_customers_are_sent_back_to_the_dashboard(self, client, name):
         client.force_login(CustomerFactory(pending=True))
         assert client.get(reverse(name))["Location"] == reverse("bank:dashboard")
 

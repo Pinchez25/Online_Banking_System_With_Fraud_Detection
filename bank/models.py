@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 
 from accounts.validators import validate_card_number
 from bank.ledger import OUTGOING_TYPES, TransactionType
+from bank.products import AccountType
 from bank.services import card_vault
 from bank.services.utils import TRANSACTION_REFERENCE_LENGTH, generate_transaction_id
 from institution.services import institution_name
@@ -29,9 +30,7 @@ class BankAccountQuerySet(models.QuerySet):
 class BankAccount(models.Model):
     """A product the bank opens for one or more customers. Balances, payments, cards and loans belong here."""
 
-    class Type(models.TextChoices):
-        SAVINGS = "savings", _("Savings")
-        CURRENT = "current", _("Current")
+    Type = AccountType
 
     class Status(models.TextChoices):
         ACTIVE = "active", _("Active")

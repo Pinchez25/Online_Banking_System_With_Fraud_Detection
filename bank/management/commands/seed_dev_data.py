@@ -20,25 +20,25 @@ class SeedUser:
     username: str
     first_name: str
     last_name: str
-    national_id: int
+    id_number: str
     balance: str = "0"
     open: bool = True
     current_balance: str | None = None
 
 
 USERS = (
-    SeedUser("amina", "Amina", "Otieno", 30_100_001, "250000", current_balance="40000"),
-    SeedUser("juma", "Juma", "Bakari", 30_100_002, "120000"),
-    SeedUser("wanjiku", "Wanjiku", "Mwangi", 30_100_003, "80000"),
-    SeedUser("kamau", "Kamau", "Njoroge", 30_100_004, "15000"),
-    SeedUser("zawadi", "Zawadi", "Achieng", 30_100_005, open=False),
+    SeedUser("amina", "Amina", "Otieno", "30100001", "250000", current_balance="40000"),
+    SeedUser("juma", "Juma", "Bakari", "30100002", "120000"),
+    SeedUser("wanjiku", "Wanjiku", "Mwangi", "30100003", "80000"),
+    SeedUser("kamau", "Kamau", "Njoroge", "30100004", "15000"),
+    SeedUser("zawadi", "Zawadi", "Achieng", "30100005", open=False),
 )
 BENEFICIARIES = (("amina", "juma"), ("amina", "wanjiku"), ("juma", "amina"))
 
 
 class Command(BaseCommand):
-    help = ("Seed development data: five customers (one still applying, one with a second account) with balances "
-            "and beneficiaries. Idempotent.")
+    help = ("Seed development data: five customers (one waiting for KYC review, one with a second account) with "
+            "balances and beneficiaries. Idempotent.")
 
     def add_arguments(self, parser):
         parser.add_argument("--force", action="store_true", help="Seed even when DEBUG is off.")
@@ -62,12 +62,12 @@ class Command(BaseCommand):
     def ensure(user: SeedUser) -> bool:
         if User.objects.filter(username=user.username).exists():
             return False
-        profile = {"first_name": user.first_name, "last_name": user.last_name, "national_id": user.national_id}
+        profile = {"first_name": user.first_name, "last_name": user.last_name, "password": PASSWORD,
+                   "kyc": {"id_number": user.id_number, "kra_pin": f"A{user.id_number}0Z"}}
         if not user.open:
-            User.objects.create_user(username=user.username, email=f"{user.username}@example.com",
-                                     password=PASSWORD, **profile)
+            simulation.sign_up(user.username, **profile)
             return True
-        account = simulation.open_account(user.username, balance=user.balance, password=PASSWORD, **profile)
+        account = simulation.open_account(user.username, balance=user.balance, **profile)
         accounts = [(account, user.balance)]
         if user.current_balance is not None:
             current = open_bank_account(User.objects.get(username=user.username), BankAccount.Type.CURRENT)

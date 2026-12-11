@@ -1,6 +1,5 @@
 {% load i18n money %}
 {% translate "Pending" as pending_label %}
-{% translate "Not provided" as not_provided_label %}
 <section class="cards" aria-label="{% translate 'Account summary' %}">
     <article class="card card--accent">
         <p class="card__label">{% translate "Balance" %}</p>
@@ -39,9 +38,9 @@
     </article>
 
     <article class="card">
-        <p class="card__label">{% translate "National ID" %}</p>
-        <p class="card__figure card__figure--mono">{{ user.national_id|default:not_provided_label }}</p>
-        {% if user.status == "active" %}<p class="card__sub card__sub--verified">✓ {% translate "Verified" %}</p>
-        {% else %}<p class="card__sub">{% translate "Verification pending" %}</p>{% endif %}
+        <p class="card__label">{% translate "Identity" %}</p>
+        <p class="card__figure">{% if user.is_verified %}{% translate "Verified" %}{% else %}{% translate "Not verified" %}{% endif %}</p>
+        {% if user.is_verified %}<p class="card__sub card__sub--verified">✓ {{ user.kyc.get_id_type_display }}</p>
+        {% else %}<p class="card__sub"><a href="{% url 'accounts:kyc' %}">{% translate "Verify your identity" %}</a></p>{% endif %}
     </article>
 </section>

@@ -4,7 +4,7 @@ import pytest
 import redis
 
 from bank.models import Transaction
-from bank.services.onboarding import approve_application
+from bank.services.onboarding import approve_kyc
 from events.contracts import TransactionRequested
 from fraud.features import MODEL_FEATURES
 from fraud.profiles import ProfileStore
@@ -47,7 +47,7 @@ def test_recording_an_event_twice_is_a_no_op(profile_redis):
 
 
 def test_profiles_are_rebuilt_from_the_ledger_skipping_rejections(profile_redis):
-    account = approve_application(CustomerFactory(pending=True))
+    account = approve_kyc(CustomerFactory(pending=True).kyc)
     TransactionFactory.create_batch(3, account=account, type="W", status=Transaction.Status.APPROVED)
     TransactionFactory(account=account, type="W", status=Transaction.Status.REJECTED)
     assert rebuild_profiles(ProfileStore(profile_redis)) == 3

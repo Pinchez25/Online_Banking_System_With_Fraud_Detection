@@ -4,23 +4,35 @@ from playwright.sync_api import expect
 
 from accounts.models import User
 from bank.models import BankAccount, Transaction
-from bank.services.onboarding import approve_application
+from bank.services.onboarding import approve_kyc
 from tests.factories import PASSWORD, BankAccountFactory, BeneficiaryFactory, account_of
 
 
-def test_an_applicant_waits_for_approval_then_deposits(visit, page):
+def test_an_applicant_verifies_waits_for_approval_then_deposits(visit, page):
     visit(page, "/accounts/register/")
     for field, value in {"first_name": "Amina", "last_name": "Otieno", "email": "amina@example.com",
-                         "national_id": "31234567", "username": "amina", "password1": "S3cure-pass-phrase",
+                         "username": "amina", "password1": "S3cure-pass-phrase",
                          "password2": "S3cure-pass-phrase"}.items():
         page.fill(f"#id_{field}", value)
     page.check("#id_terms")
     page.click("button:has-text('Create account')")
 
-    expect(page.get_by_text("Your application is under review.")).to_be_visible()
+    expect(page.get_by_role("heading", name="Verify your identity")).to_be_visible()
+    for field, value in {"id_number": "31234567", "date_of_birth": "1992-03-04", "kra_pin": "A123456789B",
+                         "phone_number": "+254712345678", "address": "4 Ngong Road", "city": "Nairobi",
+                         "occupation": "Nurse"}.items():
+        page.fill(f"#id_{field}", value)
+    page.select_option("#id_source_of_funds", "salary")
+    page.select_option("#id_monthly_income", "50k_100k")
+    page.get_by_label("Current").check()
+    page.check("#id_declaration")
+    page.get_by_role("button", name="Submit for verification").click()
+
+    expect(page.get_by_text("We're checking your details.")).to_be_visible()
     expect(page.get_by_role("button", name="Deposit")).to_be_disabled()
 
-    approve_application(User.objects.get(email="amina@example.com"))
+    account = approve_kyc(User.objects.get(email="amina@example.com").kyc)
+    assert account.type == BankAccount.Type.CURRENT
     page.reload()
     page.get_by_role("button", name="Deposit").click()
     page.locator("#depositModal input[name='amount']").fill("2500")
