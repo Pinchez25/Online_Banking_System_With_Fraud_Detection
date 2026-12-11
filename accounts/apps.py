@@ -6,4 +6,4 @@ class AccountsConfig(AppConfig):
     name = "accounts"
 
     def ready(self):
-        from accounts import sessions, signals          # noqa: F401, PLC0415
+        from accounts import sessions, signals  # noqa: F401, PLC0415

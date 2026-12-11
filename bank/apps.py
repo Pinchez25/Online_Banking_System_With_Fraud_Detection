@@ -6,4 +6,4 @@ class BankConfig(AppConfig):
     name = "bank"
 
     def ready(self):
-        from bank import signals          # noqa: F401, PLC0415
+        from bank import signals  # noqa: F401, PLC0415
