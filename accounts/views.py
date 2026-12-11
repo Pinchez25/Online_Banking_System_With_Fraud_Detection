@@ -37,7 +37,7 @@ from .forms import (
     ProfileUpdateForm,
 )
 from .models import KYC, Profile, User
-from .utils import get_login_agent
+from .utils import send_login_alert
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +67,7 @@ class AccountLoginView(LoginView):
     def form_valid(self, form):
         response = super().form_valid(form)
         logger.info("Customer logged in: %s", self.request.user.pk)
-        get_login_agent(self.request)
+        send_login_alert(self.request)
         messages.success(
             self.request,
             format_lazy(_("Welcome back, {email}."), email=self.request.user.email),

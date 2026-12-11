@@ -24,7 +24,7 @@ def _describe_device(user_agent) -> str:
     return "Unknown"
 
 
-def get_login_agent(request) -> None:
+def send_login_alert(request) -> None:
     """Emails the account holder a summary of the device that just logged in.
 
     This is a best-effort security notification, not a critical part of the
