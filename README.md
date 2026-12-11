@@ -32,16 +32,18 @@ for customers to:
   one holder. Pages and money forms work on the account the customer picks from their accounts strip.
 - Know your customer (KYC): after signing up, a customer submits their ID document, date of birth, KRA PIN,
   address, occupation, source of funds, income band and politically-exposed status, and picks a savings or
-  current account. Staff approve it with a risk rating (opening that account and issuing a debit card), ask
+  current account. Staff approve it with a risk rating (opening that account), ask
   for changes, or reject it. Only open accounts can transact; the bank can freeze or close an account.
 - More accounts: verified customers open further personal accounts themselves, up to
   `BANK_ACCOUNTS_MAX_PER_CUSTOMER` (default 5). A joint account needs the invited customer to agree, then a
   staff decision; both then hold it.
 - Profile management with next-of-kin data
 - Dashboard with live balance, monthly change, spending breakdown, open requests and loan status
-- Deposits, withdrawals (need an active debit card) and transfers to an account number, including between
+- Deposits, withdrawals (no card needed) and transfers to an account number, including between
   a customer's own accounts
-- Cards: freeze and unfreeze instantly
+- Virtual debit cards on request: a holder picks one of their open accounts and the card is active at once,
+  one live card per holder per account (joint holders each get their own). Freeze, unfreeze or cancel and
+  replace a card instantly; blocked customers can still freeze theirs but get no new ones
 - Beneficiaries: saved payees with one-tap "send again"
 - Transaction history with filters and pagination; CSV and PDF export of the filtered set
 - Monthly PDF statements with opening, running and closing balances
@@ -251,7 +253,7 @@ lowest score with at least 97% precision. Metrics are reported on an untouched, 
 ## Development Data and Fraud Simulation
 
 With development settings selected, starting the web server (`gunicorn` or `honcho start`) migrates the database and
-seeds five customers: four verified, with open accounts, balances, cards and beneficiaries (Amina also has
+seeds five customers: four verified, with open accounts, balances, a virtual card and beneficiaries (Amina also has
 a current account), and Zawadi, whose KYC waits for review. Juma has invited Wanjiku to a joint account,
 which waits for a staff decision. Run `uv run bank_manage seed_dev_data` to seed manually; it is idempotent. Every
 seeded user's password is `Passw0rd!dev` (e.g. `amina@example.com`).
