@@ -102,13 +102,14 @@ def test_a_blocked_customer_can_look_but_not_send(sign_in, customer):
     expect(page.get_by_text("Your account is restricted.")).to_be_visible()
 
 
-def test_card_details_show_after_the_password_then_hide_again(settings, sign_in, customer):
+def test_the_eye_shows_card_details_after_the_password_then_hides_them(settings, sign_in, customer):
     settings.CARD_DETAILS = {**settings.CARD_DETAILS, "VISIBLE_SECONDS": 3}
     card = customer.cards.get()
     full = " ".join(card.decrypt_number()[i:i + 4] for i in range(0, 16, 4))
     page = sign_in(customer)
     page.get_by_role("link", name="Cards").click()
     number = page.locator("[data-card-number]")
+    expect(page.locator(".bank-card").get_by_text(customer.account_number)).to_be_visible()
 
     page.get_by_role("button", name="Show card details").click()
     page.get_by_label("Password").fill("not-my-password")
@@ -119,12 +120,13 @@ def test_card_details_show_after_the_password_then_hide_again(settings, sign_in,
     page.get_by_label("Password").fill(PASSWORD)
     page.get_by_role("button", name="Show details").click()
     expect(number).to_have_text(full)
-    expect(page.get_by_text(re.compile(r"Hides in \ds"))).to_be_visible()
+    expect(page.get_by_role("button", name="Copy card number")).to_be_visible()
     expect(number).to_have_text(card.masked_number, timeout=6000)
 
     page.get_by_role("button", name="Show card details").click()
     page.get_by_label("Password").fill(PASSWORD)
     page.get_by_role("button", name="Show details").click()
     expect(number).to_have_text(full)
-    page.get_by_role("button", name="Hide").click()
+    page.get_by_role("button", name="Hide card details").click()
     expect(number).to_have_text(card.masked_number)
+    expect(page.get_by_role("button", name="Copy card number")).to_be_hidden()

@@ -37,7 +37,7 @@ def dashboard_context(user) -> dict:
         "loan": loan,
         "loan_due": next_due_date(loan) if loan else None,
         "transactions": recent_transactions(user),
-        "cards": Card.objects.filter(account_id=user.pk).exclude(status=Card.Status.CANCELLED)[:2],
+        "cards": Card.objects.filter(account_id=user.pk).exclude(status=Card.Status.CANCELLED).select_related("account")[:2],
         "beneficiaries": Beneficiary.objects.filter(owner_id=user.pk).select_related("recipient")
                          .only("nickname", "recipient__account_number")[:SEND_AGAIN_LIMIT],
         "spending": _spending(summary) if summary else None,

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Django Online Banking System\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 14:03+0300\n"
+"POT-Creation-Date: 2026-12-11 14:40+0300\n"
 "PO-Revision-Date: 2026-12-06 21:49+0300\n"
 "Last-Translator: \n"
 "Language-Team: Kiswahili\n"
@@ -53,7 +53,7 @@ msgstr "Tarehe muhimu"
 #: accounts/admin.py:80 accounts/models.py:66 bank/admin.py:150
 #: bank/admin.py:316 bank/admin.py:380 bank/forms.py:65 bank/models.py:85
 #: bank/models.py:250 bank/models.py:390 fraud/admin.py:100 loans/admin.py:53
-#: loans/models.py:31 templates/bank/cards.html:28
+#: loans/models.py:31 templates/bank/cards.html:25
 #: templates/bank/transactions.html:47 templates/loans/loans.html:57
 #: templates/partials/transaction_history.html:22
 msgid "Status"
@@ -217,7 +217,7 @@ msgstr "akaunti"
 
 #: accounts/models.py:123 bank/models.py:64 bank/models.py:384
 #: bank/models.py:425 fraud/admin.py:45 loans/models.py:23
-#: templates/partials/sidebar.html:32
+#: templates/partials/bank_card.html:47 templates/partials/sidebar.html:32
 msgid "Account"
 msgstr "Akaunti"
 
@@ -1663,7 +1663,7 @@ msgstr ""
 
 #: templates/accounts/account_confirm_delete.html:33
 #: templates/accounts/password_change_form.html:49
-#: templates/partials/modals/card_details_modal.html:21
+#: templates/partials/modals/card_details_modal.html:20
 #: templates/partials/modals/money_modal.html:46 templates/profile_form.html:65
 msgid "Cancel"
 msgstr "Ghairi"
@@ -1711,7 +1711,7 @@ msgid "Username or email"
 msgstr "Jina la mtumiaji au barua pepe"
 
 #: templates/accounts/login.html:33 templates/accounts/register.html:56
-#: templates/partials/modals/card_details_modal.html:15
+#: templates/partials/modals/card_details_modal.html:14
 #: templates/settings.html:49
 msgid "Password"
 msgstr "Nenosiri"
@@ -1990,44 +1990,36 @@ msgstr ""
 "Simamisha kadi mara moja ikiwa imepotea au hutambui malipo. Utoaji wa pesa "
 "unahitaji kadi inayotumika."
 
-#: templates/bank/cards.html:20
-msgid "Debit"
-msgstr "Malipo"
+#: templates/bank/cards.html:17
+#, python-format
+msgid "Card details shown. They hide in %(seconds)s seconds."
+msgstr "Maelezo ya kadi yameonyeshwa. Yatafichwa baada ya sekunde %(seconds)s."
 
-#: templates/bank/cards.html:29
+#: templates/bank/cards.html:18
+msgid "Card details hidden."
+msgstr "Maelezo ya kadi yamefichwa."
+
+#: templates/bank/cards.html:18
+msgid "Card number copied."
+msgstr "Nambari ya kadi imenakiliwa."
+
+#: templates/bank/cards.html:26 templates/partials/bank_card.html:42
 msgid "Expires"
 msgstr "Inaisha"
 
-#: templates/bank/cards.html:30
+#: templates/bank/cards.html:27
 msgid "Issued"
 msgstr "Imetolewa"
 
-#: templates/bank/cards.html:35
-#: templates/partials/modals/card_details_modal.html:9
-msgid "Show card details"
-msgstr "Onyesha maelezo ya kadi"
-
-#: templates/bank/cards.html:38
-msgid "Copied"
-msgstr "Imenakiliwa"
-
-#: templates/bank/cards.html:38
-msgid "Copy number"
-msgstr "Nakili nambari"
-
-#: templates/bank/cards.html:39
-msgid "Hide"
-msgstr "Ficha"
-
-#: templates/bank/cards.html:47
+#: templates/bank/cards.html:32
 msgid "Freeze card"
 msgstr "Simamisha kadi"
 
-#: templates/bank/cards.html:52
+#: templates/bank/cards.html:37
 msgid "Unfreeze card"
 msgstr "Fungua kadi"
 
-#: templates/bank/cards.html:57
+#: templates/bank/cards.html:42
 msgid "No cards have been issued to your account."
 msgstr "Hakuna kadi zilizotolewa kwa akaunti yako."
 
@@ -2447,6 +2439,27 @@ msgstr "Ombi lako halikuidhinishwa."
 msgid "Check your notifications for details, or contact support."
 msgstr "Angalia arifa zako kwa maelezo zaidi, au wasiliana na usaidizi."
 
+#: templates/partials/bank_card.html:12 templates/partials/bank_card.html:13
+#: templates/partials/modals/card_details_modal.html:8
+msgid "Show card details"
+msgstr "Onyesha maelezo ya kadi"
+
+#: templates/partials/bank_card.html:12
+msgid "Hide card details"
+msgstr "Ficha maelezo ya kadi"
+
+#: templates/partials/bank_card.html:30
+msgid "Copy card number"
+msgstr "Nakili nambari ya kadi"
+
+#: templates/partials/bank_card.html:38
+msgid "Card holder"
+msgstr "Mwenye kadi"
+
+#: templates/partials/bank_card.html:48
+msgid "Debit"
+msgstr "Malipo"
+
 #: templates/partials/footer.html:6
 msgid "Security centre"
 msgstr "Kituo cha usalama"
@@ -2471,6 +2484,23 @@ msgstr "Lugha"
 msgid "Change language"
 msgstr "Badili lugha"
 
+#: templates/partials/linked_cards.html:2
+#: templates/partials/linked_cards.html:4
+msgid "Your cards"
+msgstr "Kadi zako"
+
+#: templates/partials/linked_cards.html:5
+msgid "Manage"
+msgstr "Simamia"
+
+#: templates/partials/linked_cards.html:11
+msgid "No cards issued."
+msgstr "Hakuna kadi iliyotolewa."
+
+#: templates/partials/linked_cards.html:11
+msgid "Your debit card is issued when your account opens."
+msgstr "Kadi yako ya malipo hutolewa akaunti yako inapofunguliwa."
+
 #: templates/partials/messages.html:8
 msgid "Dismiss"
 msgstr "Ondoa"
@@ -2489,29 +2519,26 @@ msgid "Withdraw"
 msgstr "Toa pesa"
 
 #: templates/partials/modals/card_details_modal.html:4
-#, python-brace-format
-msgid "Hides in {seconds}s"
-msgstr "Itafichwa baada ya sekunde {seconds}"
-
-#: templates/partials/modals/card_details_modal.html:5
 msgid "Card details could not be shown. Try again."
 msgstr "Maelezo ya kadi hayakuweza kuonyeshwa. Jaribu tena."
 
-#: templates/partials/modals/card_details_modal.html:10
+#: templates/partials/modals/card_details_modal.html:9
 #: templates/partials/modals/money_modal.html:11
 #: templates/partials/modals/pay_bill_modal.html:7
 #: templates/partials/modals/pay_bill_modal.html:12
 msgid "Close"
 msgstr "Funga"
 
-#: templates/partials/modals/card_details_modal.html:19
+#: templates/partials/modals/card_details_modal.html:18
 #, python-format
 msgid ""
 "Confirm it's you. The full number and expiry date show for %(seconds)s "
 "seconds, and we'll send you an alert."
-msgstr "Thibitisha kuwa ni wewe. Nambari kamili na tarehe ya kuisha muda zitaonyeshwa kwa sekunde %(seconds)s, na tutakutumia arifa."
+msgstr ""
+"Thibitisha kuwa ni wewe. Nambari kamili na tarehe ya kuisha muda "
+"zitaonyeshwa kwa sekunde %(seconds)s, na tutakutumia arifa."
 
-#: templates/partials/modals/card_details_modal.html:22
+#: templates/partials/modals/card_details_modal.html:21
 msgid "Show details"
 msgstr "Onyesha maelezo"
 
@@ -2829,3 +2856,13 @@ msgstr "Ndani ya programu pekee"
 #: templates/settings.html:120
 msgid "Save preferences"
 msgstr "Hifadhi mapendeleo"
+
+#~ msgid "Copied"
+#~ msgstr "Imenakiliwa"
+
+#~ msgid "Hide"
+#~ msgstr "Ficha"
+
+#, python-brace-format
+#~ msgid "Hides in {seconds}s"
+#~ msgstr "Itafichwa baada ya sekunde {seconds}"

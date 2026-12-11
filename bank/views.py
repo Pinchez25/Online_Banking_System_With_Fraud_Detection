@@ -271,7 +271,7 @@ class CardListView(OpenAccountRequiredMixin, ListView):
     context_object_name = "cards"
 
     def get_queryset(self):
-        return Card.objects.filter(account_id=self.request.user.pk)
+        return Card.objects.filter(account_id=self.request.user.pk).select_related("account")
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(details_visible_seconds=settings.CARD_DETAILS["VISIBLE_SECONDS"], **kwargs)

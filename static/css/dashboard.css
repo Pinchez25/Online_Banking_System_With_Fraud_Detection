@@ -1069,38 +1069,167 @@ button {
 }
 
 .bank-card {
-    border-radius: var(--radius-md);
-    padding: 16px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 200px;
+    padding: 18px 20px 14px;
+    container-type: inline-size;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--radius-lg);
     color: #fff;
-    font-family: var(--font-mono), sans-serif;
+    font-family: var(--font-ui);
+    background:
+        radial-gradient(120% 90% at 100% 0%, rgba(201, 154, 59, 0.38), transparent 55%),
+        radial-gradient(80% 70% at 0% 100%, rgba(255, 255, 255, 0.10), transparent 60%),
+        linear-gradient(135deg, #0F2E23 0%, var(--primary-dark) 45%, var(--primary) 100%);
+    box-shadow: 0 10px 24px rgba(18, 35, 27, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-.bank-card--visa {
-    background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+.bank-card::after {
+    content: "";
+    position: absolute;
+    inset: auto -30% -55% auto;
+    width: 75%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: 0 0 0 28px rgba(255, 255, 255, 0.03), 0 0 0 56px rgba(255, 255, 255, 0.02);
+    z-index: -1;
 }
 
-.bank-card--mastercard {
-    background: linear-gradient(135deg, #3B3120, var(--gold));
+.bank-card__top,
+.bank-card__middle,
+.bank-card__number-row,
+.bank-card__foot,
+.bank-card__account {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
 }
 
-.bank-card__scheme {
+.bank-card__issuer {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.bank-card__state {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
     font-size: 11px;
-    text-transform: capitalize;
-    opacity: 0.8;
-    margin-bottom: 14px;
+    font-weight: 600;
 }
+
+.bank-card__toggle,
+.bank-card__copy {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.bank-card__copy { width: 28px; height: 28px; font-size: 14px; }
+
+.bank-card__toggle:hover,
+.bank-card__copy:hover { background: rgba(255, 255, 255, 0.26); }
+
+.bank-card__toggle:focus-visible,
+.bank-card__copy:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.bank-card__copy[hidden] { display: none; }
+
+.bank-card__middle { justify-content: flex-start; }
+
+.bank-card__chip {
+    width: 38px;
+    height: 28px;
+    border-radius: 6px;
+    background:
+        linear-gradient(90deg, transparent 32%, rgba(0, 0, 0, 0.18) 32% 35%, transparent 35% 65%, rgba(0, 0, 0, 0.18) 65% 68%, transparent 68%),
+        linear-gradient(0deg, transparent 45%, rgba(0, 0, 0, 0.18) 45% 55%, transparent 55%),
+        linear-gradient(135deg, #F3D58A, var(--gold) 55%, #9C7424);
+}
+
+.bank-card__contactless { font-size: 22px; opacity: 0.85; }
 
 .bank-card__number {
-    font-size: 15px;
-    letter-spacing: 0.03em;
-    margin-bottom: 14px;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: clamp(13px, calc((100cqi - 84px) / 12.5), 20px);
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
 }
 
+
 .bank-card__foot {
-    display: flex;
-    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: auto;
+}
+
+.bank-card__label {
+    display: block;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    opacity: 0.7;
+}
+
+.bank-card__value {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.bank-card__account {
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    font-family: var(--font-mono);
     font-size: 11px;
     opacity: 0.85;
+}
+
+.bank-card__type {
+    font-family: var(--font-ui);
+    font-weight: 700;
+    font-style: italic;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.bank-card__timer {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 100%;
+    background: var(--gold);
+    transform-origin: left;
+}
+
+.bank-card__timer[hidden] { display: none; }
+
+@keyframes bank-card-timer {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bank-card__timer { animation: none !important; }
 }
 
 /* ---------------------------------------------------------------
@@ -1532,14 +1661,24 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .facts dt { color: var(--muted); font-size: 12px; }
 .facts dd { margin: 2px 0 0; font-family: var(--font-mono), monospace; font-weight: 500; }
 
-.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
 .card-tile { display: flex; flex-direction: column; gap: 16px; }
 .card-tile__meta { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
 .card-tile__meta dt { color: var(--muted); }
 .card-tile__meta dd { margin: 0; }
-.card-tile__reveal, .card-tile__revealed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.card-tile__revealed[hidden], .card-tile__reveal [hidden] { display: none; }
-.bank-card--inactive { filter: grayscale(1); opacity: 0.6; }
+.bank-card--inactive { filter: grayscale(0.9); opacity: 0.7; }
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
 
 .card__sub--down { color: var(--brick); }
 .card--accent .card__sub--down { color: #F2B8A8; }
