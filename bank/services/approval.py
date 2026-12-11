@@ -27,7 +27,7 @@ class TransactionOnHoldError(ValueError):
 @dataclass(frozen=True, slots=True)
 class BatchApprovalResult:
     approved_count: int
-    errors: list[tuple[str, str]] = field(default_factory=list)  # (reference, reason)
+    errors: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def error_count(self) -> int:
@@ -177,15 +177,12 @@ def approve_transaction(transaction_instance, approved_by=None):
 def approve_batch(queryset, approved_by=None) -> BatchApprovalResult:
     """Approve a batch of pending transactions.
 
-    Transactions are filtered to only pending ones, with accounts and recipients
-    prefetched to minimize database queries.
+    Transactions are filtered to pending ones and locked individually during approval.
     """
     if approved_by is not None and not approved_by.can_approve_transactions():
         raise PermissionDenied(_("This user is not allowed to approve transactions."))
 
-    pending_txns = queryset.filter(status=Transaction.Status.PENDING).select_related(
-        "account", "recipient"
-    )
+    pending_txns = queryset.filter(status=Transaction.Status.PENDING)
     approved_count, errors = 0, []
 
     for txn in pending_txns:

@@ -9,7 +9,6 @@ from celery import chain, chord, shared_task
 
 from fraud.training import pipeline, trainer
 
-# Heavy CPU/memory work: routed to the dedicated "ml" queue (see CELERY_TASK_ROUTES).
 _options = {"acks_late": True, "time_limit": 60 * 60}
 
 

@@ -24,6 +24,19 @@ def start_session(sender, request, user, **kwargs):
         user.session_key = current
 
 
+def replaced_by_another_sign_in(request) -> bool:
+    """Django deletes the old key when it rotates one (e.g. on a password change), so a recorded
+    key that still exists belongs to another sign-in, and one that is gone was rotated into this one."""
+    current, recorded = request.session.session_key, request.user.session_key
+    if not current or recorded == current:
+        return False
+    if recorded and SessionStore().exists(recorded):
+        return True
+    Account.objects.filter(pk=request.user.pk).update(session_key=current)
+    request.user.session_key = current
+    return False
+
+
 def exceeded_absolute_lifetime(session) -> bool:
     signed_in_at = session.get(SIGNED_IN_AT)
     return signed_in_at is None or time.time() - signed_in_at > settings.SESSION_ABSOLUTE_TIMEOUT_SECONDS

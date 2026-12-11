@@ -13,14 +13,11 @@ import pyarrow.csv as pacsv
 
 from fraud.features import DEPOSIT, TRANSFER, WITHDRAWAL
 
-# PaySim type -> bank type. PAYMENT/DEBIT are outflows to merchants, which the
-# bank models as withdrawals (no recipient account).
 PAYSIM_TYPES = {"CASH_IN": DEPOSIT, "CASH_OUT": WITHDRAWAL, "PAYMENT": WITHDRAWAL, "DEBIT": WITHDRAWAL, "TRANSFER": TRANSFER}
-# Fraud only occurs in these, so these are the rows the model learns from.
 TRAINING_PAYSIM_TYPES = ("TRANSFER", "CASH_OUT")
 NO_ACCOUNT = -1
 
-_MERCHANT_OFFSET = 10**10  # PaySim ids are <= 10 digits; merchants ("M...") get their own range
+_MERCHANT_OFFSET = 10**10
 
 
 def _numeric_ids(column) -> np.ndarray:
@@ -37,12 +34,10 @@ def load_paysim(csv_path: Path) -> pd.DataFrame:
         column_types={"step": pa.int32(), "type": pa.dictionary(pa.int32(), pa.string()), "isFraud": pa.int8()},
     ))
     origin, dest = _numeric_ids(table["nameOrig"]), _numeric_ids(table["nameDest"])
-    keep = origin != dest  # the bank forbids self-transfers
+    keep = origin != dest
     table = table.drop_columns(["nameOrig", "nameDest"]).filter(pa.array(keep))
     origin, dest = origin[keep], dest[keep]
 
-    # Dense 0..N ids in one shared space so senders and recipients join (and
-    # stay small enough to pack with timestamps in fraud.training.offline).
     codes, _ = pd.factorize(np.concatenate([origin, dest]))
     del origin, dest
     account, recipient = codes[: table.num_rows], codes[table.num_rows:]

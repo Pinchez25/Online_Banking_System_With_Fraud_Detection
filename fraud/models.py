@@ -12,7 +12,7 @@ class FraudModelVersion(models.Model):
 
     version = models.CharField(_("Version"), max_length=40, unique=True)
     name = models.CharField(_("Name"), max_length=80)
-    artifact_path = models.CharField(_("Artifact path"), max_length=500)  # relative to FRAUD["ARTIFACTS_DIR"]
+    artifact_path = models.CharField(_("Artifact path"), max_length=500)
     feature_columns = models.JSONField(_("Feature columns"))
     review_threshold = models.FloatField(_("Review threshold"))
     block_threshold = models.FloatField(_("Block threshold"))

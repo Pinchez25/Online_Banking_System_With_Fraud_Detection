@@ -41,7 +41,8 @@ def test_pages_carry_the_timeout_for_the_warning_dialog(settings, customer_clien
     assert f'data-signed-out-url="{LOGIN}?reason=idle"' in page
 
 
-@pytest.mark.parametrize(("reason", "text"), [("idle", "minutes of inactivity"), ("expired", "maximum length")])
+@pytest.mark.parametrize(("reason", "text"), [("idle", "minutes of inactivity"), ("expired", "maximum length"),
+                                             ("replaced", "signed in on another device")])
 def test_login_page_explains_why_you_were_signed_out(client, reason, text):
     assert text in client.get(LOGIN, {"reason": reason}).content.decode()
 

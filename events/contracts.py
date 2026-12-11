@@ -16,18 +16,18 @@ class _Contract:
     @classmethod
     def from_payload(cls, payload: dict):
         names = {f.name for f in fields(cls)}
-        return cls(**{k: v for k, v in payload.items() if k in names})  # tolerate additive fields
+        return cls(**{k: v for k, v in payload.items() if k in names})
 
 
 @dataclass(frozen=True, slots=True)
 class TransactionRequested(_Contract):
     transaction_id: str
     reference: str
-    type: str  # "D" deposit | "W" withdrawal | "T" transfer
+    type: str
     amount: float
     account_id: str
     sender_balance: float
-    occurred_at: str  # ISO-8601, local time
+    occurred_at: str
     recipient_id: str | None = None
     recipient_balance: float | None = None
 

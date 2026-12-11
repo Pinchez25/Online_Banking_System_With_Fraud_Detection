@@ -16,6 +16,8 @@
             <p class="auth-notice" role="status">{% blocktranslate with minutes=session_idle_minutes %}You were signed out after {{ minutes }} minutes of inactivity to protect your account.{% endblocktranslate %}</p>
         {% elif request.GET.reason == "expired" %}
             <p class="auth-notice" role="status">{% translate "Your session reached its maximum length. Please sign in again." %}</p>
+        {% elif request.GET.reason == "replaced" %}
+            <p class="auth-notice" role="status">{% translate "Your account was signed in on another device. Please sign in again." %}</p>
         {% endif %}
         {% if form.non_field_errors %}
             <p class="field__error">{{ form.non_field_errors|join:" " }}</p>

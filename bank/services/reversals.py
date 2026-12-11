@@ -256,7 +256,7 @@ def respond(case: ReversalRequest, *, responder, agree: bool, note: str = "") ->
             case.save(update_fields=["reversal", "status", "response", "responded_at", "decided_at"])
         else:
             _escalate(case, now, response=Response.DISPUTED, note=note)
-    if too_late:  # raised after commit, so the escalation is kept
+    if too_late:
         raise ReversalError(_("The time to answer has passed, so the bank is now reviewing this request."))
     logger.info("Reversal case %s answered by the recipient: %s", case.reference, case.response)
     return case

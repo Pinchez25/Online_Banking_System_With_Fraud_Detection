@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 ACCOUNT_NUMBER_PREFIX = "01"
 ACCOUNT_NUMBER_LENGTH = 12
-CARD_BIN = "424242"  # issuer identification number for cards issued by this bank
+CARD_BIN = "424242"
 CARD_LENGTH = 16
 CARD_VALID_YEARS = 4
 

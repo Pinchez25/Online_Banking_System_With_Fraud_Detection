@@ -89,7 +89,7 @@ class RiskEngine:
             ml_score = model.predict(frame)
             ml_risk = calibrate(ml_score, model.version.review_threshold, model.version.block_threshold)
 
-        risk = 1.0 - (1.0 - ml_risk) * (1.0 - rules_score)  # noisy-OR of model and rules
+        risk = 1.0 - (1.0 - ml_risk) * (1.0 - rules_score)
         return Assessment(
             decision=decide(risk), risk_score=risk, rules_score=rules_score, hits=hits,
             features=_jsonable(features), ml_score=ml_score, model=model,

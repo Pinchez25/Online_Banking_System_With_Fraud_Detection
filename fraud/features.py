@@ -15,9 +15,8 @@ DAY_SECONDS = 24 * HOUR_SECONDS
 
 DEPOSIT, WITHDRAWAL, TRANSFER = "D", "W", "T"
 OUTFLOW_TYPES = frozenset({WITHDRAWAL, TRANSFER})
-ML_SCORED_TYPES = OUTFLOW_TYPES  # PaySim only contains fraud in TRANSFER / CASH_OUT
+ML_SCORED_TYPES = OUTFLOW_TYPES
 
-# Raw signals: what a profile store knows *before* the event is recorded.
 EVENT_SIGNALS = ("type", "amount", "hour", "sender_balance", "recipient_balance")
 HISTORY_SIGNALS = (
     "sender_out_count",
@@ -39,9 +38,6 @@ RECIPIENT_SIGNALS = (
     "recipient_in_count_24h", "recipient_in_sum_24h", "recipient_unique_senders",
 )
 
-# What the ML model sees. Per-sender history features are deliberately left
-# out: PaySim senders almost never repeat (6.35M unique in 6.36M rows), so the
-# model cannot learn them — the behavioural rules engine owns those instead.
 MODEL_FEATURES = (
     "log_amount",
     "is_transfer",
@@ -84,7 +80,6 @@ def derive_features(signals: pd.DataFrame, now_ts) -> pd.DataFrame:
             "recipient_in_count_24h": s["recipient_in_count_24h"].astype(float),
             "log_recipient_in_sum_24h": np.log1p(s["recipient_in_sum_24h"].astype(float)),
             "recipient_unique_senders": s["recipient_unique_senders"].astype(float),
-            # Behavioural (rules-only) features
             "sender_out_count": n,
             "sender_mean_amount": mean,
             "amount_to_mean": np.where(mean > 0, amount / np.where(mean > 0, mean, 1), 0.0),

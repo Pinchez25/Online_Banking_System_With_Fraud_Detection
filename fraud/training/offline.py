@@ -13,7 +13,7 @@ import pandas as pd
 
 from fraud.features import DAY_SECONDS, DEPOSIT, HISTORY_SIGNALS, HOUR_SECONDS, TRANSFER
 
-_KEY_SPAN = 10**10  # > any epoch-second timestamp, so (account, ts) packs into one int64
+_KEY_SPAN = 10**10
 
 
 def _prefix(values) -> np.ndarray:
@@ -35,7 +35,6 @@ def build_history_signals(events: pd.DataFrame, keep: np.ndarray | None = None) 
     is_transfer = txn_type == TRANSFER
     primary_out = txn_type != DEPOSIT
 
-    # --- account-event table: primary (account side) + secondary (recipient inflow)
     acct = np.concatenate([account, recipient[is_transfer]])
     e_row = np.concatenate([rows, rows[is_transfer]])
     e_ts = np.concatenate([ts, ts[is_transfer]])
@@ -54,7 +53,7 @@ def build_history_signals(events: pd.DataFrame, keep: np.ndarray | None = None) 
     idx = np.arange(len(key))
     start = np.searchsorted(key, acct * _KEY_SPAN, "left")
 
-    def window_start(seconds):  # first event with ts > now - seconds
+    def window_start(seconds):
         return np.maximum(np.searchsorted(key, key - seconds + 1, "left"), start)
 
     lo_1h, lo_24h = window_start(HOUR_SECONDS), window_start(DAY_SECONDS)
@@ -78,7 +77,6 @@ def build_history_signals(events: pd.DataFrame, keep: np.ndarray | None = None) 
         "in_count": prior(c_in, start), "in_count_24h": prior(c_in, lo_24h), "in_sum_24h": prior(s_in, lo_24h),
     }
 
-    # --- payee graph, in time (row) order
     pair = pd.Series(account[is_transfer] * _KEY_SPAN + recipient[is_transfer])
     first_pair = (~pair.duplicated()).to_numpy().astype(np.int64)
     unique_senders = pd.Series(first_pair).groupby(recipient[is_transfer]).cumsum().to_numpy() - first_pair

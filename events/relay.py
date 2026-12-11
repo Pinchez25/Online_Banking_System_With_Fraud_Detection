@@ -12,8 +12,7 @@ from events.models import OutboxEvent
 
 logger = logging.getLogger(__name__)
 
-# Arbitrary app-wide key for pg_try_advisory_xact_lock.
-RELAY_LOCK_KEY = 0x6B77_6275  # "kwbu"
+RELAY_LOCK_KEY = 0x6B77_6275
 
 
 def _try_relay_lock() -> bool:

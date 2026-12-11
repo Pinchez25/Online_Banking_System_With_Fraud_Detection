@@ -22,7 +22,6 @@ class OutboxEvent(models.Model):
         verbose_name_plural = _("outbox events")
         ordering = ["id"]
         indexes = [
-            # The relay only ever scans unpublished rows: keep that index tiny.
             models.Index(fields=["id"], condition=Q(published_at__isnull=True), name="outbox_unpublished_idx"),
             models.Index(fields=["published_at"], condition=Q(published_at__isnull=False), name="outbox_published_idx"),
         ]

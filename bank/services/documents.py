@@ -25,7 +25,6 @@ def csv_lines(headers: Sequence[str], rows: Iterable[Sequence[str]]) -> Iterator
 
 
 def _latin1(value) -> str:
-    # The built-in PDF fonts cover Latin-1 only.
     return str(value).encode("latin-1", "replace").decode("latin-1")
 
 

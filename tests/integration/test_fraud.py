@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+import redis
 
 from bank.models import Transaction
 from bank.services.onboarding import approve_application
@@ -51,3 +52,22 @@ def test_profiles_are_rebuilt_from_the_ledger_skipping_rejections(profile_redis)
     TransactionFactory(account=customer, type="W", status=Transaction.Status.REJECTED)
     assert rebuild_profiles(ProfileStore(profile_redis)) == 3
     assert profile_redis.hget(f"fp:{customer.pk}", "out_n") == "3"
+
+
+def test_an_update_that_fails_leaves_the_event_unrecorded(profile_redis, monkeypatch):
+    store = ProfileStore(profile_redis)
+    event = TransactionRequested(transaction_id="1", reference="R", type="W", amount=100.0, account_id="a",
+                                 sender_balance=0.0, occurred_at="2026-11-02T10:00:00")
+    execute, calls = redis.client.Pipeline.execute, []
+
+    def fail_once(pipe, *args, **kwargs):
+        calls.append(pipe)
+        if len(calls) == 1:
+            raise redis.ConnectionError("Redis went away")
+        return execute(pipe, *args, **kwargs)
+
+    monkeypatch.setattr(redis.client.Pipeline, "execute", fail_once)
+    with pytest.raises(redis.ConnectionError):
+        store.record(event, 1.0)
+    assert store.record(event, 1.0) is True
+    assert profile_redis.hget("fp:a", "out_n") == "1"

@@ -79,7 +79,7 @@ def process_profile_image(path: str, width: int, height: int) -> None:
     try:
         with Image.open(path) as image:
             original_format = image.format
-            image = ImageOps.exif_transpose(image)  # respect the camera's stored orientation
+            image = ImageOps.exif_transpose(image)
             image.thumbnail((width, height), Image.Resampling.LANCZOS)
             if original_format == "JPEG" and image.mode in ("RGBA", "P"):
                 image = image.convert("RGB")

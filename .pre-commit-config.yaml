@@ -31,7 +31,7 @@ repos:
         pass_filenames: false
 
       - id: compilemessages
-        name: compile translation catalogs
+        name: compile translation catalogues
         entry: uv run bank_manage compilemessages -l sw
         language: system
         files: ^locale/sw/LC_MESSAGES/django\.po$

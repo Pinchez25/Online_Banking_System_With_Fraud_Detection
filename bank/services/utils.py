@@ -4,7 +4,6 @@ from django.utils.translation import gettext as _
 
 from institution.services import format_money
 
-# Crockford-style Base32 alphabet: excludes ambiguous characters such as 0/O and 1/I.
 TRANSACTION_REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 TRANSACTION_REFERENCE_LENGTH = 10
 

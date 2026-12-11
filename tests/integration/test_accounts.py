@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import pytest
 from django.core import mail
 from django.test import Client
@@ -72,6 +74,33 @@ def test_signing_in_elsewhere_ends_the_previous_session(customer, password):
     assert second.get(reverse("bank:dashboard")).status_code == 200
     customer.refresh_from_db()
     assert customer.session_key == second.session.session_key
+
+
+def test_a_sign_in_that_raced_the_previous_one_is_signed_out_on_its_next_request(customer, password):
+    first, second = Client(), Client()
+    assert first.login(email=customer.email, password=password)
+    with patch("accounts.sessions.SessionStore.delete"):
+        assert second.login(email=customer.email, password=password)
+
+    response = first.get(reverse("bank:dashboard"))
+    assert response["Location"] == f"{reverse('accounts:login')}?reason=replaced"
+    assert second.get(reverse("bank:dashboard")).status_code == 200
+
+
+def test_changing_your_password_keeps_you_signed_in(client, customer, password):
+    assert client.login(email=customer.email, password=password)
+    client.post(reverse("accounts:password-change"), {
+        "old_password": password, "new_password1": "N3w-Passw0rd!xyz", "new_password2": "N3w-Passw0rd!xyz"})
+    assert client.get(reverse("bank:dashboard")).status_code == 200
+    customer.refresh_from_db()
+    assert customer.session_key == client.session.session_key
+
+
+def test_a_session_from_before_tracking_is_adopted(customer_client, customer):
+    Account.objects.filter(pk=customer.pk).update(session_key="")
+    assert customer_client.get(reverse("bank:dashboard")).status_code == 200
+    customer.refresh_from_db()
+    assert customer.session_key == customer_client.session.session_key
 
 
 @pytest.mark.parametrize("name", ["accounts:profile-detail", "accounts:profile-update"])

@@ -14,17 +14,12 @@ class TransactionType(models.TextChoices):
     LOAN_REPAYMENT = "R", _("Loan repayment")
 
 
-# Customer requests: fraud-screened, then approved by staff.
 REQUESTABLE_TYPES = frozenset({TransactionType.DEPOSIT, TransactionType.WITHDRAWAL, TransactionType.TRANSFER})
-# Always credit / debit the account that owns them. A transfer debits the sender and credits the recipient.
 CREDIT_TYPES = frozenset({TransactionType.DEPOSIT, TransactionType.LOAN_DISBURSEMENT})
 DEBIT_TYPES = frozenset({TransactionType.WITHDRAWAL, TransactionType.LOAN_REPAYMENT})
-# Money leaving the owning account: what a fraud hold on that account stops.
 OUTGOING_TYPES = DEBIT_TYPES | {TransactionType.TRANSFER}
 
 CREDIT, DEBIT = "credit", "debit"
-# A reversal posts the opposite movement: a deposit is taken back, a withdrawal refunded,
-# and a transfer sent back from the recipient to the sender.
 REVERSAL_TYPES = {
     TransactionType.DEPOSIT: TransactionType.WITHDRAWAL,
     TransactionType.WITHDRAWAL: TransactionType.DEPOSIT,

@@ -31,8 +31,12 @@ def warm_up() -> None:
 @subscribe(topics.TRANSACTION_REQUESTED, group=SCORER_GROUP)
 def score_transaction(payload: dict) -> None:
     event = TransactionRequested.from_payload(payload)
-    if RiskAssessment.objects.filter(transaction_id=event.transaction_id).exists():
-        logger.info("Transaction %s already scored; skipping redelivery", event.reference)
+    existing = RiskAssessment.objects.filter(transaction_id=event.transaction_id).only("decision").first()
+    if existing:
+        logger.info("Transaction %s was already scored; checking profile projection", event.reference)
+        if existing.decision != FraudDecision.BLOCK:
+            engine = get_engine()
+            engine.store.record(event, engine.timestamp(event))
         return
 
     engine = get_engine()
@@ -52,11 +56,10 @@ def score_transaction(payload: dict) -> None:
                 model_version=assessment.model.version if assessment.model else None,
             )
             outbox.enqueue(topics.FRAUD_DECISION, key=event.account_id, payload=decision.to_payload())
-    except IntegrityError:  # concurrent redelivery won the race
+    except IntegrityError:
         logger.info("Transaction %s scored concurrently; skipping", event.reference)
         return
 
-    # Blocked activity must not become part of the customer's "normal" baseline.
     if assessment.decision != FraudDecision.BLOCK:
         engine.store.record(event, engine.timestamp(event))
 

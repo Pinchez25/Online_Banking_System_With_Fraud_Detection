@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Django Online Banking System\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 23:24+0300\n"
+"POT-Creation-Date: 2026-12-11 01:05+0300\n"
 "PO-Revision-Date: 2026-12-06 21:49+0300\n"
 "Last-Translator: \n"
 "Language-Team: Kiswahili\n"
@@ -17,11 +17,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: Online_Banking_System/settings.py:247
+#: Online_Banking_System/settings/base.py:239
 msgid "English"
 msgstr "English"
 
-#: Online_Banking_System/settings.py:248
+#: Online_Banking_System/settings/base.py:240
 msgid "Kiswahili"
 msgstr "Kiswahili"
 
@@ -947,7 +947,7 @@ msgstr "Muamala huu haupo tena."
 msgid "Only pending transactions can be approved."
 msgstr "Miamala inayosubiri pekee ndiyo inaweza kuidhinishwa."
 
-#: bank/services/approval.py:103 bank/services/approval.py:184
+#: bank/services/approval.py:103 bank/services/approval.py:183
 msgid "This user is not allowed to approve transactions."
 msgstr "Mtumiaji huyu haruhusiwi kuidhinisha miamala."
 
@@ -968,7 +968,7 @@ msgstr "Akaunti haina fedha za kutosha kukamilisha uhamisho huu."
 msgid "The account does not have enough funds to complete this withdrawal."
 msgstr "Akaunti haina fedha za kutosha kukamilisha utoaji huu."
 
-#: bank/services/approval.py:205
+#: bank/services/approval.py:202
 msgid "This user is not allowed to reject transactions."
 msgstr "Mtumiaji huyu haruhusiwi kukataa miamala."
 
@@ -1615,7 +1615,7 @@ msgid "Cancel"
 msgstr "Ghairi"
 
 #: templates/accounts/login.html:4 templates/accounts/login.html:9
-#: templates/accounts/login.html:50
+#: templates/accounts/login.html:52
 #: templates/accounts/password_reset_complete.html:14
 #: templates/accounts/register.html:11 templates/auth_base.html:8
 msgid "Sign in"
@@ -1648,31 +1648,35 @@ msgstr ""
 "Kipindi chako cha kuingia kimefikia muda wake wa juu zaidi. Tafadhali ingia "
 "tena."
 
-#: templates/accounts/login.html:25
+#: templates/accounts/login.html:20
+msgid "Your account was signed in on another device. Please sign in again."
+msgstr "Akaunti yako iliingiwa kwenye kifaa kingine. Tafadhali ingia tena."
+
+#: templates/accounts/login.html:27
 msgid "Username or email"
 msgstr "Jina la mtumiaji au barua pepe"
 
-#: templates/accounts/login.html:31 templates/accounts/register.html:56
+#: templates/accounts/login.html:33 templates/accounts/register.html:56
 #: templates/settings.html:49
 msgid "Password"
 msgstr "Nenosiri"
 
-#: templates/accounts/login.html:34
+#: templates/accounts/login.html:36
 #: templates/accounts/password_change_form.html:34
 #: templates/accounts/password_reset_confirm.html:24
 #: templates/accounts/register.html:59
 msgid "Show password"
 msgstr "Onyesha nenosiri"
 
-#: templates/accounts/login.html:44
+#: templates/accounts/login.html:46
 msgid "Keep me signed in"
 msgstr "Nibaki nimeingia"
 
-#: templates/accounts/login.html:46
+#: templates/accounts/login.html:48
 msgid "Forgot password?"
 msgstr "Umesahau nenosiri?"
 
-#: templates/accounts/login.html:53
+#: templates/accounts/login.html:55
 msgid "Protected by 2-factor authentication and device monitoring."
 msgstr "Imelindwa kwa uthibitishaji wa hatua mbili na ufuatiliaji wa kifaa."
 

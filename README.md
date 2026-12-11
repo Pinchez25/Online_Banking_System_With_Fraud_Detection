@@ -117,6 +117,7 @@ uv sync
 uv run pre-commit install            # ruff, hygiene, lockfile and migration checks on every commit
 cp .env.example .env
 docker compose up -d                 # Postgres, Redis (:6380), Kafka KRaft (:9094), Kafka UI (:8089), Mailpit
+export DJANGO_SETTINGS_MODULE=Online_Banking_System.settings.dev
 uv run bank_manage migrate
 uv run bank_manage kafka_topics
 uv run bank_manage train_fraud_model --inline     # ~3-5 min, peaks around 3-4 GB RAM
@@ -125,7 +126,7 @@ uv run honcho start                  # web, Celery workers + beat, both Kafka co
 
 | Process          | What it does                                                 |
 |------------------|--------------------------------------------------------------|
-| `web`            | Gunicorn + Uvicorn workers (HTTP, WebSockets; auto-reload when `DEBUG`), :8000 |
+| `web`            | Gunicorn + Uvicorn workers (HTTP, WebSockets; auto-reload with development settings), :8000 |
 | `worker`         | Celery default queue: outbox relay                           |
 | `ml_worker`      | Celery `ml` queue, concurrency 1 (memory-bound training)     |
 | `beat`           | Outbox sweep every 10s, published-outbox purge hourly, unanswered reversals to review every 5 min |
@@ -133,6 +134,8 @@ uv run honcho start                  # web, Celery workers + beat, both Kafka co
 | `bank_screening` | `run_consumer bank-screening`                                |
 
 No Kafka handy? Set `EVENT_BUS=inline` and handlers run in-process after commit (tests use this).
+Set `DJANGO_SETTINGS_MODULE` explicitly for every process: use `Online_Banking_System.settings.dev`,
+`Online_Banking_System.settings.prod`, or `Online_Banking_System.settings.test`.
 
 ## Languages and translations
 
@@ -169,7 +172,7 @@ lowest score with at least 97% precision. Metrics are reported on an untouched, 
 
 ## Development Data and Fraud Simulation
 
-With `DEBUG` on, starting the web server (`gunicorn` or `honcho start`) migrates the database and
+With development settings selected, starting the web server (`gunicorn` or `honcho start`) migrates the database and
 seeds five customers: four open accounts with balances, cards and beneficiaries, and one pending
 application. Run `uv run bank_manage seed_dev_data` to seed manually; it is idempotent. Every
 seeded user's password is `Passw0rd!dev` (e.g. `amina@example.com`).
@@ -199,7 +202,7 @@ uv run marimo edit notebooks/fraud_training.py
 
 Tests use pytest with factory_boy factories (`tests/factories.py`) and run against PostgreSQL only:
 cache, channels, email, fraud profiles, Celery and the event bus are in-memory or eager
-(`Online_Banking_System/test_settings.py`).
+(`Online_Banking_System/settings/test.py`).
 
 | Layer | Directory | What it covers |
 | ------- | ----------- | ---------------- |
@@ -226,7 +229,7 @@ uv run bank_manage createsuperuser
 ```
 
 Collect static files for production (WhiteNoise serves the compressed, hashed copies;
-in development it serves the source files directly):
+development settings serve the source files directly):
 
 ```bash
 uv run bank_manage collectstatic --noinput
@@ -254,7 +257,7 @@ Nothing about the bank's identity is hard-coded.
 | Name, legal notice, support email and phone | Back office → **Bank profile** (seeded from `BANK_NAME`, `BANK_LEGAL_NOTICE`, `BANK_SUPPORT_EMAIL`, `BANK_SUPPORT_PHONE` on first use) | Yes |
 | Currency code | `BANK_CURRENCY` | No: amounts are stored without a currency |
 | Time zone | `TIME_ZONE` | No |
-| Transaction limits, loan terms and rate, session timeouts | `Online_Banking_System/settings.py` | No |
+| Transaction limits, loan terms and rate, session timeouts | `Online_Banking_System/settings/base.py` | No |
 | Reversal time limits, response window and open-request cap | `REVERSALS` in settings, overridable with `REVERSAL_*` env vars | No |
 
 Templates read the profile as `{{ institution }}` and format amounts with `{{ amount|money }}`; Python code uses
@@ -291,16 +294,11 @@ told about the shortfall.
 
 ## Production Considerations
 
-This project is configured for local development convenience, not a hardened production deployment. Before deploying to
-production, review:
-
-- `SECRET_KEY` management
-- secure `DEBUG` settings
-- production database credentials and SSL settings
-- Redis and cache configuration
-- email provider configuration
-- `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`
-- static and media file serving
+Production processes must use `DJANGO_SETTINGS_MODULE=Online_Banking_System.settings.prod`. That profile requires
+`SECRET_KEY`, `ALLOWED_HOSTS`, `EMAIL_HOST` and `EMAIL_PORT`, enables secure cookies, HTTPS redirects, and HSTS, and uses
+Django's SMTP backend. The TLS proxy must replace `X-Forwarded-Proto` with the external request scheme. Set
+`CSRF_TRUSTED_ORIGINS`, database SSL, Redis, Kafka, and mail provider values for the deployment. Keep `USE_TZ`
+consistent across environments; changing it for an existing database requires a timestamp data review.
 
 ## License
 
@@ -332,7 +330,7 @@ Use Mailpit at `http://localhost:8025` to inspect outbound messages during devel
 
 ### Missing environment variables
 
-Ensure your `.env` file includes all values expected by `Online_Banking_System/settings.py` before running the app.
+Ensure `DJANGO_SETTINGS_MODULE` is set and your `.env` file includes the values that settings profile reads before running the app.
 
 ---
 

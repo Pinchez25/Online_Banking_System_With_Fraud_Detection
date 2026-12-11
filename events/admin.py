@@ -26,7 +26,7 @@ class OutboxEventAdmin(ModelAdmin):
     search_fields = ("key",)
     readonly_fields = [f.name for f in OutboxEvent._meta.fields]
     actions = ["requeue"]
-    show_full_result_count = False  # avoid COUNT(*) on a high-churn table
+    show_full_result_count = False
 
     def has_add_permission(self, request):
         return False

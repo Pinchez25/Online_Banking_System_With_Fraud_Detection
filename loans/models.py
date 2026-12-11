@@ -42,7 +42,6 @@ class Loan(models.Model):
         ordering = ["-applied_at"]
         indexes = [models.Index(fields=["status", "-applied_at"], name="loan_status_applied_idx")]
         constraints = [
-            # A customer holds at most one loan that is under review or being repaid.
             models.UniqueConstraint(fields=["account"], condition=Q(status__in=["applied", "active"]),
                                     name="loan_one_open_per_account"),
             models.CheckConstraint(condition=Q(amount_repaid__lte=F("total_repayable")), name="loan_not_overpaid"),
