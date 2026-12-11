@@ -3,10 +3,11 @@ from uuid import uuid4
 import pytest
 from django.urls import reverse
 
-from accounts.models import KYC
+from accounts.models import KYC, User
 from accounts.validators import luhn_checksum_ok
-from bank.models import BankAccount, Beneficiary, Card, Notification
+from bank.models import AccountHolder, BankAccount, Beneficiary, Card, Notification
 from bank.services.beneficiaries import BeneficiaryError, add_beneficiary
+from bank.services.cards import CardRequestError, request_card
 from bank.services.onboarding import KYCError, approve_kyc, open_bank_account, reject_kyc, request_kyc_changes
 from tests.factories import BankAccountFactory, BeneficiaryFactory, CustomerFactory, KYCFactory
 
@@ -69,17 +70,15 @@ class TestKYCForm:
 
 
 class TestKYCReview:
-    def test_approval_opens_the_chosen_account_and_issues_a_valid_card(self, staff):
+    def test_approval_opens_the_chosen_account_without_a_card(self, staff):
         kyc = submitted(first_account_type=BankAccount.Type.CURRENT)
         account = approve_kyc(kyc, reviewer=staff, risk=KYC.Risk.MEDIUM)
-        card = Card.objects.get(account=account)
         kyc.refresh_from_db()
         assert (kyc.status, kyc.risk_rating, kyc.reviewed_by) == (KYC.Status.APPROVED, KYC.Risk.MEDIUM, staff)
         assert kyc.user.is_verified and account.status == BankAccount.Status.ACTIVE
         assert account.primary_holder() == kyc.user and account.type == BankAccount.Type.CURRENT
         assert account.number.startswith("01") and len(account.number) == 12
-        assert card.holder == kyc.user and card.status == Card.Status.ACTIVE
-        assert luhn_checksum_ok(card.decrypt_number())
+        assert not account.cards.exists()
         assert Notification.objects.filter(recipient=kyc.user, title="Your account is open").exists()
 
     @pytest.mark.parametrize(("pep", "income", "risk"), [
@@ -117,7 +116,7 @@ class TestKYCReview:
 
         staff_client.post(reverse("admin:accounts_kyc_approve_kyc", args=[kyc.pk]), {"risk": "low", "_form_submitted": "on"})
         kyc.user.refresh_from_db()
-        assert kyc.user.is_verified and kyc.user.bank_accounts.exists() and kyc.user.cards.exists()
+        assert kyc.user.is_verified and kyc.user.bank_accounts.exists()
 
     def test_staff_ask_for_changes_from_the_admin(self, staff_client):
         kyc = submitted()
@@ -147,8 +146,59 @@ class TestCards:
         assert customer_client.post(reverse("bank:card-action", args=[other_card.pk, "freeze"])).status_code == 404
         assert Card.objects.get(pk=other_card.pk).status == Card.Status.ACTIVE
 
-    def test_only_freeze_and_unfreeze_are_routable(self, customer_client, customer):
-        assert customer_client.post(f"/cards/{customer.cards.get().pk}/cancel/").status_code == 404
+    def test_only_freeze_unfreeze_and_cancel_are_routable(self, customer_client, customer):
+        assert customer_client.post(f"/cards/{customer.cards.get().pk}/delete/").status_code == 404
+
+    def test_a_cancelled_card_stays_cancelled(self, customer_client, customer):
+        card = customer.cards.get()
+        customer_client.post(reverse("bank:card-action", args=[card.pk, "cancel"]))
+        customer_client.post(reverse("bank:card-action", args=[card.pk, "unfreeze"]))
+        assert Card.objects.get(pk=card.pk).status == Card.Status.CANCELLED
+
+    def test_customers_get_a_valid_virtual_card_on_the_account_they_choose(self, customer_client, customer):
+        current = BankAccountFactory(holder=customer, type=BankAccount.Type.CURRENT, card=False)
+        assert customer_client.post(reverse("bank:cards"), {"account": current.pk})["Location"] == reverse("bank:cards")
+        card = Card.objects.get(account=current)
+        assert (card.holder, card.status) == (customer, Card.Status.ACTIVE)
+        assert luhn_checksum_ok(card.decrypt_number())
+        assert Notification.objects.filter(recipient=customer, title="Virtual card ready").exists()
+
+    def test_one_live_card_per_holder_per_account(self, customer, account):
+        with pytest.raises(CardRequestError, match="already have a card"):
+            request_card(owner=customer, account_id=account.pk)
+        account.cards.update(status=Card.Status.CANCELLED)
+        assert request_card(owner=customer, account_id=account.pk).status == Card.Status.ACTIVE
+
+    def test_the_form_offers_only_accounts_without_a_live_card(self, customer_client, customer, account):
+        current = BankAccountFactory(holder=customer, type=BankAccount.Type.CURRENT, card=False)
+        form = customer_client.get(reverse("bank:cards")).context["form"]
+        assert list(form.fields["account"].queryset) == [current]
+        response = customer_client.post(reverse("bank:cards"), {"account": account.pk})
+        assert response.status_code == 200 and response.context["form"].errors["account"]
+
+    def test_each_joint_holder_gets_their_own_card(self, customer, account):
+        partner = CustomerFactory(account=False)
+        AccountHolder.objects.create(account=account, customer=partner, role=AccountHolder.Role.JOINT)
+        card = request_card(owner=partner, account_id=account.pk)
+        assert card.holder == partner and account.cards.count() == 2
+
+    @pytest.mark.parametrize("case", ["not_mine", "frozen_account", "blocked"])
+    def test_cards_are_refused_where_they_should_be(self, customer, account, case):
+        target = BankAccountFactory(card=False) if case == "not_mine" else account
+        account.cards.update(status=Card.Status.CANCELLED)
+        if case == "frozen_account":
+            BankAccount.objects.filter(pk=account.pk).update(status=BankAccount.Status.FROZEN)
+        if case == "blocked":
+            User.objects.filter(pk=customer.pk).update(is_blocked=True)
+        with pytest.raises(CardRequestError):
+            request_card(owner=customer, account_id=target.pk)
+
+    def test_a_blocked_customer_can_still_freeze_their_card(self, customer_client, customer):
+        User.objects.filter(pk=customer.pk).update(is_blocked=True)
+        card = customer.cards.get()
+        assert customer_client.get(reverse("bank:cards")).status_code == 200
+        customer_client.post(reverse("bank:card-action", args=[card.pk, "freeze"]))
+        assert Card.objects.get(pk=card.pk).status == Card.Status.FROZEN
 
     def test_cards_page_lists_masked_numbers(self, customer_client, customer):
         page = customer_client.get(reverse("bank:cards")).content.decode()

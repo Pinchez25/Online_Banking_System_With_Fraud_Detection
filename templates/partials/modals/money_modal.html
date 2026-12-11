@@ -50,7 +50,7 @@ kind is one of: send, deposit, withdraw
                     <span>{% translate "Save as a beneficiary" %}</span>
                 </label>
             {% elif kind == "withdraw" %}
-                <p class="field__hint">{% translate "Withdrawals are made against your active debit card." %}</p>
+                <p class="field__hint">{% translate "No card needed: the cash comes straight from this account." %}</p>
             {% endif %}
             <p class="field__hint">{% translate "Every request is screened for fraud in real time, then sent for bank approval." %}</p>
 

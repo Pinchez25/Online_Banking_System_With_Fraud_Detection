@@ -4,7 +4,7 @@ from uuid import uuid4
 import pytest
 from django.urls import reverse
 
-from bank.models import BankAccount, Card, Notification, Transaction
+from bank.models import BankAccount, Notification, Transaction
 from bank.services.transactions import (
     AccountBlockedError,
     AccountNotOpenError,
@@ -80,10 +80,9 @@ class TestRequestRules:
         txn = request_transaction(account=BankAccountFactory(holder__is_blocked=True), txn_type="D", amount="50")
         assert txn.status == S.SCREENING
 
-    def test_withdrawals_need_an_active_card(self, sender):
-        sender.cards.update(status=Card.Status.FROZEN)
-        with pytest.raises(TransactionRequestError, match="active debit card"):
-            request_transaction(account=sender, txn_type="W", amount="100")
+    def test_withdrawals_need_no_card(self):
+        sender = BankAccountFactory(balance="500", card=False)
+        assert request_transaction(account=sender, txn_type="W", amount="100").status == S.SCREENING
 
     @pytest.mark.parametrize("payee_kwargs", [{"status": BankAccount.Status.FROZEN}, {"holder__is_blocked": True}])
     def test_payments_only_go_to_open_unblocked_accounts(self, sender, payee_kwargs):

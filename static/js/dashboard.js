@@ -340,3 +340,9 @@ for (const form of document.querySelectorAll('[data-account-request]')) {
     joint.addEventListener('change', sync);
     sync();
 }
+
+// Forms that do something permanent ask first.
+document.addEventListener('submit', (event) => {
+    const message = event.target.dataset?.confirm;
+    if (message && !window.confirm(message)) event.preventDefault();
+});

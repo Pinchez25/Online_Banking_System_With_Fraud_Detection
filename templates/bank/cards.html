@@ -9,13 +9,28 @@
 <header class="page-header">
     <div>
         <h1>{% translate "Cards" %}</h1>
-        <p>{% translate "Freeze a card instantly if it's lost or you don't recognise a payment. Withdrawals need an active card." %}</p>
+        <p>{% translate "Virtual debit cards, issued instantly. Freeze one if you don't recognise a payment, or cancel it and get a new one." %}</p>
     </div>
 </header>
 
 <p class="sr-only" data-card-status aria-live="polite"
    data-shown-label="{% blocktranslate with seconds=details_visible_seconds %}Card details shown. They hide in {{ seconds }} seconds.{% endblocktranslate %}"
    data-hidden-label="{% translate 'Card details hidden.' %}" data-copied-label="{% translate 'Card number copied.' %}"></p>
+
+{% if form.fields.account.queryset.exists %}
+<section class="panel panel--tight card-request mb-16">
+    <form method="post" class="card-request__form">
+        {% csrf_token %}
+        <div class="card-request__text">
+            <h2>{% translate "Get a virtual card" %}</h2>
+            <p class="panel__subtitle">{% translate "It's ready to use at once, and draws on the account you choose." %}</p>
+        </div>
+        {% include "partials/form_field.html" with field=form.account %}
+        <button class="btn btn--primary" type="submit">{% translate "Get card" %}</button>
+    </form>
+    {% if form.non_field_errors %}<p class="field__error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+</section>
+{% endif %}
 
 <div class="card-grid">
     {% for card in cards %}
@@ -26,20 +41,29 @@
             <dt>{% translate "Expires" %}</dt><dd>{{ card.expiry }}</dd>
             <dt>{% translate "Issued" %}</dt><dd>{{ card.issued_at|date:"j M Y" }}</dd>
         </dl>
-        {% if card.status == "active" %}
-        <form method="post" action="{% url 'bank:card-action' card.pk 'freeze' %}">
-            {% csrf_token %}
-            <button class="btn btn--danger" type="submit">{% translate "Freeze card" %}</button>
-        </form>
-        {% elif card.status == "frozen" %}
-        <form method="post" action="{% url 'bank:card-action' card.pk 'unfreeze' %}">
-            {% csrf_token %}
-            <button class="btn btn--primary" type="submit">{% translate "Unfreeze card" %}</button>
-        </form>
+        {% if card.status != "cancelled" %}
+        <div class="card-tile__actions">
+            {% if card.status == "active" %}
+            <form method="post" action="{% url 'bank:card-action' card.pk 'freeze' %}">
+                {% csrf_token %}
+                <button class="btn btn--danger" type="submit">{% translate "Freeze card" %}</button>
+            </form>
+            {% else %}
+            <form method="post" action="{% url 'bank:card-action' card.pk 'unfreeze' %}">
+                {% csrf_token %}
+                <button class="btn btn--primary" type="submit">{% translate "Unfreeze card" %}</button>
+            </form>
+            {% endif %}
+            <form method="post" action="{% url 'bank:card-action' card.pk 'cancel' %}"
+                  data-confirm="{% translate 'Cancel this card for good? You can get a new one afterwards.' %}">
+                {% csrf_token %}
+                <button class="btn btn--ghost" type="submit">{% translate "Cancel card" %}</button>
+            </form>
+        </div>
         {% endif %}
     </section>
     {% empty %}
-    <p class="panel__empty">{% translate "No cards have been issued to your account." %}</p>
+    <p class="panel__empty">{% translate "You have no cards yet." %}</p>
     {% endfor %}
 </div>
 {% endblock %}

@@ -1,5 +1,6 @@
 """Know-your-customer review and account opening. A customer signs up, then submits KYC; staff
-approve it (opening the first account they chose, with a debit card), ask for changes, or reject it."""
+approve it (opening the first account they chose), ask for changes, or reject it. Cards are issued
+on request, in bank.services.cards."""
 from __future__ import annotations
 
 import logging
@@ -111,7 +112,7 @@ def _required_note(note: str) -> str:
 
 
 def approve_kyc(kyc: KYC, *, reviewer=None, risk: str = "") -> BankAccount:
-    """Verify the customer and open the first account they asked for, with a debit card."""
+    """Verify the customer and open the first account they asked for."""
     ensure_not_own(reviewer, customers=(kyc.user_id,), subject="account application")
     with transaction.atomic():
         kyc = _lock_submitted(kyc)
@@ -119,12 +120,11 @@ def approve_kyc(kyc: KYC, *, reviewer=None, risk: str = "") -> BankAccount:
             raise KYCError(_("Choose a risk rating."))
         _decided(kyc, KYC.Status.APPROVED, reviewer, risk=risk or kyc.suggested_risk)
         account = open_bank_account(kyc.user, kyc.first_account_type)
-        card = issue_card(account, kyc.user)
         create_alert(
             recipient_id=kyc.user_id,
             title="Your account is open",
-            body=f"You're verified. {account.get_type_display()} account {account.number} is ready, and your debit "
-                 f"card ending {card.last4} is active.",
+            body=f"You're verified. {account.get_type_display()} account {account.number} is ready. Get a virtual "
+                 "debit card for it under Cards whenever you need one.",
             level=Notification.Level.SUCCESS,
         )
     logger.info("KYC approved for %s; opened account %s", kyc.user_id, account.pk)

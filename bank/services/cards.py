@@ -10,13 +10,19 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from accounts.models import User
-from bank.models import Card, CardDetailsAccess, Notification
+from bank.models import AccountHolder, BankAccount, Card, CardDetailsAccess, Notification
 from bank.services.notifications import create_alert
+from bank.services.onboarding import issue_card
 
 _TRANSITIONS = {
-    "freeze": (Card.Status.ACTIVE, Card.Status.FROZEN),
-    "unfreeze": (Card.Status.FROZEN, Card.Status.ACTIVE),
+    "freeze": ((Card.Status.ACTIVE,), Card.Status.FROZEN),
+    "unfreeze": ((Card.Status.FROZEN,), Card.Status.ACTIVE),
+    "cancel": (Card.LIVE_STATUSES, Card.Status.CANCELLED),
 }
+
+
+class CardRequestError(Exception):
+    pass
 
 
 class CardDetailsError(Exception):
@@ -35,17 +41,35 @@ class CardDetails:
 
 
 def set_card_state(*, owner, card_id, action: str) -> Card:
-    """Freeze or unfreeze one of `owner`'s cards. Cancelled cards cannot change."""
-    from_status, to_status = _TRANSITIONS[action]
+    """Freeze, unfreeze or cancel one of `owner`'s cards. Cancelled cards cannot change."""
+    from_statuses, to_status = _TRANSITIONS[action]
     card = get_object_or_404(Card, pk=card_id, holder_id=owner.pk)
-    if card.status == from_status:
+    if card.status in from_statuses:
         card.status = to_status
         card.save(update_fields=["status"])
     return card
 
 
-def has_usable_card(account_id) -> bool:
-    return Card.objects.filter(account_id=account_id, status=Card.Status.ACTIVE).exists()
+def request_card(*, owner: User, account_id) -> Card:
+    """Issue `owner` a virtual debit card on one of their open accounts, at once. A holder has at
+    most one live card per account; cancelling it frees the slot for a replacement."""
+    with transaction.atomic():
+        owner = User.objects.select_for_update().get(pk=owner.pk)
+        if owner.is_blocked:
+            raise CardRequestError(_("New cards can't be issued while your accounts are restricted."))
+        holding = (AccountHolder.objects.select_related("account")
+                   .filter(customer=owner, account_id=account_id).first())
+        if holding is None:
+            raise CardRequestError(_("Choose one of your accounts."))
+        account = holding.account
+        if account.status != BankAccount.Status.ACTIVE:
+            raise CardRequestError(_("Cards can only be issued on an open account."))
+        if Card.objects.filter(account=account, holder=owner, status__in=Card.LIVE_STATUSES).exists():
+            raise CardRequestError(_("You already have a card on this account. Cancel it to get a new one."))
+        card = issue_card(account, owner)
+        create_alert(recipient_id=owner.pk, level=Notification.Level.SUCCESS, title="Virtual card ready",
+                     body=f"Your virtual debit card ending {card.last4} on account {account.number} is active.")
+    return card
 
 
 def reveal_card_details(*, owner, card_id, password: str, ip_address: str | None = None) -> CardDetails:

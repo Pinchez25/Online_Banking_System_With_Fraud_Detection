@@ -222,14 +222,14 @@ class KYCAdmin(ModelAdmin):
     @action(description=_("Approve & open"), url_path="approve", icon="how_to_reg", variant=ActionVariant.SUCCESS,
             permissions=["review"], dialog={
                 "title": _("Verify this customer"),
-                "description": _("Opens the account they chose and issues a debit card."),
+                "description": _("Opens the account they chose."),
                 "form_class": ApproveKYCForm,
                 "form_submit_text": _("Approve & open"),
             })
     def approve_kyc(self, request, form, object_id):
         return self._review(request, object_id,
                             lambda kyc: approve_kyc(kyc, reviewer=request.user, risk=form.cleaned_data["risk"]),
-                            _("verified; account opened and card issued."))
+                            _("verified; account opened."))
 
     @action(description=_("Ask for changes"), url_path="request-changes", icon="edit_note",
             variant=ActionVariant.WARNING, permissions=["review"], dialog={

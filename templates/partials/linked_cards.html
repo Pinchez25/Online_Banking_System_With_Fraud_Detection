@@ -8,7 +8,7 @@
         {% for card in cards %}
             {% include "partials/bank_card.html" with card=card %}
         {% empty %}
-        <p class="panel__empty">{% if current_account %}{% translate "No cards issued." %}{% else %}{% translate "Your debit card is issued when your account opens." %}{% endif %}</p>
+        <p class="panel__empty">{% if current_account %}{% translate "No cards yet." %} <a href="{% url 'bank:cards' %}">{% translate "Get a virtual card" %}</a>{% else %}{% translate "You can get a virtual card once your account opens." %}{% endif %}</p>
         {% endfor %}
     </div>
 </section>

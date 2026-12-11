@@ -62,18 +62,26 @@ def test_send_money_to_a_saved_beneficiary_then_export_it(sign_in, customer):
     assert reference in open(download.value.path()).read()
 
 
-def test_a_frozen_card_blocks_withdrawals(sign_in, customer):
+def test_a_card_is_cancelled_replaced_and_withdrawals_need_none(sign_in, customer):
     page = sign_in(customer)
     page.get_by_role("link", name="Cards").click()
     page.get_by_role("button", name="Freeze card").click()
     expect(page.locator(".pill--frozen")).to_be_visible()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="Cancel card").click()
+    expect(page.locator(".pill--cancelled")).to_be_visible()
 
+    page.get_by_role("button", name="Get card").click()
+    expect(page.get_by_text(re.compile(r"Your virtual card .+ is ready."))).to_be_visible()
+    expect(page.locator(".pill--active")).to_be_visible()
+
+    customer.cards.update(status="cancelled")
     page.get_by_role("link", name="Overview").click()
     page.get_by_role("button", name="Withdraw").click()
     page.locator("#withdrawModal input[name='amount']").fill("100")
     page.locator("#withdrawModal button[type='submit']").click()
-    expect(page.get_by_text("Withdrawals need an active debit card")).to_be_visible()
-    assert not Transaction.objects.exists()
+    expect(page.get_by_text(re.compile(r"Withdrawal request \w+ received"))).to_be_visible()
+    assert Transaction.objects.get().type == "W"
 
 
 def test_idle_customers_are_warned_then_signed_out(settings, sign_in, customer):
