@@ -4,7 +4,8 @@ import sys
 import pytest
 
 PROFILE = "Online_Banking_System.settings.prod"
-REQUIRED = {"SECRET_KEY": "x", "ALLOWED_HOSTS": "bank.example", "EMAIL_HOST": "smtp.example", "EMAIL_PORT": "587"}
+REQUIRED = {"SECRET_KEY": "x", "CARD_ENCRYPTION_KEY": "k", "ALLOWED_HOSTS": "bank.example",
+            "EMAIL_HOST": "smtp.example", "EMAIL_PORT": "587"}
 
 
 def load_prod(monkeypatch, env):

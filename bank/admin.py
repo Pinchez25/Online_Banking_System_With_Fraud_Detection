@@ -361,7 +361,6 @@ class CardAdmin(ModelAdmin):
     search_fields = ("account__username", "account__email", "account__account_number")
     list_select_related = ("account",)
     readonly_fields = ("account", "masked_number", "expiry_month", "expiry_year", "issued_at")
-    exclude = ("number",)
 
     def has_add_permission(self, request):
         return False

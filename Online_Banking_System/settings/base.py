@@ -7,6 +7,8 @@ from django.utils.translation import gettext_lazy as _
 BASE_DIR = Path(__file__).resolve().parents[2]
 
 SECRET_KEY = os.getenv("SECRET_KEY")
+# Fernet key that encrypts stored card numbers; it also derives the key for their lookup digests.
+CARD_ENCRYPTION_KEY = os.getenv("CARD_ENCRYPTION_KEY")
 
 
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
