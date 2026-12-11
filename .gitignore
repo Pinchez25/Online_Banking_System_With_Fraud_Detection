@@ -134,6 +134,8 @@ celerybeat.pid
 
 # Environments
 .env
+.env.infisical
+.infisical.yaml
 .venv
 env/
 venv/
