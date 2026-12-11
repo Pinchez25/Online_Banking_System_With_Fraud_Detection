@@ -1,11 +1,7 @@
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
-from django.http import HttpResponse
-from django.shortcuts import redirect
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from unfold.admin import ModelAdmin, TabularInline
@@ -18,6 +14,7 @@ from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextareaWidget
 from fraud.models import RiskAssessment
 from institution.services import format_money
 
+from .admin_helpers import back, hx_redirect
 from .models import (
     AccountHolder,
     AccountRequest,
@@ -82,11 +79,6 @@ class ReversalForm(BaseDialogForm):
 class DecisionForm(BaseDialogForm):
     note = forms.CharField(max_length=500, label=_("Reason for the decision"), widget=UnfoldAdminTextareaWidget,
                            help_text=_("Shown to both customers."))
-
-
-def _go(request, url):
-    """Redirect, including out of an htmx dialog."""
-    return HttpResponse(headers={"HX-Redirect": url}) if request.headers.get("HX-Request") else redirect(url)
 
 
 class TransactionApprovalMixin:
@@ -213,12 +205,12 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
     @action(description=_("Approve"), url_path="approve", icon="check_circle", variant=ActionVariant.SUCCESS)
     def approve_row(self, request, object_id):
         self._approve(request, Transaction.objects.filter(pk=object_id))
-        return redirect(request.headers.get("referer") or reverse("admin:bank_transaction_changelist"))
+        return back(request, reverse("admin:bank_transaction_changelist"))
 
     @action(description=_("Reject"), url_path="reject", icon="cancel", variant=ActionVariant.DANGER)
     def reject_row(self, request, object_id):
         self._reject(request, Transaction.objects.filter(pk=object_id))
-        return redirect(request.headers.get("referer") or reverse("admin:bank_transaction_changelist"))
+        return back(request, reverse("admin:bank_transaction_changelist"))
 
     @action(description=_("Reverse"), url_path="reverse", icon="undo", variant=ActionVariant.WARNING,
             permissions=["approve"], dialog={
@@ -239,7 +231,7 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
         else:
             self.message_user(request, f"Reversal case {case.reference} opened for {original.transaction_id}: "
                                        f"{case.get_status_display().lower()}.", messages.SUCCESS)
-        return _go(request, reverse("admin:bank_transaction_change", args=[object_id]))
+        return hx_redirect(request, reverse("admin:bank_transaction_change", args=[object_id]))
 
     def get_form(self, request, obj=None, **kwargs):
         form = super().get_form(request, obj, **kwargs)
@@ -277,12 +269,10 @@ class ReversalQueueFilter(admin.SimpleListFilter):
         return [("decide", _("Needs a decision")), ("overdue", _("Past its deadline"))]
 
     def queryset(self, request, queryset):
-        now = timezone.now()
         if self.value() == "decide":
-            return queryset.filter(status=ReversalRequest.Status.UNDER_REVIEW)
+            return queryset.needs_decision()
         if self.value() == "overdue":
-            return queryset.filter(Q(status=ReversalRequest.Status.AWAITING_RECIPIENT, respond_by__lt=now)
-                                   | Q(status=ReversalRequest.Status.UNDER_REVIEW, review_by__lt=now))
+            return queryset.overdue()
         return queryset
 
 
@@ -342,7 +332,7 @@ class ReversalRequestAdmin(ModelAdmin):
         else:
             outcome = _("reversed") if reverse_it else _("declined")
             self.message_user(request, f"{case.reference} was {outcome}.", messages.SUCCESS)
-        return _go(request, reverse("admin:bank_reversalrequest_change", args=[object_id]))
+        return hx_redirect(request, reverse("admin:bank_reversalrequest_change", args=[object_id]))
 
     @action(description=_("Reverse"), url_path="reverse", icon="undo", variant=ActionVariant.WARNING,
             permissions=["decide"], dialog={
@@ -507,7 +497,7 @@ class AccountRequestAdmin(ModelAdmin):
             self.message_user(request, str(error), messages.WARNING)
         else:
             self.message_user(request, done, messages.SUCCESS)
-        return _go(request, reverse("admin:bank_accountrequest_change", args=[object_id]))
+        return hx_redirect(request, reverse("admin:bank_accountrequest_change", args=[object_id]))
 
     @action(description=_("Approve & open"), url_path="approve", icon="group_add", variant=ActionVariant.SUCCESS,
             permissions=["decide"])

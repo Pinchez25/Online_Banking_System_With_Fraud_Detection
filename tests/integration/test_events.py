@@ -2,10 +2,12 @@ from unittest.mock import patch
 
 import pytest
 from celery.exceptions import Retry
+from django.utils import timezone
 
 from events import relay
 from events.bus import PublishError
 from events.models import OutboxEvent
+from events.outbox import republish
 from events.tasks import purge_published_outbox, relay_outbox
 from tests.factories import OutboxEventFactory
 
@@ -87,3 +89,11 @@ def test_published_events_are_purged_after_retention(bus, use_bus):
     with use_bus(bus):
         relay_outbox()
     assert purge_published_outbox(retention_hours=-1) == 3
+
+
+def test_republishing_marks_events_unpublished_and_starts_a_relay(db):
+    events = OutboxEventFactory.create_batch(2, published_at=timezone.now())
+    with patch.object(relay_outbox, "delay") as delay:
+        assert republish(OutboxEvent.objects.filter(pk__in=[e.pk for e in events])) == 2
+    delay.assert_called_once()
+    assert not OutboxEvent.objects.filter(published_at__isnull=False).exists()

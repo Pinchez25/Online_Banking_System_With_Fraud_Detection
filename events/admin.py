@@ -3,7 +3,7 @@ from unfold.admin import ModelAdmin
 from unfold.decorators import display
 
 from events.models import OutboxEvent
-from events.tasks import relay_outbox
+from events.outbox import republish
 
 
 class PublishedFilter(admin.SimpleListFilter):
@@ -41,6 +41,5 @@ class OutboxEventAdmin(ModelAdmin):
 
     @admin.action(description="Re-publish selected events")
     def requeue(self, request, queryset):
-        updated = queryset.update(published_at=None)
-        relay_outbox.delay()
+        updated = republish(queryset)
         self.message_user(request, f"{updated} event(s) queued for re-publishing.", messages.SUCCESS)

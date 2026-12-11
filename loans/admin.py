@@ -1,7 +1,6 @@
 from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
@@ -9,6 +8,7 @@ from unfold.contrib.filters.admin import ChoicesDropdownFilter, RangeDateTimeFil
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
 
+from bank.admin_helpers import back
 from loans.models import Loan, LoanRepayment
 from loans.services import LoanError, approve_loan, reject_loan
 
@@ -65,7 +65,7 @@ class LoanAdmin(ModelAdmin):
             self.message_user(request, f"Loan #{loan.pk} {verb}.", messages.SUCCESS)
         except (LoanError, PermissionDenied) as error:
             self.message_user(request, str(error), messages.WARNING)
-        return redirect(request.headers.get("referer") or reverse("admin:loans_loan_changelist"))
+        return back(request, reverse("admin:loans_loan_changelist"))
 
     @action(description=_("Approve & disburse"), url_path="approve", icon="payments", variant=ActionVariant.SUCCESS,
             permissions=["change"])

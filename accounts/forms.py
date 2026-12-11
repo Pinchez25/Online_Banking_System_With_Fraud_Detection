@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.forms import inlineformset_factory
 from django.utils.translation import gettext_lazy as _
 
-from loans.models import Loan
+from loans.services import has_open_loan
 
 from .models import KYC, NextOfKin, Profile, User
 from .uploads import DOCUMENT_ACCEPT, DOCUMENT_MAX_SIDE, IMAGE_ACCEPT, clean_document, clean_image
@@ -173,7 +173,7 @@ class AccountDeactivationForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        if Loan.objects.filter(account__holdings__customer=self.user, status__in=Loan.OPEN_STATUSES).exists():
+        if has_open_loan(self.user):
             raise ValidationError(_("Repay your loan, or withdraw your loan application, before closing your account."))
         return cleaned
 

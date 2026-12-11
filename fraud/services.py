@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import logging
 
+from django.db import transaction
+
 from bank.models import Transaction
 from events.contracts import TransactionRequested
+from fraud.models import FraudModelVersion
 from fraud.profiles import ProfileStore
 
 logger = logging.getLogger(__name__)
@@ -31,3 +34,11 @@ def rebuild_profiles(store: ProfileStore | None = None, chunk_size: int = 2000) 
         count += 1
     logger.info("Rebuilt fraud profiles from %d transactions", count)
     return count
+
+
+def activate_model(version_id) -> FraudModelVersion:
+    """Make `version_id` the only active model; scorers pick it up within FRAUD["MODEL_CACHE_SECONDS"]."""
+    with transaction.atomic():
+        FraudModelVersion.objects.filter(is_active=True).update(is_active=False)
+        FraudModelVersion.objects.filter(pk=version_id).update(is_active=True)
+    return FraudModelVersion.objects.only("version").get(pk=version_id)

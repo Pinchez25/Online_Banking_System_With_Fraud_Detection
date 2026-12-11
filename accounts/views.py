@@ -14,7 +14,6 @@ from django.contrib.auth.views import (
     PasswordResetDoneView,
     PasswordResetView,
 )
-from django.db import transaction
 from django.db.models import prefetch_related_objects
 from django.http import HttpResponse
 from django.shortcuts import redirect
@@ -37,6 +36,7 @@ from .forms import (
     ProfileUpdateForm,
 )
 from .models import KYC, Profile, User
+from .services import update_profile
 from .utils import send_login_alert
 
 logger = logging.getLogger(__name__)
@@ -195,10 +195,7 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
             self.next_of_kin_formset = formset
             return self.form_invalid(form)
 
-        with transaction.atomic():
-            self.object = form.save()
-            formset.instance = self.object
-            formset.save()
+        self.object = update_profile(form, formset)
 
         logger.info("Profile %s updated fields: %s", self.object.pk, form.changed_data)
         messages.success(self.request, _("Your profile has been updated."))

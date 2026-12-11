@@ -10,6 +10,7 @@ from django.urls import resolve, reverse
 from PIL import Image
 
 from accounts.models import NextOfKin, Profile, User
+from accounts.services import deactivate_customers, unblock_customers
 from loans.services import apply_for_loan
 from tests.factories import CustomerFactory
 from tests.uploads import jpeg
@@ -237,3 +238,16 @@ def test_signing_in_sends_a_login_alert(client, customer, password):
                 HTTP_USER_AGENT="Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0")
     [email] = mail.outbox
     assert "login alert" in email.subject and "Firefox" in email.body
+
+
+def test_deactivating_customers_skips_those_already_inactive(db):
+    active, inactive = CustomerFactory(), CustomerFactory(is_active=False)
+    assert deactivate_customers(User.objects.filter(pk__in=[active.pk, inactive.pk])) == 1
+    active.refresh_from_db()
+    assert not active.is_active and active.deactivated_at
+
+
+def test_unblocking_customers_counts_only_those_blocked(db):
+    blocked, clear = CustomerFactory(is_blocked=True), CustomerFactory()
+    assert unblock_customers(User.objects.filter(pk__in=[blocked.pk, clear.pk])) == 1
+    assert not User.objects.filter(is_blocked=True).exists()

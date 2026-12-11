@@ -181,6 +181,11 @@ def repay_loan(*, account, loan_id, amount, request_key=None) -> Loan:
     return loan
 
 
+def has_open_loan(customer) -> bool:
+    """An application or an unpaid loan on any account `customer` holds."""
+    return Loan.objects.filter(account__holdings__customer=customer, status__in=Loan.OPEN_STATUSES).exists()
+
+
 def loans_of(account_id) -> list[Loan]:
     return list(Loan.objects.filter(account_id=account_id))
 

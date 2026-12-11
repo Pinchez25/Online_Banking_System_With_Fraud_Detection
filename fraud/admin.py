@@ -1,7 +1,5 @@
 from django.conf import settings
 from django.contrib import admin, messages
-from django.db import transaction
-from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.html import format_html_join
 from django.utils.translation import gettext_lazy as _
@@ -11,8 +9,10 @@ from unfold.decorators import action, display
 from unfold.enums import ActionVariant
 
 from bank.admin import DECISION_COLOURS, STATUS_COLOURS, TransactionApprovalMixin
+from bank.admin_helpers import back
 from bank.models import Transaction
 from fraud.models import FraudModelVersion, RiskAssessment
+from fraud.services import activate_model
 
 
 @admin.register(RiskAssessment)
@@ -72,7 +72,7 @@ class RiskAssessmentAdmin(TransactionApprovalMixin, ModelAdmin):
         return Transaction.objects.filter(risk_assessment__pk=object_id)
 
     def _back(self, request):
-        return redirect(request.headers.get("referer") or reverse("admin:fraud_riskassessment_changelist"))
+        return back(request, reverse("admin:fraud_riskassessment_changelist"))
 
     @action(description=_("Approve transaction"), url_path="approve", icon="check_circle", variant=ActionVariant.SUCCESS)
     def approve_transaction(self, request, object_id):
@@ -116,9 +116,6 @@ class FraudModelVersionAdmin(ModelAdmin):
     @action(description=_("Activate"), url_path="activate", icon="rocket_launch", variant=ActionVariant.PRIMARY,
             permissions=["change"])
     def activate(self, request, object_id):
-        with transaction.atomic():
-            FraudModelVersion.objects.filter(is_active=True).update(is_active=False)
-            FraudModelVersion.objects.filter(pk=object_id).update(is_active=True)
-        version = FraudModelVersion.objects.only("version").get(pk=object_id).version
+        version = activate_model(object_id).version
         self.message_user(request, f"{version} is now active; scorers pick it up within a minute.", messages.SUCCESS)
-        return redirect(request.headers.get("referer") or reverse("admin:fraud_fraudmodelversion_changelist"))
+        return back(request, reverse("admin:fraud_fraudmodelversion_changelist"))

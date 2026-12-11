@@ -4,8 +4,6 @@ from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse
-from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
@@ -17,10 +15,12 @@ from unfold.enums import ActionVariant
 from unfold.forms import AdminPasswordChangeForm, BaseDialogForm, UserChangeForm, UserCreationForm
 from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextareaWidget
 
+from bank.admin_helpers import hx_redirect
 from bank.models import AccountHolder
 from bank.services.onboarding import KYCError, approve_kyc, reject_kyc, request_kyc_changes
 
 from .models import KYC, NextOfKin, Profile, User
+from .services import deactivate_customers, unblock_customers
 
 admin.site.unregister(Group)
 
@@ -99,10 +99,7 @@ class CustomerAdmin(UserAdmin, ModelAdmin):
 
     @admin.action(description=_("Deactivate selected customers"))
     def deactivate_selected_customers(self, request, queryset):
-        count = 0
-        for customer in queryset.filter(is_active=True).iterator():
-            customer.deactivate()
-            count += 1
+        count = deactivate_customers(queryset)
         self.message_user(
             request, ngettext("%d customer was deactivated.", "%d customers were deactivated.", count) % count,
             messages.SUCCESS,
@@ -110,7 +107,7 @@ class CustomerAdmin(UserAdmin, ModelAdmin):
 
     @admin.action(description=_("Unblock selected customers"))
     def unblock_selected_customers(self, request, queryset):
-        count = queryset.filter(is_blocked=True).update(is_blocked=False)
+        count = unblock_customers(queryset)
         self.message_user(
             request, ngettext("%d customer was unblocked.", "%d customers were unblocked.", count) % count,
             messages.SUCCESS,
@@ -150,11 +147,6 @@ def _preview(file) -> str:
     if file.name.lower().endswith(".pdf"):
         return format_html('<span style="font-weight:600">{}</span>', _("Open PDF"))
     return format_html('<img src="{}" alt="" style="max-width:220px;max-height:160px;border-radius:6px">', file.url)
-
-
-def _go(request, url):
-    """Redirect, including out of an htmx dialog."""
-    return HttpResponse(headers={"HX-Redirect": url}) if request.headers.get("HX-Request") else redirect(url)
 
 
 @admin.register(KYC)
@@ -237,7 +229,7 @@ class KYCAdmin(ModelAdmin):
             self.message_user(request, str(error), messages.WARNING)
         else:
             self.message_user(request, f"{kyc.user.get_full_name() or kyc.user.username}: {done}", messages.SUCCESS)
-        return _go(request, reverse("admin:accounts_kyc_change", args=[object_id]))
+        return hx_redirect(request, reverse("admin:accounts_kyc_change", args=[object_id]))
 
     @action(description=_("Approve & open"), url_path="approve", icon="how_to_reg", variant=ActionVariant.SUCCESS,
             permissions=["review"], dialog={

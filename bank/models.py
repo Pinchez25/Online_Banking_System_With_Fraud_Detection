@@ -374,6 +374,17 @@ class Transaction(models.Model):
         self._persisted_status = self.status
 
 
+class ReversalRequestQuerySet(models.QuerySet):
+    def needs_decision(self):
+        return self.filter(status=ReversalRequest.Status.UNDER_REVIEW)
+
+    def overdue(self):
+        """Open cases past their deadline: the recipient's answer, or the bank's decision."""
+        now = timezone.now()
+        return self.filter(Q(status=ReversalRequest.Status.AWAITING_RECIPIENT, respond_by__lt=now)
+                           | Q(status=ReversalRequest.Status.UNDER_REVIEW, review_by__lt=now))
+
+
 class ReversalRequest(models.Model):
     class Status(models.TextChoices):
         AWAITING_RECIPIENT = "awaiting", _("Awaiting recipient")
@@ -396,6 +407,8 @@ class ReversalRequest(models.Model):
         NO_RESPONSE = "no_response", _("Did not respond in time")
 
     OPEN_STATUSES = (Status.AWAITING_RECIPIENT, Status.UNDER_REVIEW)
+
+    objects = ReversalRequestQuerySet.as_manager()
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     reference = models.CharField(_("Reference"), max_length=TRANSACTION_REFERENCE_LENGTH,

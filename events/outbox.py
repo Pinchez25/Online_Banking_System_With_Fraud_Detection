@@ -24,3 +24,10 @@ def _trigger_relay():
         relay_outbox.delay()
     except Exception:
         logger.warning("Could not trigger outbox relay; beat sweep will retry", exc_info=True)
+
+
+def republish(events) -> int:
+    """Mark `events` unpublished and start a relay; returns how many."""
+    count = events.update(published_at=None)
+    relay_outbox.delay()
+    return count

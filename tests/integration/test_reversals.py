@@ -320,6 +320,17 @@ class TestRecord:
             ReversalRequest.objects.filter(pk=asked().pk).update(status=RS.REVERSED)
 
 
+class TestQueues:
+    def test_overdue_cases_are_those_past_the_deadline_of_their_stage(self, asked):
+        waiting, late, deciding = asked(), asked(), asked()
+        ReversalRequest.objects.filter(pk=late.pk).update(respond_by=timezone.now() - timedelta(minutes=1))
+        ReversalRequest.objects.filter(pk=deciding.pk).update(status=RS.UNDER_REVIEW, respond_by=None,
+                                                              review_by=timezone.now() - timedelta(minutes=1))
+        assert set(ReversalRequest.objects.overdue()) == {late, deciding}
+        assert list(ReversalRequest.objects.needs_decision()) == [deciding]
+        assert waiting not in ReversalRequest.objects.overdue()
+
+
 class TestCustomerPage:
     def test_asking_from_the_page(self, client, approved, sender, payee):
         original = approved()
