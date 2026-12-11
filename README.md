@@ -27,11 +27,16 @@ for customers to:
 
 ## Key Features
 
+- Customers and bank accounts are separate: a customer signs in once and can hold several bank accounts
+  (savings or current), each with its own number, balance, cards and history. An account can have more than
+  one holder. Pages and money forms work on the account the customer picks from their accounts strip.
 - Account opening: customers apply online (name and national ID required); staff approve or reject in the
-  back office. Approval assigns an account number and issues a debit card. Only open accounts can transact.
+  back office. Approval opens the customer's first account and issues a debit card on it. Only open
+  accounts can transact; the bank can freeze or close an account.
 - Profile management with next-of-kin data
 - Dashboard with live balance, monthly change, spending breakdown, open requests and loan status
-- Deposits, withdrawals (need an active debit card) and transfers to an account number
+- Deposits, withdrawals (need an active debit card) and transfers to an account number, including between
+  a customer's own accounts
 - Cards: freeze and unfreeze instantly
 - Beneficiaries: saved payees with one-tap "send again"
 - Transaction history with filters and pagination; CSV and PDF export of the filtered set
@@ -82,10 +87,10 @@ event-driven fraud pipeline first, then waits for staff approval.
   account's own history), account drain, large first payment to a new payee, unusual hour,
   pass-through (mule cash-out) and recipient fan-in. Combined with the model by noisy-OR.
   One rule escalates to *manual review*; several firing together, or the model's high-precision band, block.
-- **Fraud hold**: a block restricts the account instead of closing it. The customer stays signed in
-  with read-only access and can still receive deposits. Withdrawals, transfers and loan repayments
-  are refused, and pending payments touching the account wait under *On hold* in the admin until the
-  block is lifted or they are rejected.
+- **Fraud hold**: a block restricts the account's holders instead of closing anything. A blocked customer
+  stays signed in with read-only access and can still receive deposits. Withdrawals, transfers and loan
+  repayments from any account they hold are refused, and pending payments touching those accounts wait
+  under *On hold* in the admin until the block is lifted or they are rejected.
 - **Permanent record**: transactions and fraud assessments are never deleted. A Postgres trigger
   refuses the delete, accounts with ledger history are protected from deletion, and the admin offers
   no delete. A customer's instruction is never edited; staff only approve or reject it. An approved
@@ -242,8 +247,8 @@ lowest score with at least 97% precision. Metrics are reported on an untouched, 
 ## Development Data and Fraud Simulation
 
 With development settings selected, starting the web server (`gunicorn` or `honcho start`) migrates the database and
-seeds five customers: four open accounts with balances, cards and beneficiaries, and one pending
-application. Run `uv run bank_manage seed_dev_data` to seed manually; it is idempotent. Every
+seeds five customers: four with open accounts, balances, cards and beneficiaries (Amina also has a
+current account), and one pending application. Run `uv run bank_manage seed_dev_data` to seed manually; it is idempotent. Every
 seeded user's password is `Passw0rd!dev` (e.g. `amina@example.com`).
 
 To watch a fraudulent transaction get blocked, run a scenario through the real screening pipeline:
@@ -359,7 +364,8 @@ told about the shortfall.
 - The app uses `EMAIL_HOST` and `EMAIL_PORT` for password reset messages and notifications.
 - Mailpit is useful for local development because it captures outbound emails without sending them externally.
 - Redis backs the cache, Channels, Celery and the fraud profiles (separate DB numbers).
-- The app uses a custom `Account` model as the user model.
+- The user model is `accounts.User` (customers and staff); balances live on `bank.BankAccount`, linked to
+  customers through `AccountHolder`.
 
 ## Production Considerations
 
