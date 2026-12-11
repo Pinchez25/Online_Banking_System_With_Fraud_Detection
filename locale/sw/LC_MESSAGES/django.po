@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Django Online Banking System\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 15:54+0300\n"
+"POT-Creation-Date: 2026-12-11 16:13+0300\n"
 "PO-Revision-Date: 2026-12-06 21:49+0300\n"
 "Last-Translator: \n"
 "Language-Team: Kiswahili\n"
@@ -47,10 +47,10 @@ msgstr "Tarehe muhimu"
 
 #: accounts/admin.py:79 accounts/admin.py:190 accounts/models.py:190
 #: bank/admin.py:164 bank/admin.py:330 bank/admin.py:394 bank/admin.py:461
-#: bank/admin.py:496 bank/forms.py:69 bank/models.py:45 bank/models.py:131
-#: bank/models.py:240 bank/models.py:405 bank/models.py:547 fraud/admin.py:100
+#: bank/admin.py:496 bank/forms.py:70 bank/models.py:45 bank/models.py:131
+#: bank/models.py:240 bank/models.py:405 bank/models.py:551 fraud/admin.py:100
 #: loans/admin.py:53 loans/models.py:31 templates/accounts/kyc.html:66
-#: templates/bank/cards.html:25 templates/bank/transactions.html:48
+#: templates/bank/cards.html:40 templates/bank/transactions.html:48
 #: templates/loans/loans.html:58 templates/partials/transaction_history.html:22
 msgid "Status"
 msgstr "Hali"
@@ -159,12 +159,12 @@ msgid "Verify this customer"
 msgstr "Thibitisha mteja huyu"
 
 #: accounts/admin.py:225
-msgid "Opens the account they chose and issues a debit card."
-msgstr "Hufungua akaunti aliyochagua na kutoa kadi ya malipo."
+msgid "Opens the account they chose."
+msgstr "Hufungua akaunti aliyochagua."
 
 #: accounts/admin.py:232
-msgid "verified; account opened and card issued."
-msgstr "amethibitishwa; akaunti imefunguliwa na kadi imetolewa."
+msgid "verified; account opened."
+msgstr "amethibitishwa; akaunti imefunguliwa."
 
 #: accounts/admin.py:234 accounts/admin.py:239
 msgid "Ask for changes"
@@ -222,7 +222,9 @@ msgstr "Taarifa nilizotoa ni za kweli na kamili."
 #: accounts/forms.py:44
 msgid ""
 "I am a politically exposed person, or a close relative or associate of one."
-msgstr "Mimi ni mtu mwenye wadhifa wa kisiasa, au ndugu wa karibu au mshirika wa mtu kama huyo."
+msgstr ""
+"Mimi ni mtu mwenye wadhifa wa kisiasa, au ndugu wa karibu au mshirika wa mtu "
+"kama huyo."
 
 #: accounts/forms.py:110
 msgid "Confirm your password"
@@ -266,7 +268,7 @@ msgstr "wateja"
 
 #: accounts/models.py:65 accounts/models.py:174
 #: accounts/templatetags/account_tags.py:25 bank/models.py:94
-#: bank/models.py:583
+#: bank/models.py:589
 msgid "Customer"
 msgstr "Mteja"
 
@@ -475,7 +477,9 @@ msgstr "Mtu mwenye wadhifa wa kisiasa"
 msgid ""
 "Holds, or recently held, a prominent public office, or is a close family "
 "member or associate of someone who does."
-msgstr "Ana, au alikuwa na hivi karibuni, wadhifa mkubwa wa umma, au ni ndugu wa karibu au mshirika wa mtu aliye nao."
+msgstr ""
+"Ana, au alikuwa na hivi karibuni, wadhifa mkubwa wa umma, au ni ndugu wa "
+"karibu au mshirika wa mtu aliye nao."
 
 #: accounts/models.py:188 templates/accounts/kyc.html:73
 msgid "First account"
@@ -564,7 +568,7 @@ msgstr "Haijasimamishwa"
 msgid "Reason"
 msgstr "Sababu"
 
-#: bank/admin.py:78 bank/forms.py:96 bank/models.py:407
+#: bank/admin.py:78 bank/forms.py:97 bank/models.py:407
 msgid "Details"
 msgstr "Maelezo"
 
@@ -680,7 +684,7 @@ msgstr "Imepita muda wake"
 msgid "Hold"
 msgstr "Uzuiaji"
 
-#: bank/admin.py:304 bank/models.py:227 bank/models.py:480 bank/models.py:602
+#: bank/admin.py:304 bank/models.py:227 bank/models.py:480 bank/models.py:608
 msgid "Recipient"
 msgstr "Mpokeaji"
 
@@ -689,7 +693,7 @@ msgstr "Mpokeaji"
 msgid "Decision"
 msgstr "Uamuzi"
 
-#: bank/admin.py:320 bank/forms.py:29 bank/models.py:235 loans/models.py:24
+#: bank/admin.py:320 bank/forms.py:30 bank/models.py:235 loans/models.py:24
 msgid "Amount"
 msgstr "Kiasi"
 
@@ -762,128 +766,130 @@ msgstr "Wateja wote wawili wanaelezwa sababu."
 msgid "The request was rejected."
 msgstr "Ombi limekataliwa."
 
-#: bank/forms.py:20
+#: bank/forms.py:21
 msgid "This form has expired. Reload the page and try again."
 msgstr "Fomu hii imepitwa na muda. Pakia upya ukurasa na ujaribu tena."
 
-#: bank/forms.py:27 bank/models.py:92 bank/models.py:219 bank/models.py:539
-#: fraud/admin.py:45 loans/models.py:23 templates/partials/bank_card.html:47
-#: templates/partials/sidebar.html:35
+#: bank/forms.py:28 bank/forms.py:138 bank/models.py:92 bank/models.py:219
+#: bank/models.py:543 fraud/admin.py:45 loans/models.py:23
+#: templates/partials/bank_card.html:47 templates/partials/sidebar.html:35
 msgid "Account"
 msgstr "Akaunti"
 
-#: bank/forms.py:31 templates/partials/modals/money_modal.html:44
+#: bank/forms.py:32 templates/partials/modals/money_modal.html:44
 msgid "0.00"
 msgstr "0.00"
 
-#: bank/forms.py:43 templates/partials/modals/money_modal.html:38
+#: bank/forms.py:44 templates/partials/modals/money_modal.html:38
 msgid "e.g. 012345678901"
 msgstr "mf. 012345678901"
 
-#: bank/forms.py:48 templates/partials/modals/money_modal.html:37
+#: bank/forms.py:49 templates/partials/modals/money_modal.html:37
 msgid "Recipient account number"
 msgstr "Nambari ya akaunti ya mpokeaji"
 
-#: bank/forms.py:49 templates/partials/modals/money_modal.html:50
+#: bank/forms.py:50 templates/partials/modals/money_modal.html:50
 msgid "Save as a beneficiary"
 msgstr "Hifadhi kama mnufaika"
 
-#: bank/forms.py:60 bank/models.py:41 templates/partials/summary_cards.html:19
+#: bank/forms.py:61 bank/models.py:41 templates/partials/summary_cards.html:19
 msgid "Account number"
 msgstr "Nambari ya akaunti"
 
-#: bank/forms.py:61 bank/models.py:603
+#: bank/forms.py:62 bank/models.py:609
 msgid "Nickname"
 msgstr "Jina la utani"
 
-#: bank/forms.py:62
+#: bank/forms.py:63
 msgid "e.g. Mum, Landlord"
 msgstr "mf. Mama, mwenye nyumba"
 
-#: bank/forms.py:66 bank/forms.py:67 bank/models.py:401
+#: bank/forms.py:67 bank/forms.py:68 bank/models.py:401
 #: templates/bank/transactions.html:45
 #: templates/partials/transaction_history.html:19
 msgid "Reference"
 msgstr "Rejeleo"
 
-#: bank/forms.py:68 bank/models.py:42 bank/models.py:128
+#: bank/forms.py:69 bank/models.py:42 bank/models.py:128
 #: templates/bank/transactions.html:46
 #: templates/partials/transaction_history.html:20
 msgid "Type"
 msgstr "Aina"
 
-#: bank/forms.py:68
+#: bank/forms.py:69
 msgid "All types"
 msgstr "Aina zote"
 
-#: bank/forms.py:70
+#: bank/forms.py:71
 msgid "All statuses"
 msgstr "Hali zote"
 
-#: bank/forms.py:71
+#: bank/forms.py:72
 msgid "From"
 msgstr "Kuanzia"
 
-#: bank/forms.py:72
+#: bank/forms.py:73
 msgid "To"
 msgstr "Hadi"
 
-#: bank/forms.py:77
+#: bank/forms.py:78
 msgid "The start date must be before the end date."
 msgstr "Tarehe ya kuanza lazima iwe kabla ya tarehe ya mwisho."
 
-#: bank/forms.py:93
+#: bank/forms.py:94
 msgid "Payment"
 msgstr "Malipo"
 
-#: bank/forms.py:94
+#: bank/forms.py:95
 msgid "Choose a transfer"
 msgstr "Chagua uhamisho"
 
-#: bank/forms.py:95
+#: bank/forms.py:96
 msgid "What went wrong?"
 msgstr "Kosa lilikuwa nini?"
 
-#: bank/forms.py:98
+#: bank/forms.py:99
 msgid "e.g. I typed the account number wrong; it was meant for my landlord."
 msgstr ""
 "k.m. Niliandika nambari ya akaunti vibaya; zilikuwa za mwenye nyumba wangu."
 
-#: bank/forms.py:107 templates/bank/reversals.html:48
+#: bank/forms.py:108 templates/bank/reversals.html:48
 msgid "Return the money"
 msgstr "Rudisha pesa"
 
-#: bank/forms.py:107 templates/bank/reversals.html:49
+#: bank/forms.py:108 templates/bank/reversals.html:49
 msgid "Dispute"
 msgstr "Pinga"
 
-#: bank/forms.py:108
+#: bank/forms.py:109
 msgid "Why should you keep it?"
 msgstr "Kwa nini uzibaki nazo?"
 
-#: bank/forms.py:114 bank/services/reversals.py:245
+#: bank/forms.py:115 bank/services/reversals.py:245
 msgid "Tell the bank why you are keeping the money."
 msgstr "Ieleze benki kwa nini unabaki na pesa."
 
-#: bank/forms.py:119
+#: bank/forms.py:120
 msgid "Account type"
 msgstr "Aina ya akaunti"
 
-#: bank/forms.py:121
+#: bank/forms.py:122
 msgid "Share it with another customer (joint account)"
 msgstr "Shiriki na mteja mwingine (akaunti ya pamoja)"
 
-#: bank/forms.py:122
+#: bank/forms.py:123
 msgid "Co-holder's email"
 msgstr "Barua pepe ya mmiliki mwenza"
 
-#: bank/forms.py:123
+#: bank/forms.py:124
 msgid ""
 "They must already bank with us and be verified. They'll be asked to agree, "
 "then we review it."
-msgstr "Lazima awe tayari ni mteja wetu aliyethibitishwa. Ataombwa akubali, kisha tutaikagua."
+msgstr ""
+"Lazima awe tayari ni mteja wetu aliyethibitishwa. Ataombwa akubali, kisha "
+"tutaikagua."
 
-#: bank/forms.py:128
+#: bank/forms.py:129
 msgid "Enter the email of the customer who will share the account."
 msgstr "Weka barua pepe ya mteja atakayeshiriki akaunti."
 
@@ -908,7 +914,7 @@ msgstr "Kutolewa kwa mkopo"
 msgid "Loan repayment"
 msgstr "Ulipo wa mkopo"
 
-#: bank/models.py:36 bank/models.py:534 fraud/admin.py:102 fraud/models.py:20
+#: bank/models.py:36 bank/models.py:536 fraud/admin.py:102 fraud/models.py:20
 #: loans/models.py:16
 msgid "Active"
 msgstr "Inatumika"
@@ -977,7 +983,7 @@ msgstr "Imekataliwa na mmiliki mwenza"
 msgid "Not approved by the bank"
 msgstr "Haikuidhinishwa na benki"
 
-#: bank/models.py:121 bank/models.py:383 bank/models.py:536
+#: bank/models.py:121 bank/models.py:383 bank/models.py:538
 msgid "Cancelled"
 msgstr "Imeghairiwa"
 
@@ -1217,7 +1223,7 @@ msgstr "Mtumaji"
 msgid "Title"
 msgstr "Kichwa"
 
-#: bank/models.py:509 bank/models.py:604 events/models.py:15 fraud/models.py:21
+#: bank/models.py:509 bank/models.py:610 events/models.py:15 fraud/models.py:21
 #: fraud/models.py:60 loans/models.py:67
 msgid "Created at"
 msgstr "Muda wa kuundwa"
@@ -1234,83 +1240,83 @@ msgstr "arifa"
 msgid "notifications"
 msgstr "arifa"
 
-#: bank/models.py:535
+#: bank/models.py:537
 msgid "Frozen"
 msgstr "Imegandishwa"
 
-#: bank/models.py:541 templates/partials/bank_card.html:38
+#: bank/models.py:545 templates/partials/bank_card.html:38
 msgid "Card holder"
 msgstr "Mwenye kadi"
 
-#: bank/models.py:542
+#: bank/models.py:546
 msgid "Encrypted card number"
 msgstr "Nambari ya kadi iliyosimbwa"
 
-#: bank/models.py:543
+#: bank/models.py:547
 msgid "Card number digest"
 msgstr "Muhtasari wa nambari ya kadi"
 
-#: bank/models.py:544
+#: bank/models.py:548
 msgid "Last four digits"
 msgstr "Tarakimu nne za mwisho"
 
-#: bank/models.py:545
+#: bank/models.py:549
 msgid "Expiry month"
 msgstr "Mwezi wa mwisho wa matumizi"
 
-#: bank/models.py:546
+#: bank/models.py:550
 msgid "Expiry year"
 msgstr "Mwaka wa mwisho wa matumizi"
 
-#: bank/models.py:548
+#: bank/models.py:552
 msgid "Issued at"
 msgstr "Muda wa kutolewa"
 
-#: bank/models.py:551
+#: bank/models.py:555
 msgid "card"
 msgstr "kadi"
 
-#: bank/models.py:552
+#: bank/models.py:556
 msgid "cards"
 msgstr "kadi"
 
-#: bank/models.py:581
+#: bank/models.py:587
 msgid "Card"
 msgstr "Kadi"
 
-#: bank/models.py:584
+#: bank/models.py:590
 msgid "Succeeded"
 msgstr "Imefaulu"
 
-#: bank/models.py:585
+#: bank/models.py:591
 msgid "IP address"
 msgstr "Anwani ya IP"
 
-#: bank/models.py:586
+#: bank/models.py:592
 msgid "At"
 msgstr "Wakati"
 
-#: bank/models.py:589
+#: bank/models.py:595
 msgid "card details access"
 msgstr "ufikiaji wa maelezo ya kadi"
 
-#: bank/models.py:590
+#: bank/models.py:596
 msgid "card details accesses"
 msgstr "ufikiaji wa maelezo ya kadi"
 
-#: bank/models.py:600
+#: bank/models.py:606
 msgid "Owner"
 msgstr "Mmiliki"
 
-#: bank/models.py:605
+#: bank/models.py:611
 msgid "Last used at"
 msgstr "Muda wa matumizi ya mwisho"
 
-#: bank/models.py:608
+#: bank/models.py:614
 msgid "beneficiary"
 msgstr "mnufaika"
 
-#: bank/models.py:609
+#: bank/models.py:615
 msgid "beneficiaries"
 msgstr "wanufaika"
 
@@ -1430,19 +1436,35 @@ msgstr "Hii ni mojawapo ya akaunti zako."
 msgid "This account is already one of your beneficiaries."
 msgstr "Akaunti hii tayari iko kwenye wanufaika wako."
 
-#: bank/services/cards.py:60
+#: bank/services/cards.py:59
+msgid "New cards can't be issued while your accounts are restricted."
+msgstr "Kadi mpya haziwezi kutolewa wakati akaunti zako zimezuiliwa."
+
+#: bank/services/cards.py:63
+msgid "Choose one of your accounts."
+msgstr "Chagua mojawapo ya akaunti zako."
+
+#: bank/services/cards.py:66
+msgid "Cards can only be issued on an open account."
+msgstr "Kadi zinaweza kutolewa kwenye akaunti iliyo wazi pekee."
+
+#: bank/services/cards.py:68
+msgid "You already have a card on this account. Cancel it to get a new one."
+msgstr "Tayari una kadi kwenye akaunti hii. Ighairi ili upate mpya."
+
+#: bank/services/cards.py:84
 msgid "Too many attempts to view card details. Try again later."
 msgstr "Majaribio mengi mno ya kuona maelezo ya kadi. Jaribu tena baadaye."
 
-#: bank/services/cards.py:62
+#: bank/services/cards.py:86
 msgid "Card details are unavailable while your account is restricted."
 msgstr "Maelezo ya kadi hayapatikani wakati akaunti yako imewekewa vikwazo."
 
-#: bank/services/cards.py:64
+#: bank/services/cards.py:88
 msgid "Only an active card's details can be shown."
 msgstr "Maelezo ya kadi inayotumika pekee ndiyo yanaweza kuonyeshwa."
 
-#: bank/services/cards.py:74
+#: bank/services/cards.py:98
 msgid "That password is incorrect."
 msgstr "Nenosiri hilo si sahihi."
 
@@ -1454,28 +1476,29 @@ msgstr ""
 "Fomu hii tayari ilitumika kwa ombi tofauti. Pakia upya ukurasa na ujaribu "
 "tena."
 
-#: bank/services/onboarding.py:77
+#: bank/services/onboarding.py:78
 msgid "Your details are already being reviewed."
 msgstr "Taarifa zako tayari zinakaguliwa."
 
-#: bank/services/onboarding.py:78
+#: bank/services/onboarding.py:79
 msgid "Your details are already verified."
 msgstr "Taarifa zako tayari zimethibitishwa."
 
-#: bank/services/onboarding.py:79
+#: bank/services/onboarding.py:80
 msgid "Your application was not approved. Contact support for help."
-msgstr "Ombi lako halikuidhinishwa. Wasiliana na huduma kwa wateja kwa usaidizi."
+msgstr ""
+"Ombi lako halikuidhinishwa. Wasiliana na huduma kwa wateja kwa usaidizi."
 
-#: bank/services/onboarding.py:96
+#: bank/services/onboarding.py:97
 #, python-format
 msgid "%(username)s's details are not waiting for review."
 msgstr "Taarifa za %(username)s hazisubiri ukaguzi."
 
-#: bank/services/onboarding.py:109
+#: bank/services/onboarding.py:110
 msgid "Tell the customer why."
 msgstr "Mweleze mteja sababu."
 
-#: bank/services/onboarding.py:119
+#: bank/services/onboarding.py:120
 msgid "Choose a risk rating."
 msgstr "Chagua kiwango cha hatari."
 
@@ -1582,7 +1605,7 @@ msgstr "Mtumiaji huyu haruhusiwi kuamua ubatilishaji."
 msgid "Only a request under review can be decided."
 msgstr "Ni ombi linalokaguliwa pekee linaloweza kuamuliwa."
 
-#: bank/services/transactions.py:40
+#: bank/services/transactions.py:39
 msgid ""
 "Your account is restricted while we review recent activity, so withdrawals "
 "and transfers are paused. Contact support if you need help."
@@ -1591,42 +1614,35 @@ msgstr ""
 "hivyo utoaji na uhamisho umesitishwa. Wasiliana na huduma kwa wateja ikiwa "
 "unahitaji msaada."
 
-#: bank/services/transactions.py:49
+#: bank/services/transactions.py:48
 msgid "This account is not open, so it cannot be used for payments."
 msgstr "Akaunti hii haijafunguliwa, kwa hivyo haiwezi kutumika kwa malipo."
 
-#: bank/services/transactions.py:58 loans/services.py:68
+#: bank/services/transactions.py:57 loans/services.py:68
 msgid "Enter a valid amount."
 msgstr "Weka kiasi halali."
 
-#: bank/services/transactions.py:62
+#: bank/services/transactions.py:61
 #, python-format
 msgid "The minimum amount is %(amount)s."
 msgstr "Kiasi cha chini ni %(amount)s."
 
-#: bank/services/transactions.py:66
+#: bank/services/transactions.py:65
 #, python-format
 msgid "The maximum amount is %(amount)s."
 msgstr "Kiasi cha juu ni %(amount)s."
 
-#: bank/services/transactions.py:78
+#: bank/services/transactions.py:77
 msgid "Choose a recipient."
 msgstr "Chagua mpokeaji."
 
-#: bank/services/transactions.py:80
+#: bank/services/transactions.py:79
 msgid "You cannot transfer money to the account it comes from."
 msgstr "Huwezi kuhamisha pesa kwenda kwenye akaunti inayotoa pesa hizo."
 
-#: bank/services/transactions.py:83
+#: bank/services/transactions.py:82
 msgid "This account cannot receive payments."
 msgstr "Akaunti hii haiwezi kupokea malipo."
-
-#: bank/services/transactions.py:107
-msgid ""
-"Withdrawals need an active debit card. Unfreeze your card and try again."
-msgstr ""
-"Utoaji wa pesa unahitaji kadi ya malipo inayotumika. Fungua kadi yako kisha "
-"ujaribu tena."
 
 #: bank/services/utils.py:27
 #, python-format
@@ -1642,38 +1658,38 @@ msgstr ""
 msgid "Insufficient funds. Your balance is %(balance)s."
 msgstr "Fedha hazitoshi. Salio lako ni %(balance)s."
 
-#: bank/views.py:60
+#: bank/views.py:61
 msgid "This is available once your account is open and in good standing."
 msgstr ""
 "Hii itapatikana baada ya akaunti yako kufunguliwa na kuwa katika hali nzuri."
 
-#: bank/views.py:104
+#: bank/views.py:105
 #, python-brace-format
 msgid "Account {number} is open."
 msgstr "Akaunti {number} imefunguliwa."
 
-#: bank/views.py:106
+#: bank/views.py:107
 msgid "Invitation sent. Once they agree, we'll review the joint account."
 msgstr "Mwaliko umetumwa. Akikubali, tutakagua akaunti ya pamoja."
 
-#: bank/views.py:127
+#: bank/views.py:128
 msgid "You agreed. We'll review the joint account and let you both know."
 msgstr "Umekubali. Tutakagua akaunti ya pamoja na kuwajulisha nyote wawili."
 
-#: bank/views.py:128
+#: bank/views.py:129
 msgid "Invitation declined."
 msgstr "Mwaliko umekataliwa."
 
-#: bank/views.py:134
+#: bank/views.py:135
 msgid "Request cancelled."
 msgstr "Ombi limeghairiwa."
 
-#: bank/views.py:142
+#: bank/views.py:143
 #, python-brace-format
 msgid "Showing {account}."
 msgstr "Inaonyesha {account}."
 
-#: bank/views.py:228
+#: bank/views.py:229
 #, python-brace-format
 msgid ""
 "{title} request {transaction_id} received. It is being screened and will "
@@ -1682,31 +1698,40 @@ msgstr ""
 "Tumepokea ombi la {title} lenye nambari {transaction_id}. Linachunguzwa "
 "kisha litatumwa kuidhinishwa."
 
-#: bank/views.py:236
+#: bank/views.py:237
 #, python-brace-format
 msgid "{title} could not be submitted."
 msgstr "Haikuwezekana kutuma {title}."
 
+#: bank/views.py:364
+msgid "Cards are available once your account is open."
+msgstr "Kadi zinapatikana baada ya akaunti yako kufunguliwa."
+
 #: bank/views.py:383
+#, python-brace-format
+msgid "Your virtual card {number} is ready."
+msgstr "Kadi yako pepe {number} iko tayari."
+
+#: bank/views.py:406
 #, python-brace-format
 msgid "Card {number} is {status}."
 msgstr "Kadi {number} {status}."
 
-#: bank/views.py:409
+#: bank/views.py:432
 #, python-brace-format
 msgid "{nickname} was added to your beneficiaries."
 msgstr "{nickname} ameongezwa kwenye wanufaika wako."
 
-#: bank/views.py:418
+#: bank/views.py:441
 msgid "Beneficiary removed."
 msgstr "Mnufaika ameondolewa."
 
-#: bank/views.py:446
+#: bank/views.py:469
 msgid "Your account must be open and in good standing to ask for a reversal."
 msgstr ""
 "Akaunti yako lazima iwe wazi na katika hali nzuri ili kuomba ubatilishaji."
 
-#: bank/views.py:455
+#: bank/views.py:478
 #, python-brace-format
 msgid ""
 "Reversal request {reference} sent. The recipient has been asked to return "
@@ -1714,57 +1739,57 @@ msgid ""
 msgstr ""
 "Ombi la ubatilishaji {reference} limetumwa. Mpokeaji ameombwa kurudisha pesa."
 
-#: bank/views.py:483
+#: bank/views.py:506
 msgid "The money has been returned."
 msgstr "Pesa zimerudishwa."
 
-#: bank/views.py:484
+#: bank/views.py:507
 msgid ""
 "Thanks. The bank will review the request; the money stays on hold until then."
 msgstr "Asante. Benki itakagua ombi; pesa zitabaki zimezuiliwa hadi hapo."
 
-#: bank/views.py:496
+#: bank/views.py:519
 msgid "Reversal request withdrawn."
 msgstr "Ombi la ubatilishaji limeondolewa."
 
-#: bank/views.py:514
+#: bank/views.py:537
 msgid "Transaction alerts"
 msgstr "Tahadhari za miamala"
 
-#: bank/views.py:514
+#: bank/views.py:537
 msgid "Get notified for every debit or credit"
 msgstr "Pokea arifa kwa kila utoaji au uwekaji wa fedha"
 
-#: bank/views.py:516
+#: bank/views.py:539
 msgid "Low balance warnings"
 msgstr "Maonyo ya salio dogo"
 
-#: bank/views.py:519
+#: bank/views.py:542
 #, python-brace-format
 msgid "Alert when balance drops below {amount}"
 msgstr "Tuma tahadhari salio linaposhuka chini ya {amount}"
 
-#: bank/views.py:523
+#: bank/views.py:546
 msgid "Marketing emails"
 msgstr "Barua pepe za matangazo"
 
-#: bank/views.py:523
+#: bank/views.py:546
 msgid "Product news, offers and surveys"
 msgstr "Habari za bidhaa, ofa na tafiti"
 
-#: bank/views.py:524
+#: bank/views.py:547
 msgid "SMS notifications"
 msgstr "Arifa za SMS"
 
-#: bank/views.py:524
+#: bank/views.py:547
 msgid "Mirror alerts to your registered phone number"
 msgstr "Tuma nakala za tahadhari kwenye nambari yako ya simu iliyosajiliwa"
 
-#: bank/views.py:526 templates/profile.html:7
+#: bank/views.py:549 templates/profile.html:7
 msgid "N/A"
 msgstr "Haipatikani"
 
-#: bank/views.py:534
+#: bank/views.py:557
 msgid "Your preferences have been saved."
 msgstr "Mapendeleo yako yamehifadhiwa."
 
@@ -2124,7 +2149,9 @@ msgstr "Thibitisha utambulisho wako"
 msgid ""
 "The law asks banks to know their customers. We check these details once, "
 "then open your first account."
-msgstr "Sheria inazitaka benki kuwajua wateja wao. Tunakagua taarifa hizi mara moja, kisha tunafungua akaunti yako ya kwanza."
+msgstr ""
+"Sheria inazitaka benki kuwajua wateja wao. Tunakagua taarifa hizi mara moja, "
+"kisha tunafungua akaunti yako ya kwanza."
 
 #: templates/accounts/kyc.html:17
 #: templates/partials/account_status_banner.html:22
@@ -2154,7 +2181,8 @@ msgstr "Wasilisha kwa uthibitisho"
 
 #: templates/accounts/kyc.html:75
 msgid "We usually finish within one working day and will let you know here."
-msgstr "Kwa kawaida tunamaliza ndani ya siku moja ya kazi na tutakujulisha hapa."
+msgstr ""
+"Kwa kawaida tunamaliza ndani ya siku moja ya kazi na tutakujulisha hapa."
 
 #: templates/accounts/login.html:4 templates/accounts/login.html:9
 #: templates/accounts/login.html:52
@@ -2359,7 +2387,9 @@ msgstr "Fungua akaunti ndani ya dakika chache."
 msgid ""
 "No paperwork, no branch visit. Sign up, tell us who you are, and we'll open "
 "your account."
-msgstr "Hakuna makaratasi, hakuna kutembelea tawi. Jisajili, tueleze wewe ni nani, nasi tutafungua akaunti yako."
+msgstr ""
+"Hakuna makaratasi, hakuna kutembelea tawi. Jisajili, tueleze wewe ni nani, "
+"nasi tutafungua akaunti yako."
 
 #: templates/accounts/register.html:11
 msgid "Already banking with us?"
@@ -2427,7 +2457,9 @@ msgstr "%(name)s amekualika kwenye akaunti ya pamoja ya %(type)s."
 msgid ""
 "If you agree, the bank reviews it, then you both hold the account and can "
 "use its money."
-msgstr "Ukikubali, benki itaikagua, kisha nyote wawili mtamiliki akaunti na kutumia pesa zake."
+msgstr ""
+"Ukikubali, benki itaikagua, kisha nyote wawili mtamiliki akaunti na kutumia "
+"pesa zake."
 
 #: templates/bank/accounts.html:28
 msgid "Agree"
@@ -2447,7 +2479,8 @@ msgstr "Huna akaunti zilizo wazi."
 
 #: templates/bank/accounts.html:53
 msgid "Your first account opens once we've verified your identity."
-msgstr "Akaunti yako ya kwanza itafunguliwa baada ya kuthibitisha utambulisho wako."
+msgstr ""
+"Akaunti yako ya kwanza itafunguliwa baada ya kuthibitisha utambulisho wako."
 
 #: templates/bank/accounts.html:59
 msgid "Joint account requests"
@@ -2523,11 +2556,9 @@ msgstr "Kadi"
 
 #: templates/bank/cards.html:12
 msgid ""
-"Freeze a card instantly if it's lost or you don't recognise a payment. "
-"Withdrawals need an active card."
-msgstr ""
-"Simamisha kadi mara moja ikiwa imepotea au hutambui malipo. Utoaji wa pesa "
-"unahitaji kadi inayotumika."
+"Virtual debit cards, issued instantly. Freeze one if you don't recognise a "
+"payment, or cancel it and get a new one."
+msgstr "Kadi pepe za malipo, hutolewa papo hapo. Isimamishe kama hutambui malipo, au ighairi upate mpya."
 
 #: templates/bank/cards.html:17
 #, python-format
@@ -2542,25 +2573,45 @@ msgstr "Maelezo ya kadi yamefichwa."
 msgid "Card number copied."
 msgstr "Nambari ya kadi imenakiliwa."
 
-#: templates/bank/cards.html:26 templates/partials/bank_card.html:42
+#: templates/bank/cards.html:25 templates/partials/linked_cards.html:11
+msgid "Get a virtual card"
+msgstr "Pata kadi pepe"
+
+#: templates/bank/cards.html:26
+msgid "It's ready to use at once, and draws on the account you choose."
+msgstr "Iko tayari kutumika mara moja, na hutumia pesa za akaunti unayochagua."
+
+#: templates/bank/cards.html:29
+msgid "Get card"
+msgstr "Pata kadi"
+
+#: templates/bank/cards.html:41 templates/partials/bank_card.html:42
 msgid "Expires"
 msgstr "Inaisha"
 
-#: templates/bank/cards.html:27
+#: templates/bank/cards.html:42
 msgid "Issued"
 msgstr "Imetolewa"
 
-#: templates/bank/cards.html:32
+#: templates/bank/cards.html:49
 msgid "Freeze card"
 msgstr "Simamisha kadi"
 
-#: templates/bank/cards.html:37
+#: templates/bank/cards.html:54
 msgid "Unfreeze card"
 msgstr "Fungua kadi"
 
-#: templates/bank/cards.html:42
-msgid "No cards have been issued to your account."
-msgstr "Hakuna kadi zilizotolewa kwa akaunti yako."
+#: templates/bank/cards.html:58
+msgid "Cancel this card for good? You can get a new one afterwards."
+msgstr "Ughairi kadi hii kabisa? Unaweza kupata mpya baadaye."
+
+#: templates/bank/cards.html:60
+msgid "Cancel card"
+msgstr "Ghairi kadi"
+
+#: templates/bank/cards.html:66
+msgid "You have no cards yet."
+msgstr "Bado huna kadi."
 
 #: templates/bank/notification_centre.html:4
 #: templates/bank/notification_centre.html:10 templates/settings.html:14
@@ -2975,10 +3026,8 @@ msgid "We're checking your details."
 msgstr "Tunakagua taarifa zako."
 
 #: templates/partials/account_status_banner.html:18
-msgid ""
-"Once you're verified we'll open your account and issue a debit card, and you "
-"can start banking."
-msgstr "Ukishathibitishwa tutafungua akaunti yako na kukupa kadi ya malipo, na utaweza kuanza kutumia huduma za benki."
+msgid "Once you're verified we'll open your account and you can start banking."
+msgstr "Ukishathibitishwa tutafungua akaunti yako na utaweza kuanza kutumia huduma za benki."
 
 #: templates/partials/account_status_banner.html:23
 msgid "See what we need"
@@ -3010,8 +3059,8 @@ msgid "Copy card number"
 msgstr "Nakili nambari ya kadi"
 
 #: templates/partials/bank_card.html:48
-msgid "Debit"
-msgstr "Malipo"
+msgid "Virtual debit"
+msgstr "Kadi pepe"
 
 #: templates/partials/footer.html:6
 msgid "Security centre"
@@ -3051,12 +3100,12 @@ msgid "Manage"
 msgstr "Simamia"
 
 #: templates/partials/linked_cards.html:11
-msgid "No cards issued."
-msgstr "Hakuna kadi iliyotolewa."
+msgid "No cards yet."
+msgstr "Bado hakuna kadi."
 
 #: templates/partials/linked_cards.html:11
-msgid "Your debit card is issued when your account opens."
-msgstr "Kadi yako ya malipo hutolewa akaunti yako inapofunguliwa."
+msgid "You can get a virtual card once your account opens."
+msgstr "Unaweza kupata kadi pepe baada ya akaunti yako kufunguliwa."
 
 #: templates/partials/messages.html:8
 msgid "Dismiss"
@@ -3108,8 +3157,8 @@ msgid "From account"
 msgstr "Kutoka akaunti"
 
 #: templates/partials/modals/money_modal.html:53
-msgid "Withdrawals are made against your active debit card."
-msgstr "Utoaji wa pesa hufanywa kwa kutumia kadi yako ya malipo inayotumika."
+msgid "No card needed: the cash comes straight from this account."
+msgstr "Hakuna haja ya kadi: pesa hutoka moja kwa moja kwenye akaunti hii."
 
 #: templates/partials/modals/money_modal.html:55
 msgid ""
