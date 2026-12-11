@@ -15,7 +15,6 @@ dependencies = [
     "pillow>=13.0",
     "psycopg[binary]>=3.3.9",
     "pyarrow>=20",
-    "python-dotenv>=1.2.4",
     "redis>=8.2.0",
     "scikit-learn>=1.9.1",
     "user-agents>=2.2.0",

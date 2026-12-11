@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.14"
 resolution-markers = [
     "platform_python_implementation == 'PyPy' and sys_platform == 'win32'",
@@ -84,7 +84,6 @@ dependencies = [
     { name = "pillow" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pyarrow" },
-    { name = "python-dotenv" },
     { name = "redis" },
     { name = "scikit-learn" },
     { name = "user-agents" },
@@ -122,7 +121,6 @@ requires-dist = [
     { name = "pillow", specifier = ">=13.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
     { name = "pyarrow", specifier = ">=20" },
-    { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "redis", specifier = ">=8.2.0" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "user-agents", specifier = ">=2.2.0" },
