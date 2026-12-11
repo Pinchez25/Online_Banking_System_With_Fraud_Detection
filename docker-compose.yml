@@ -96,7 +96,37 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
 
+  # S3-compatible object storage for uploads (profile photos, KYC documents). API on 9000,
+  # web console on 9001. Buckets in docker/rustfs/bootstrap are created at start-up, private.
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    restart: unless-stopped
+    container_name: bank_rustfs
+    ports:
+      - "127.0.0.1:${RUSTFS_PORT:-9000}:9000"
+      - "127.0.0.1:${RUSTFS_CONSOLE_PORT:-9001}:9001"
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-rustfs-dev}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-rustfs-dev-secret}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_OBS_LOG_DIRECTORY: ""
+      RUSTFS_BOOTSTRAP_DIR: /bootstrap
+      RUSTFS_BOOTSTRAP_ENDPOINT: http://rustfs:9000
+    volumes:
+      - rustfs_data:/data
+      - ./docker/rustfs/bootstrap:/bootstrap:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
 volumes:
   postgres_data:
   redis_data:
   kafka_data:
+  rustfs_data:
