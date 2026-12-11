@@ -389,6 +389,10 @@ long-lived cache headers, which needs no bucket and no extra round trip.
   files that only claim to be images. Profile photos are shrunk to 300 px; documents to 2400 px.
   PDFs are accepted for ID documents. Uploads are capped at `UPLOAD_MAX_BYTES` (default 5 MB).
 - Stored names are random (`kyc/<customer id>/<random>.jpg`), so they reveal nothing about the file.
+- [django-cleanup](https://github.com/un1t/django-cleanup) deletes a stored file once nothing points at it:
+  when it is replaced or cleared, or its row is deleted. It acts only after the transaction commits, so a
+  rolled-back save keeps the file. KYC documents are exempt (`@cleanup.ignore`): identity records are kept
+  for as long as the law requires, including documents a customer later replaced.
 - Compose and the development settings share the RustFS credentials `RUSTFS_ACCESS_KEY` and
   `RUSTFS_SECRET_KEY` from Infisical. Without them, both fall back to development-only defaults
   (`rustfs-dev` / `rustfs-dev-secret`), and RustFS listens only on localhost.
