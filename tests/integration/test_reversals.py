@@ -106,6 +106,12 @@ class TestRequesting:
         case = request_reversal(original, requested_by=sender.primary_holder(), reason=R.WRONG_AMOUNT, details="Meant 30")
         assert case.held_amount == Decimal("120")
 
+    def test_customers_need_an_account_in_good_standing(self, approved, sender):
+        original = approved()
+        BankAccount.objects.filter(pk=sender.pk).update(status=BankAccount.Status.FROZEN)
+        with pytest.raises(ReversalError, match="good standing"):
+            request_reversal(original, requested_by=sender.primary_holder(), reason=R.DUPLICATE, details="Paid twice")
+
     def test_customers_must_ask_within_the_window(self, settings, approved, sender):
         original = approved()
         Transaction.objects.filter(pk=original.pk).update(approved_at=timezone.now() - timedelta(days=15))

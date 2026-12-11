@@ -413,10 +413,6 @@ class ReversalListView(LoginRequiredMixin, FormView):
         )
 
     def form_valid(self, form):
-        account = current_account(self.request)
-        if not (account and account.can_transact):
-            messages.error(self.request, _("Your account must be open and in good standing to ask for a reversal."))
-            return redirect("bank:reversals")
         try:
             case = request_reversal(form.cleaned_data["original"], requested_by=self.request.user,
                                     reason=form.cleaned_data["reason"], details=form.cleaned_data["details"])

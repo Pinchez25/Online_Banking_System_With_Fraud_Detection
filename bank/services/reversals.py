@@ -130,6 +130,8 @@ def request_reversal(original: Transaction, *, requested_by, reason: str, detail
         holder = lock_accounts(holder_id)[0] if holder_id else None
         if as_customer:
             User.objects.select_for_update().filter(pk=requested_by.pk).first()  # serialises the open-case count
+            if not original.account.can_transact:
+                raise ReversalError(_("Your account must be open and in good standing to ask for a reversal."))
             if original.type != TransactionType.TRANSFER:
                 raise ReversalError(_("To query a deposit or withdrawal, contact the bank."))
             if (ReversalRequest.objects.filter(requested_by=requested_by, status__in=ReversalRequest.OPEN_STATUSES)
