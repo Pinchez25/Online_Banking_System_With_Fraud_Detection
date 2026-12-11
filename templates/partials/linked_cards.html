@@ -1,20 +1,14 @@
-<section class="panel panel--tight" aria-label="Your cards">
+{% load i18n %}
+<section class="panel panel--tight" aria-label="{% translate 'Your cards' %}">
     <div class="panel__head panel__head--tight">
-        <h2>Your cards</h2>
-        {% if account_open %}<a href="{% url 'bank:cards' %}" class="link-sm">Manage</a>{% endif %}
+        <h2>{% translate "Your cards" %}</h2>
+        {% if account_open %}<a href="{% url 'bank:cards' %}" class="link-sm">{% translate "Manage" %}</a>{% endif %}
     </div>
     <div class="cards-strip">
         {% for card in cards %}
-        <div class="bank-card bank-card--visa{% if card.status != 'active' %} bank-card--inactive{% endif %}">
-            <p class="bank-card__scheme">Debit{% if card.status != "active" %} · {{ card.get_status_display }}{% endif %}</p>
-            <p class="bank-card__number">{{ card.masked_number }}</p>
-            <div class="bank-card__foot">
-                <span>{{ user.get_full_name|default:user.username }}</span>
-                <span>{{ card.expiry }}</span>
-            </div>
-        </div>
+            {% include "partials/bank_card.html" with card=card %}
         {% empty %}
-        <p class="panel__empty">{% if account_open %}No cards issued.{% else %}Your debit card is issued when your account opens.{% endif %}</p>
+        <p class="panel__empty">{% if account_open %}{% translate "No cards issued." %}{% else %}{% translate "Your debit card is issued when your account opens." %}{% endif %}</p>
         {% endfor %}
     </div>
 </section>

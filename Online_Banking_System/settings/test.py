@@ -3,6 +3,7 @@ from .base import *  # noqa: F403
 
 DEBUG = False
 SECRET_KEY = "test-only-secret-key"
+CARD_ENCRYPTION_KEY = "dGVzdC1vbmx5LWNhcmQtbnVtYmVyLWtleS0wMDAwMDA="
 ALLOWED_HOSTS = ["testserver", "localhost"]
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"

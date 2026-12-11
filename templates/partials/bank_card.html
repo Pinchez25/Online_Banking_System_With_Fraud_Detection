@@ -1,0 +1,51 @@
+{% comment %}
+Usage: {% include "partials/bank_card.html" with card=card revealable=True %}
+revealable adds the eye toggle that shows the full details after the password (cards page only).
+{% endcomment %}
+{% load i18n %}
+<div class="bank-card{% if card.status != 'active' %} bank-card--inactive{% endif %}" data-card-tile>
+    <div class="bank-card__top">
+        <span class="bank-card__issuer">{{ institution.name }}</span>
+        {% if revealable and card.status == "active" and not user.is_blocked %}
+            <button class="bank-card__toggle" type="button" aria-pressed="false"
+                    data-card-toggle data-card-details-url="{% url 'bank:card-details' card.pk %}"
+                    data-label-show="{% translate 'Show card details' %}" data-label-hide="{% translate 'Hide card details' %}"
+                    aria-label="{% translate 'Show card details' %}" title="{% translate 'Show card details' %}">
+                <span class="icon" data-icon="eye"></span>
+            </button>
+        {% elif card.status != "active" %}
+            <span class="bank-card__state">{{ card.get_status_display }}</span>
+        {% endif %}
+    </div>
+
+    <div class="bank-card__middle">
+        <span class="bank-card__chip" aria-hidden="true"></span>
+        <span class="bank-card__contactless icon" data-icon="contactless" aria-hidden="true"></span>
+    </div>
+
+    <div class="bank-card__number-row">
+        <p class="bank-card__number" data-card-number data-masked="{{ card.masked_number }}">{{ card.masked_number }}</p>
+        {% if revealable %}
+            <button class="bank-card__copy" type="button" data-card-copy hidden
+                    aria-label="{% translate 'Copy card number' %}" title="{% translate 'Copy card number' %}">
+                <span class="icon" data-icon="copy"></span>
+            </button>
+        {% endif %}
+    </div>
+
+    <div class="bank-card__foot">
+        <div>
+            <span class="bank-card__label">{% translate "Card holder" %}</span>
+            <span class="bank-card__value">{{ card.account.get_full_name|default:card.account.username }}</span>
+        </div>
+        <div>
+            <span class="bank-card__label">{% translate "Expires" %}</span>
+            <span class="bank-card__value">{{ card.expiry }}</span>
+        </div>
+    </div>
+    <div class="bank-card__account">
+        <span>{% translate "Account" %} {{ card.account.account_number }}</span>
+        <span class="bank-card__type">{% translate "Debit" %}</span>
+    </div>
+    {% if revealable %}<span class="bank-card__timer" data-card-timer hidden></span>{% endif %}
+</div>

@@ -19,7 +19,7 @@ class TestApplications:
         card = Card.objects.get(account=account)
         assert account.status == Account.Status.ACTIVE and account.opened_at
         assert account.account_number.startswith("01") and len(account.account_number) == 12
-        assert card.status == Card.Status.ACTIVE and luhn_checksum_ok(card.number)
+        assert card.status == Card.Status.ACTIVE and luhn_checksum_ok(card.decrypt_number())
         assert Notification.objects.filter(recipient=account, title="Your account is open").exists()
 
     def test_rejection_notifies_and_applications_are_decided_once(self):
@@ -65,7 +65,7 @@ class TestCards:
     def test_cards_page_lists_masked_numbers(self, customer_client, customer):
         page = customer_client.get(reverse("bank:cards")).content.decode()
         card = customer.cards.get()
-        assert card.masked_number in page and card.number not in page
+        assert card.masked_number in page and card.decrypt_number() not in page
 
 
 class TestBeneficiaries:

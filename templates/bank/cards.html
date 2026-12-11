@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% load i18n %}
 
+{% load static %}
+
 {% block title %}{% translate "Cards" %}{% endblock %}
 
 {% block content %}
@@ -11,17 +13,14 @@
     </div>
 </header>
 
+<p class="sr-only" data-card-status aria-live="polite"
+   data-shown-label="{% blocktranslate with seconds=details_visible_seconds %}Card details shown. They hide in {{ seconds }} seconds.{% endblocktranslate %}"
+   data-hidden-label="{% translate 'Card details hidden.' %}" data-copied-label="{% translate 'Card number copied.' %}"></p>
+
 <div class="card-grid">
     {% for card in cards %}
     <section class="panel card-tile">
-        <div class="bank-card bank-card--visa{% if card.status != 'active' %} bank-card--inactive{% endif %}">
-            <p class="bank-card__scheme">{% translate "Debit" %}</p>
-            <p class="bank-card__number">{{ card.masked_number }}</p>
-            <div class="bank-card__foot">
-                <span>{{ user.get_full_name|default:user.username }}</span>
-                <span>{{ card.expiry }}</span>
-            </div>
-        </div>
+        {% include "partials/bank_card.html" with card=card revealable=True %}
         <dl class="card-tile__meta">
             <dt>{% translate "Status" %}</dt><dd><span class="pill pill--{{ card.status }}">{{ card.get_status_display }}</span></dd>
             <dt>{% translate "Expires" %}</dt><dd>{{ card.expiry }}</dd>
@@ -43,4 +42,12 @@
     <p class="panel__empty">{% translate "No cards have been issued to your account." %}</p>
     {% endfor %}
 </div>
+{% endblock %}
+
+{% block modals %}
+    {% include "partials/modals/card_details_modal.html" %}
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'js/cards.js' %}" defer></script>
 {% endblock %}

@@ -1,0 +1,25 @@
+{% load i18n %}
+<div class="modal" id="cardDetailsModal" role="dialog" aria-modal="true" aria-labelledby="cardDetailsModalTitle" hidden
+     data-card-details data-visible-seconds="{{ details_visible_seconds }}"
+     data-failure-label="{% translate 'Card details could not be shown. Try again.' %}">
+    <div class="modal__panel">
+        <div class="modal__head">
+            <span class="modal__icon icon" data-icon="card"></span>
+            <h2 id="cardDetailsModalTitle">{% translate "Show card details" %}</h2>
+            <button class="modal__close" data-modal-close aria-label="{% translate 'Close' %}">&times;</button>
+        </div>
+        <form class="modal__form" method="post" data-card-details-form>
+            {% csrf_token %}
+            <label class="field">
+                <span>{% translate "Password" %}</span>
+                <input type="password" name="password" autocomplete="current-password" required>
+            </label>
+            <p class="field__error" data-card-details-error role="alert" hidden></p>
+            <p class="field__hint">{% blocktranslate with seconds=details_visible_seconds %}Confirm it's you. The full number and expiry date show for {{ seconds }} seconds, and we'll send you an alert.{% endblocktranslate %}</p>
+            <div class="modal__actions">
+                <button type="button" class="btn btn--ghost" data-modal-close>{% translate "Cancel" %}</button>
+                <button type="submit" class="btn btn--primary">{% translate "Show details" %}</button>
+            </div>
+        </form>
+    </div>
+</div>

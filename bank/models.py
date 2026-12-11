@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 
 from accounts.validators import validate_card_number
 from bank.ledger import OUTGOING_TYPES, TransactionType
+from bank.services import card_vault
 from bank.services.utils import TRANSACTION_REFERENCE_LENGTH, generate_transaction_id
 from institution.services import institution_name
 
@@ -381,8 +382,9 @@ class Card(models.Model):
 
     account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="cards",
                                 verbose_name=_("Account"))
-    number = models.CharField(_("Card number"), max_length=19, unique=True, validators=[validate_card_number],
-                              editable=False)
+    number_ciphertext = models.TextField(_("Encrypted card number"), editable=False)
+    number_digest = models.CharField(_("Card number digest"), max_length=64, unique=True, editable=False)
+    last4 = models.CharField(_("Last four digits"), max_length=4, editable=False)
     expiry_month = models.PositiveSmallIntegerField(_("Expiry month"))
     expiry_year = models.PositiveSmallIntegerField(_("Expiry year"))
     status = models.CharField(_("Status"), max_length=10, choices=Status.choices, default=Status.ACTIVE)
@@ -397,13 +399,42 @@ class Card(models.Model):
     def __str__(self):
         return self.masked_number
 
+    def set_number(self, number: str) -> None:
+        validate_card_number(number)
+        self.number_ciphertext = card_vault.encrypt(number)
+        self.number_digest = card_vault.digest(number)
+        self.last4 = number[-4:]
+
+    def decrypt_number(self) -> str:
+        return card_vault.decrypt(self.number_ciphertext)
+
     @property
     def masked_number(self) -> str:
-        return f"•••• •••• •••• {self.number[-4:]}"
+        return f"•••• •••• •••• {self.last4}"
 
     @property
     def expiry(self) -> str:
         return f"{self.expiry_month:02d}/{self.expiry_year % 100:02d}"
+
+
+class CardDetailsAccess(models.Model):
+    """One attempt by a customer to see a card's full details, kept for audit and rate limiting."""
+
+    card = models.ForeignKey(Card, on_delete=models.PROTECT, related_name="detail_accesses", verbose_name=_("Card"))
+    account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+",
+                                verbose_name=_("Account"))
+    succeeded = models.BooleanField(_("Succeeded"))
+    ip_address = models.GenericIPAddressField(_("IP address"), null=True, blank=True)
+    created_at = models.DateTimeField(_("At"), auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("card details access")
+        verbose_name_plural = _("card details accesses")
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["account", "-created_at"], name="card_access_account_idx")]
+
+    def __str__(self):
+        return f"{self.card} · {self.created_at:%Y-%m-%d %H:%M}"
 
 
 class Beneficiary(models.Model):

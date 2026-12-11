@@ -13,6 +13,7 @@ from accounts.models import Account
 from accounts.policies import ensure_not_own
 from accounts.validators import luhn_checksum_ok
 from bank.models import Card, Notification
+from bank.services import card_vault
 from bank.services.notifications import create_alert
 
 logger = logging.getLogger(__name__)
@@ -50,12 +51,12 @@ def _card_number() -> str:
 
 def issue_card(account: Account) -> Card:
     today = timezone.now().date()
-    return Card.objects.create(
-        account=account,
-        number=_unused(Card, "number", _card_number),
-        expiry_month=today.month,
-        expiry_year=today.year + CARD_VALID_YEARS,
-    )
+    while Card.objects.filter(number_digest=card_vault.digest(number := _card_number())).exists():
+        pass
+    card = Card(account=account, expiry_month=today.month, expiry_year=today.year + CARD_VALID_YEARS)
+    card.set_number(number)
+    card.save()
+    return card
 
 
 def _lock_pending(account_id) -> Account:
@@ -80,7 +81,7 @@ def approve_application(account: Account, *, reviewer=None) -> Account:
             recipient_id=account.pk,
             title="Your account is open",
             body=f"Account number {account.account_number} is ready, and your debit card ending "
-                 f"{card.number[-4:]} is active.",
+                 f"{card.last4} is active.",
             level=Notification.Level.SUCCESS,
         )
     logger.info("Opened account %s", account.pk)

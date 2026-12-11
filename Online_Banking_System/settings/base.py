@@ -7,6 +7,8 @@ from django.utils.translation import gettext_lazy as _
 BASE_DIR = Path(__file__).resolve().parents[2]
 
 SECRET_KEY = os.getenv("SECRET_KEY")
+# Fernet key that encrypts stored card numbers; it also derives the key for their lookup digests.
+CARD_ENCRYPTION_KEY = os.getenv("CARD_ENCRYPTION_KEY")
 
 
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
@@ -169,6 +171,11 @@ REVERSALS = {
     "RESPONSE_HOURS": int(os.getenv("REVERSAL_RESPONSE_HOURS", "48")),
     "REVIEW_DAYS": int(os.getenv("REVERSAL_REVIEW_DAYS", "10")),
     "MAX_OPEN_PER_CUSTOMER": int(os.getenv("REVERSAL_MAX_OPEN_PER_CUSTOMER", "3")),
+}
+
+CARD_DETAILS = {
+    "MAX_ATTEMPTS_PER_HOUR": int(os.getenv("CARD_DETAILS_MAX_ATTEMPTS_PER_HOUR", "5")),
+    "VISIBLE_SECONDS": int(os.getenv("CARD_DETAILS_VISIBLE_SECONDS", "60")),
 }
 
 EVENT_BUS = os.getenv("EVENT_BUS", "kafka")

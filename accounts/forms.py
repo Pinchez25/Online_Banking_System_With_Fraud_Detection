@@ -34,7 +34,7 @@ class AccountRegistrationForm(UserCreationForm):
 class AccountUpdateForm(forms.ModelForm):
     """Lets a customer edit their own non-sensitive account fields.
 
-    Deliberately excludes national_id, cc_number, bank_balances and is_blocked —
+    Deliberately excludes national_id, bank_balances and is_blocked —
     those are staff-managed and belong in the admin site, not self-service.
     """
 
