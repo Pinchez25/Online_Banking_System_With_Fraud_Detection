@@ -1537,6 +1537,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .card-tile__meta { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
 .card-tile__meta dt { color: var(--muted); }
 .card-tile__meta dd { margin: 0; }
+.card-tile__reveal, .card-tile__revealed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.card-tile__revealed[hidden], .card-tile__reveal [hidden] { display: none; }
 .bank-card--inactive { filter: grayscale(1); opacity: 0.6; }
 
 .card__sub--down { color: var(--brick); }

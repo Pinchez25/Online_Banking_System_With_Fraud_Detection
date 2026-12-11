@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpResponse, StreamingHttpResponse
+from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -31,7 +31,7 @@ from .forms import (
 from .models import Beneficiary, Card, Notification, ReversalRequest
 from .services import documents, history
 from .services.beneficiaries import BeneficiaryError, add_beneficiary, mark_used, remove_beneficiary
-from .services.cards import set_card_state
+from .services.cards import CardDetailsError, reveal_card_details, set_card_state
 from .services.dashboard import dashboard_context
 from .services.notifications import publish_notification_snapshot
 from .services.reversals import ReversalError, cancel, request_reversal, requests_involving, respond
@@ -272,6 +272,21 @@ class CardListView(OpenAccountRequiredMixin, ListView):
 
     def get_queryset(self):
         return Card.objects.filter(account_id=self.request.user.pk)
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(details_visible_seconds=settings.CARD_DETAILS["VISIBLE_SECONDS"], **kwargs)
+
+
+@login_required
+@require_POST
+def card_details(request, pk):
+    """The full card details as JSON, fetched on demand so they never sit in a page or its history."""
+    try:
+        details = reveal_card_details(owner=request.user, card_id=pk, password=request.POST.get("password", ""),
+                                      ip_address=request.META.get("REMOTE_ADDR"))
+    except CardDetailsError as error:
+        return JsonResponse({"error": error.message}, status=error.status)
+    return JsonResponse({"number": details.number, "expiry": details.expiry, "holder": details.holder})
 
 
 @login_required

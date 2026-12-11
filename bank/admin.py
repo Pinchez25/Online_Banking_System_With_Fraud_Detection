@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
-from unfold.admin import ModelAdmin
+from unfold.admin import ModelAdmin, TabularInline
 from unfold.contrib.filters.admin import ChoicesDropdownFilter, RangeDateTimeFilter, RangeNumericFilter
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
@@ -17,7 +17,7 @@ from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextareaWidget
 
 from fraud.models import RiskAssessment
 
-from .models import HELD_BY_BLOCK, Beneficiary, Card, Notification, ReversalRequest, Transaction
+from .models import HELD_BY_BLOCK, Beneficiary, Card, CardDetailsAccess, Notification, ReversalRequest, Transaction
 from .services.approval import approve_batch, reject_batch
 from .services.reversals import ReversalError, decide, request_reversal
 
@@ -354,6 +354,17 @@ class ReversalRequestAdmin(ModelAdmin):
 CARD_COLOURS = {Card.Status.ACTIVE: "success", Card.Status.FROZEN: "warning", Card.Status.CANCELLED: "danger"}
 
 
+class CardDetailsAccessInline(TabularInline):
+    model = CardDetailsAccess
+    fields = readonly_fields = ("created_at", "succeeded", "ip_address")
+    extra = 0
+    can_delete = False
+    verbose_name_plural = _("Requests to view card details")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Card)
 class CardAdmin(ModelAdmin):
     list_display = ("masked_number", "account", "expiry", "status_badge", "issued_at")
@@ -361,6 +372,7 @@ class CardAdmin(ModelAdmin):
     search_fields = ("account__username", "account__email", "account__account_number")
     list_select_related = ("account",)
     readonly_fields = ("account", "masked_number", "expiry_month", "expiry_year", "issued_at")
+    inlines = [CardDetailsAccessInline]
 
     def has_add_permission(self, request):
         return False

@@ -417,6 +417,26 @@ class Card(models.Model):
         return f"{self.expiry_month:02d}/{self.expiry_year % 100:02d}"
 
 
+class CardDetailsAccess(models.Model):
+    """One attempt by a customer to see a card's full details, kept for audit and rate limiting."""
+
+    card = models.ForeignKey(Card, on_delete=models.PROTECT, related_name="detail_accesses", verbose_name=_("Card"))
+    account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+",
+                                verbose_name=_("Account"))
+    succeeded = models.BooleanField(_("Succeeded"))
+    ip_address = models.GenericIPAddressField(_("IP address"), null=True, blank=True)
+    created_at = models.DateTimeField(_("At"), auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("card details access")
+        verbose_name_plural = _("card details accesses")
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["account", "-created_at"], name="card_access_account_idx")]
+
+    def __str__(self):
+        return f"{self.card} · {self.created_at:%Y-%m-%d %H:%M}"
+
+
 class Beneficiary(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="beneficiaries",
                               verbose_name=_("Owner"))

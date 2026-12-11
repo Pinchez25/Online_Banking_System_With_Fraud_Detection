@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% load i18n %}
 
+{% load static %}
+
 {% block title %}{% translate "Cards" %}{% endblock %}
 
 {% block content %}
@@ -13,10 +15,10 @@
 
 <div class="card-grid">
     {% for card in cards %}
-    <section class="panel card-tile">
+    <section class="panel card-tile" data-card-tile>
         <div class="bank-card bank-card--visa{% if card.status != 'active' %} bank-card--inactive{% endif %}">
             <p class="bank-card__scheme">{% translate "Debit" %}</p>
-            <p class="bank-card__number">{{ card.masked_number }}</p>
+            <p class="bank-card__number" data-card-number data-masked="{{ card.masked_number }}">{{ card.masked_number }}</p>
             <div class="bank-card__foot">
                 <span>{{ user.get_full_name|default:user.username }}</span>
                 <span>{{ card.expiry }}</span>
@@ -27,6 +29,18 @@
             <dt>{% translate "Expires" %}</dt><dd>{{ card.expiry }}</dd>
             <dt>{% translate "Issued" %}</dt><dd>{{ card.issued_at|date:"j M Y" }}</dd>
         </dl>
+        {% if card.status == "active" and not user.is_blocked %}
+        <div class="card-tile__reveal">
+            <button class="btn btn--ghost" type="button" data-modal-open="cardDetailsModal"
+                    data-card-details-url="{% url 'bank:card-details' card.pk %}">{% translate "Show card details" %}</button>
+            <div class="card-tile__revealed" data-card-revealed hidden>
+                <button class="btn btn--ghost" type="button" data-card-copy
+                        data-copied-label="{% translate 'Copied' %}">{% translate "Copy number" %}</button>
+                <button class="btn btn--ghost" type="button" data-card-hide>{% translate "Hide" %}</button>
+                <span class="field__hint" data-card-countdown aria-live="polite"></span>
+            </div>
+        </div>
+        {% endif %}
         {% if card.status == "active" %}
         <form method="post" action="{% url 'bank:card-action' card.pk 'freeze' %}">
             {% csrf_token %}
@@ -43,4 +57,12 @@
     <p class="panel__empty">{% translate "No cards have been issued to your account." %}</p>
     {% endfor %}
 </div>
+{% endblock %}
+
+{% block modals %}
+    {% include "partials/modals/card_details_modal.html" %}
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'js/cards.js' %}" defer></script>
 {% endblock %}
