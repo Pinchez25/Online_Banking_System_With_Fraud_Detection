@@ -4,7 +4,7 @@ from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db.models import Count, Q
 
-from bank.models import Notification
+from bank.models import AccountHolder, Notification
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +19,14 @@ def create_alert(*, recipient_id, title, body, level=Notification.Level.INFO):
         title=title,
         body=body,
     )
+
+
+def alert_holders(account_id, *, title, body, level=Notification.Level.INFO) -> None:
+    """The same alert to every holder of a bank account."""
+    if account_id is None:
+        return
+    for customer_id in AccountHolder.objects.filter(account_id=account_id).values_list("customer_id", flat=True):
+        create_alert(recipient_id=customer_id, title=title, body=body, level=level)
 
 
 def unread(user_id):

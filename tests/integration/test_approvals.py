@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 
+from accounts.models import User
 from accounts.policies import SelfApprovalError
 from bank.ledger import TransactionType as T
 from bank.models import StatusTransitionError, Transaction
@@ -19,7 +20,7 @@ from bank.services.approval import (
 )
 from bank.services.onboarding import approve_application
 from loans.services import apply_for_loan, approve_loan
-from tests.factories import AccountFactory, TransactionFactory
+from tests.factories import BankAccountFactory, CustomerFactory, TransactionFactory
 
 pytestmark = pytest.mark.django_db
 S = Transaction.Status
@@ -27,16 +28,26 @@ S = Transaction.Status
 
 @pytest.fixture
 def sender():
-    return AccountFactory(bank_balances="1000")
+    return BankAccountFactory(balance="1000")
 
 
 @pytest.fixture
 def payee():
-    return AccountFactory(bank_balances="500")
+    return BankAccountFactory(balance="500")
+
+
+@pytest.fixture
+def staff_account(staff):
+    """A bank account held by the staff member who is reviewing."""
+    return BankAccountFactory(holder=staff)
 
 
 def balances(*accounts):
-    return [type(a).objects.get(pk=a.pk).bank_balances for a in accounts]
+    return [type(a).objects.get(pk=a.pk).balance for a in accounts]
+
+
+def block(account, blocked=True):
+    User.objects.filter(holdings__account=account).update(is_blocked=blocked)
 
 
 @pytest.mark.parametrize(("txn_type", "expected"), [(T.DEPOSIT, "1100"), (T.WITHDRAWAL, "900")])
@@ -82,7 +93,7 @@ def test_only_pending_transactions_can_be_approved(sender, staff, status):
 
 
 def test_approver_needs_permission(sender):
-    clerk = AccountFactory(is_staff=False)
+    clerk = CustomerFactory()
     with pytest.raises(PermissionDenied):
         approve_transaction(TransactionFactory(account=sender), approved_by=clerk)
     clerk.user_permissions.add(Permission.objects.get(codename="approve_transaction"))
@@ -95,23 +106,29 @@ def test_missing_accounts_are_reported():
 
 
 class TestFourEyes:
-    def test_own_transactions_loans_and_applications_are_refused(self, staff):
+    def test_own_transactions_loans_and_applications_are_refused(self, staff, staff_account):
         with pytest.raises(SelfApprovalError, match="own transactions"):
-            approve_transaction(TransactionFactory(account=staff), approved_by=staff)
-        loan = apply_for_loan(account=staff, principal="5000", term_months=6, purpose="x")
+            approve_transaction(TransactionFactory(account=staff_account), approved_by=staff)
+        loan = apply_for_loan(account=staff_account, principal="5000", term_months=6, purpose="x")
         with pytest.raises(SelfApprovalError, match="own loan"):
             approve_loan(loan, reviewer=staff)
-        applicant = AccountFactory(pending=True, is_staff=True)
+        applicant = CustomerFactory(pending=True, is_staff=True)
         with pytest.raises(SelfApprovalError, match="own account application"):
             approve_application(applicant, reviewer=applicant)
 
-    def test_another_staff_member_can_approve(self, staff):
-        approve_transaction(TransactionFactory(account=staff, amount=340), approved_by=AccountFactory(staff=True))
-        assert balances(staff) == [Decimal("340")]
+    def test_another_staff_member_can_approve(self, staff_account):
+        approve_transaction(TransactionFactory(account=staff_account, amount=340),
+                            approved_by=CustomerFactory(staff=True))
+        assert balances(staff_account) == [Decimal("340")]
 
-    def test_toggle_allows_it_in_debug(self, settings, staff):
+    def test_a_joint_holder_cannot_approve_either(self, staff, sender):
+        sender.holdings.create(customer=staff, role="joint")
+        with pytest.raises(SelfApprovalError):
+            approve_transaction(TransactionFactory(account=sender), approved_by=staff)
+
+    def test_toggle_allows_it_in_debug(self, settings, staff, staff_account):
         settings.ALLOW_SELF_APPROVAL, settings.DEBUG = True, True
-        assert approve_transaction(TransactionFactory(account=staff), approved_by=staff).status == S.APPROVED
+        assert approve_transaction(TransactionFactory(account=staff_account), approved_by=staff).status == S.APPROVED
 
 
 class TestBatches:
@@ -131,7 +148,7 @@ class TestBatches:
     @pytest.mark.parametrize("decide", [approve_batch, reject_batch])
     def test_batches_need_permission(self, sender, decide):
         with pytest.raises(PermissionDenied):
-            decide(Transaction.objects.all(), approved_by=AccountFactory(is_staff=False))
+            decide(Transaction.objects.all(), approved_by=CustomerFactory())
 
 
 class TestFraudHold:
@@ -139,7 +156,7 @@ class TestFraudHold:
                                                        (T.TRANSFER, "payee")])
     def test_payments_touching_a_blocked_account_stay_pending(self, request, staff, txn_type, blocked):
         sender, payee = request.getfixturevalue("sender"), request.getfixturevalue("payee")
-        type(sender).objects.filter(pk=request.getfixturevalue(blocked).pk).update(is_blocked=True)
+        block(request.getfixturevalue(blocked))
         txn = TransactionFactory(account=sender, type=txn_type, recipient=payee if txn_type == T.TRANSFER else None)
         with pytest.raises(TransactionOnHoldError):
             approve_transaction(txn, approved_by=staff)
@@ -148,26 +165,26 @@ class TestFraudHold:
         assert list(Transaction.objects.on_hold()) == [txn]
 
     def test_a_blocked_account_can_still_receive_its_own_deposit(self, staff):
-        account = AccountFactory(is_blocked=True)
+        account = BankAccountFactory(holder__is_blocked=True)
         txn = TransactionFactory(account=account, type=T.DEPOSIT)
         assert not Transaction.objects.on_hold().exists()
         assert approve_transaction(txn, approved_by=staff).status == S.APPROVED
 
     def test_lifting_the_block_releases_the_payment(self, sender, staff):
         txn = TransactionFactory(account=sender, type=T.WITHDRAWAL)
-        type(sender).objects.filter(pk=sender.pk).update(is_blocked=True)
+        block(sender)
         result = approve_batch(Transaction.objects.all(), approved_by=staff)
         assert result.approved_count == 0 and "On hold" in result.errors[0][1]
-        type(sender).objects.filter(pk=sender.pk).update(is_blocked=False)
+        block(sender, blocked=False)
         assert approve_transaction(txn, approved_by=staff).status == S.APPROVED
 
     def test_confirmed_fraud_is_cleared_by_rejecting(self, staff):
-        txn = TransactionFactory(account=AccountFactory(is_blocked=True), type=T.WITHDRAWAL)
+        txn = TransactionFactory(account=BankAccountFactory(holder__is_blocked=True), type=T.WITHDRAWAL)
         assert reject_batch(Transaction.objects.on_hold(), approved_by=staff) == 1
         assert Transaction.objects.get(pk=txn.pk).status == S.REJECTED
 
     def test_the_admin_marks_and_filters_held_payments(self, staff_client):
-        held = TransactionFactory(account=AccountFactory(is_blocked=True), type=T.WITHDRAWAL)
+        held = TransactionFactory(account=BankAccountFactory(holder__is_blocked=True), type=T.WITHDRAWAL)
         TransactionFactory()
         response = staff_client.get(reverse("admin:bank_transaction_changelist") + "?held=yes")
         assert list(response.context["cl"].queryset) == [held]
@@ -192,8 +209,8 @@ class TestAdminActions:
         return client.post(reverse("admin:bank_transaction_change", args=[txn.pk]),
                            {"account": txn.account_id, "type": txn.type, "amount": str(txn.amount), "status": status})
 
-    def test_row_action_explains_a_refusal(self, staff_client, staff):
-        txn = TransactionFactory(account=staff)
+    def test_row_action_explains_a_refusal(self, staff_client, staff_account):
+        txn = TransactionFactory(account=staff_account)
         response = staff_client.get(reverse("admin:bank_transaction_approve_row", args=[txn.pk]), follow=True)
         messages = [str(m) for m in response.context["messages"]]
         assert any(f"{txn.transaction_id} was not approved" in m and "own transactions" in m for m in messages)

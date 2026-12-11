@@ -3,7 +3,7 @@ import os
 import pytest
 from playwright.sync_api import Page
 
-from tests.factories import PASSWORD, AccountFactory
+from tests.factories import PASSWORD, CustomerFactory
 
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
 
@@ -41,4 +41,4 @@ def phone(request, playwright, browser):
 
 @pytest.fixture
 def customer(transactional_db):
-    return AccountFactory(bank_balances="50000")
+    return CustomerFactory(account__balance="50000")

@@ -19,7 +19,7 @@ class Loan(models.Model):
 
     OPEN_STATUSES = (Status.APPLIED, Status.ACTIVE)
 
-    account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="loans",
+    account = models.ForeignKey("bank.BankAccount", on_delete=models.PROTECT, related_name="loans",
                                 verbose_name=_("Account"))
     principal = models.DecimalField(_("Amount"), **MONEY)
     term_months = models.PositiveSmallIntegerField(_("Term (months)"))

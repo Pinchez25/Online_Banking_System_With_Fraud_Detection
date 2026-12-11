@@ -4,8 +4,7 @@ from uuid import uuid4
 import pytest
 from django.urls import reverse
 
-from accounts.models import Account
-from bank.models import Card, Notification, Transaction
+from bank.models import BankAccount, Card, Notification, Transaction
 from bank.services.transactions import (
     AccountBlockedError,
     AccountNotOpenError,
@@ -17,7 +16,7 @@ from events.models import OutboxEvent
 from fraud.handlers import score_transaction
 from fraud.models import RiskAssessment
 from institution.services import format_money
-from tests.factories import AccountFactory
+from tests.factories import BankAccountFactory
 
 pytestmark = pytest.mark.django_db
 S, D = Transaction.Status, RiskAssessment.Decision
@@ -25,12 +24,12 @@ S, D = Transaction.Status, RiskAssessment.Decision
 
 @pytest.fixture
 def sender():
-    return AccountFactory(bank_balances="100000")
+    return BankAccountFactory(balance="100000")
 
 
 @pytest.fixture
 def payee():
-    return AccountFactory(bank_balances="5000")
+    return BankAccountFactory(balance="5000")
 
 
 @pytest.fixture
@@ -52,7 +51,7 @@ class TestRequestRules:
         assert (event.topic, event.key) == (topics.TRANSACTION_REQUESTED, str(sender.pk))
         expected = {"transaction_id": str(txn.pk), "sender_balance": 100000.0, "recipient_balance": 5000.0}
         assert {key: event.payload[key] for key in expected} == expected
-        assert Account.objects.get(pk=sender.pk).bank_balances == Decimal("100000")
+        assert BankAccount.objects.get(pk=sender.pk).balance == Decimal("100000")
 
     def test_limits_come_from_settings(self, settings, sender):
         settings.TRANSACTION_LIMITS = {"D": (100, 200), "W": (10, 10), "T": (10, 10)}
@@ -66,18 +65,19 @@ class TestRequestRules:
             request_transaction(account=sender, txn_type="W", amount="100000.01")
         assert not Transaction.objects.exists() and not OutboxEvent.objects.exists()
 
-    def test_applicants_cannot_request(self):
+    def test_a_frozen_account_cannot_be_used(self):
         with pytest.raises(AccountNotOpenError):
-            request_transaction(account=AccountFactory(bank_balances="500", pending=True), txn_type="D", amount="50")
+            request_transaction(account=BankAccountFactory(balance="500", status=BankAccount.Status.FROZEN),
+                                txn_type="D", amount="50")
 
     @pytest.mark.parametrize("txn_type", ["W", "T"])
     def test_a_blocked_account_cannot_move_money_out(self, payee, txn_type):
         with pytest.raises(AccountBlockedError):
-            request_transaction(account=AccountFactory(bank_balances="500", is_blocked=True), txn_type=txn_type,
-                                amount="50", recipient=payee)
+            request_transaction(account=BankAccountFactory(balance="500", holder__is_blocked=True),
+                                txn_type=txn_type, amount="50", recipient=payee)
 
     def test_a_blocked_account_can_still_deposit(self):
-        txn = request_transaction(account=AccountFactory(is_blocked=True), txn_type="D", amount="50")
+        txn = request_transaction(account=BankAccountFactory(holder__is_blocked=True), txn_type="D", amount="50")
         assert txn.status == S.SCREENING
 
     def test_withdrawals_need_an_active_card(self, sender):
@@ -85,10 +85,14 @@ class TestRequestRules:
         with pytest.raises(TransactionRequestError, match="active debit card"):
             request_transaction(account=sender, txn_type="W", amount="100")
 
-    @pytest.mark.parametrize("payee_kwargs", [{"pending": True}, {"is_blocked": True}])
+    @pytest.mark.parametrize("payee_kwargs", [{"status": BankAccount.Status.FROZEN}, {"holder__is_blocked": True}])
     def test_payments_only_go_to_open_unblocked_accounts(self, sender, payee_kwargs):
         with pytest.raises(TransactionRequestError, match="cannot receive"):
-            request_transaction(account=sender, txn_type="T", amount="10", recipient=AccountFactory(**payee_kwargs))
+            request_transaction(account=sender, txn_type="T", amount="10", recipient=BankAccountFactory(**payee_kwargs))
+
+    def test_customers_may_move_money_between_their_own_accounts(self, sender):
+        savings = BankAccountFactory(holder=sender.primary_holder(), card=False)
+        assert request_transaction(account=sender, txn_type="T", amount="10", recipient=savings).recipient == savings
 
     def test_self_transfer_is_a_recipient_error(self, sender):
         with pytest.raises(TransactionRequestError) as error:
@@ -104,7 +108,7 @@ class TestScreeningPipeline:
         txn = submit(txn_type="T", amount="500", recipient=payee)
         assert (txn.status, txn.risk_assessment.decision) == (S.PENDING, D.ALLOW)
         assert not OutboxEvent.objects.filter(published_at__isnull=True).exists()
-        assert Notification.objects.filter(recipient=sender, title__contains="approval").exists()
+        assert Notification.objects.filter(recipient=sender.primary_holder(), title__contains="approval").exists()
 
     def test_deposits_are_never_blocked(self, submit):
         assert submit(txn_type="D", amount="900000").status == S.PENDING
@@ -122,15 +126,15 @@ class TestScreeningPipeline:
         assert "velocity_burst" in {r["code"] for r in txn.risk_assessment.reasons}
         assert txn.risk_assessment.decision == D.REVIEW
 
-    def test_a_confident_model_blocks_freezes_and_alerts_the_fraud_team(self, settings, submit, sender, payee,
+    def test_a_confident_model_blocks_the_holder_and_alerts_the_fraud_team(self, settings, submit, sender, payee,
                                                                        active_model, mailoutbox):
         settings.FRAUD = {**settings.FRAUD, "ALERT_EMAIL": "fraud@example.com"}
         version = active_model(0.95)
         txn = submit(txn_type="T", amount="500", recipient=payee)
-        sender.refresh_from_db()
+        holder = sender.primary_holder()
         assert (txn.risk_assessment.decision, txn.risk_assessment.model_version) == (D.BLOCK, version)
-        assert (txn.status, sender.is_blocked) == (S.REJECTED, True)
-        assert Notification.objects.filter(recipient=sender, level="danger").exists()
+        assert (txn.status, holder.is_blocked) == (S.REJECTED, True)
+        assert Notification.objects.filter(recipient=holder, level="danger").exists()
         [alert] = mailoutbox
         assert alert.to == ["fraud@example.com"] and txn.transaction_id in alert.subject
 
@@ -150,31 +154,39 @@ class TestScreeningPipeline:
 
 class TestPaymentViews:
     def test_transfer_form_takes_an_account_number(self, client, sender, payee, django_capture_on_commit_callbacks):
-        client.force_login(sender)
+        client.force_login(sender.primary_holder())
         with django_capture_on_commit_callbacks(execute=True):
-            response = client.post(reverse("bank:send-money"),
-                                   {"amount": "25", "recipient": payee.account_number, "request_key": uuid4()})
+            response = client.post(reverse("bank:send-money"), {"account": sender.pk, "amount": "25",
+                                                                "recipient": payee.number, "request_key": uuid4()})
         assert response["Location"] == reverse("bank:dashboard")
         assert Transaction.objects.get(recipient=payee).status == S.PENDING
 
-    def test_unknown_account_number_is_a_form_error(self, customer_client):
-        response = customer_client.post(reverse("bank:send-money"),
-                                        {"amount": "25", "recipient": "019999999999", "request_key": uuid4()})
+    def test_unknown_account_number_is_a_form_error(self, customer_client, account):
+        response = customer_client.post(reverse("bank:send-money"), {"account": account.pk, "amount": "25",
+                                                                     "recipient": "019999999999", "request_key": uuid4()})
         assert "No open account has this account number." in response.content.decode()
         assert not Transaction.objects.exists()
 
     @pytest.mark.parametrize(("name", "txn_type"), [("bank:deposit-money", "D"), ("bank:withdraw-money", "W")])
-    def test_money_forms_create_screening_requests(self, customer_client, customer, name, txn_type):
-        response = customer_client.post(reverse(name), {"amount": "25", "request_key": uuid4()})
+    def test_money_forms_create_screening_requests(self, customer_client, account, name, txn_type):
+        response = customer_client.post(reverse(name), {"account": account.pk, "amount": "25", "request_key": uuid4()})
         assert response["Location"] == reverse("bank:dashboard")
-        assert Transaction.objects.get(account=customer, type=txn_type).status == S.SCREENING
+        assert Transaction.objects.get(account=account, type=txn_type).status == S.SCREENING
+
+    def test_money_forms_refuse_someone_elses_account(self, customer_client):
+        other = BankAccountFactory(balance="500")
+        response = customer_client.post(reverse("bank:withdraw-money"),
+                                        {"account": other.pk, "amount": "25", "request_key": uuid4()})
+        assert response.status_code == 200 and not Transaction.objects.exists()
 
     def test_blocked_customers_keep_read_only_access(self, client):
-        client.force_login(AccountFactory(bank_balances="500", is_blocked=True))
+        account = BankAccountFactory(balance="500", holder__is_blocked=True)
+        client.force_login(account.primary_holder())
         for name in ("bank:dashboard", "bank:transactions", "accounts:profile-detail"):
             response = client.get(reverse(name))
             assert response.status_code == 200 and "Your account is restricted." in response.content.decode(), name
 
-        response = client.post(reverse("bank:withdraw-money"), {"amount": "25", "request_key": uuid4()})
+        response = client.post(reverse("bank:withdraw-money"),
+                               {"account": account.pk, "amount": "25", "request_key": uuid4()})
         assert response.status_code == 200 and "withdrawals and transfers are paused" in response.content.decode()
         assert "_auth_user_id" in client.session and not Transaction.objects.exists()

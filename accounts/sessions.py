@@ -7,7 +7,7 @@ from django.conf import settings
 from django.contrib.auth.signals import user_logged_in
 from django.dispatch import receiver
 
-from accounts.models import Account
+from accounts.models import User
 
 SessionStore = import_module(settings.SESSION_ENGINE).SessionStore
 SIGNED_IN_AT = "signed_in_at"
@@ -20,7 +20,7 @@ def start_session(sender, request, user, **kwargs):
     if user.session_key and user.session_key != current:
         SessionStore(session_key=user.session_key).delete()
     if user.session_key != current:
-        Account.objects.filter(pk=user.pk).update(session_key=current)
+        User.objects.filter(pk=user.pk).update(session_key=current)
         user.session_key = current
 
 
@@ -32,7 +32,7 @@ def replaced_by_another_sign_in(request) -> bool:
         return False
     if recorded and SessionStore().exists(recorded):
         return True
-    Account.objects.filter(pk=request.user.pk).update(session_key=current)
+    User.objects.filter(pk=request.user.pk).update(session_key=current)
     request.user.session_key = current
     return False
 

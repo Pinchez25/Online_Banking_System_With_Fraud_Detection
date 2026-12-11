@@ -16,8 +16,19 @@ from unfold.forms import BaseDialogForm
 from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextareaWidget
 
 from fraud.models import RiskAssessment
+from institution.services import format_money
 
-from .models import HELD_BY_BLOCK, Beneficiary, Card, CardDetailsAccess, Notification, ReversalRequest, Transaction
+from .models import (
+    AccountHolder,
+    BankAccount,
+    Beneficiary,
+    Card,
+    CardDetailsAccess,
+    Notification,
+    ReversalRequest,
+    Transaction,
+    held_by_block,
+)
 from .services.approval import approve_batch, reject_batch
 from .services.reversals import ReversalError, decide, request_reversal
 
@@ -55,7 +66,7 @@ class HoldFilter(admin.SimpleListFilter):
         if self.value() == "yes":
             return queryset.on_hold()
         if self.value() == "no":
-            return queryset.exclude(HELD_BY_BLOCK)
+            return queryset.exclude(held_by_block())
         return queryset
 
 
@@ -134,7 +145,8 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
         ("date", RangeDateTimeFilter),
     )
     list_filter_submit = True
-    search_fields = ("transaction_id", "account__username", "account__email", "recipient__username", "recipient__email")
+    search_fields = ("transaction_id", "account__number", "recipient__number", "account__holders__email",
+                     "recipient__holders__email")
     readonly_fields = ("transaction_id", "date", "approved_at", "approved_by", "correction", "risk_summary")
     list_select_related = ("account", "recipient", "approved_by", "risk_assessment", "reversal")
     actions = ["approve_selected_transactions", "reject_selected_transactions"]
@@ -279,8 +291,8 @@ class ReversalRequestAdmin(ModelAdmin):
     list_filter = (ReversalQueueFilter, ("status", ChoicesDropdownFilter), ("reason", ChoicesDropdownFilter),
                    ("requested_at", RangeDateTimeFilter))
     list_filter_submit = True
-    search_fields = ("reference", "original__transaction_id", "original__account__username",
-                     "original__recipient__username")
+    search_fields = ("reference", "original__transaction_id", "original__account__number",
+                     "original__recipient__number")
     list_select_related = ("original", "requested_by")
     actions_detail = ["reverse_case", "decline_case"]
     fieldsets = (
@@ -367,11 +379,11 @@ class CardDetailsAccessInline(TabularInline):
 
 @admin.register(Card)
 class CardAdmin(ModelAdmin):
-    list_display = ("masked_number", "account", "expiry", "status_badge", "issued_at")
+    list_display = ("masked_number", "holder", "account", "expiry", "status_badge", "issued_at")
     list_filter = (("status", ChoicesDropdownFilter),)
-    search_fields = ("account__username", "account__email", "account__account_number")
-    list_select_related = ("account",)
-    readonly_fields = ("account", "masked_number", "expiry_month", "expiry_year", "issued_at")
+    search_fields = ("holder__username", "holder__email", "account__number", "last4")
+    list_select_related = ("account", "holder")
+    readonly_fields = ("account", "holder", "masked_number", "expiry_month", "expiry_year", "issued_at")
     inlines = [CardDetailsAccessInline]
 
     def has_add_permission(self, request):
@@ -385,6 +397,65 @@ class CardAdmin(ModelAdmin):
 @admin.register(Beneficiary)
 class BeneficiaryAdmin(ModelAdmin):
     list_display = ("nickname", "owner", "recipient", "last_used_at", "created_at")
-    search_fields = ("nickname", "owner__username", "recipient__username", "recipient__account_number")
+    search_fields = ("nickname", "owner__username", "owner__email", "recipient__number")
     list_select_related = ("owner", "recipient")
     readonly_fields = ("owner", "recipient", "created_at", "last_used_at")
+
+
+class AccountHolderInline(TabularInline):
+    model = AccountHolder
+    fields = ("customer", "role", "added_at")
+    readonly_fields = ("added_at",)
+    autocomplete_fields = ("customer",)
+    extra = 0
+
+
+class BankAccountForm(forms.ModelForm):
+    class Meta:
+        model = BankAccount
+        fields = ("type", "status", "balance")
+
+    def clean_balance(self):
+        balance = self.cleaned_data["balance"]
+        if balance is not None and balance < self.instance.held_balance:
+            raise forms.ValidationError(
+                _("%(held)s of this balance is held for a reversal request, so it cannot go below that.")
+                % {"held": format_money(self.instance.held_balance)})
+        return balance
+
+
+ACCOUNT_COLOURS = {
+    BankAccount.Status.ACTIVE: "success",
+    BankAccount.Status.FROZEN: "warning",
+    BankAccount.Status.CLOSED: "info",
+}
+
+
+@admin.register(BankAccount)
+class BankAccountAdmin(ModelAdmin):
+    form = BankAccountForm
+    list_display = ("number", "type", "holder_names", "balance", "held_balance", "status_badge", "opened_at")
+    list_filter = (("status", ChoicesDropdownFilter), ("type", ChoicesDropdownFilter))
+    list_filter_submit = True
+    search_fields = ("number", "holders__username", "holders__email", "holders__national_id")
+    readonly_fields = ("number", "held_balance", "opened_at")
+    fields = ("number", "type", "status", "balance", "held_balance", "opened_at")
+    inlines = [AccountHolderInline]
+    list_per_page = 25
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("holders")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @display(description=_("Holders"))
+    def holder_names(self, obj):
+        return ", ".join(holder.get_full_name() or holder.username for holder in obj.holders.all())
+
+    @display(description=_("Status"), ordering="status", label=ACCOUNT_COLOURS)
+    def status_badge(self, obj):
+        return obj.status, obj.get_status_display()

@@ -6,42 +6,16 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-USER_TYPES = (
-    ("individual", _("Individual")),
-    ("business", _("Business")),
-    ("joint", _("Joint")),
-    ("power of attorney", _("Power of Attorney")),
-)
 
-ACCOUNT_TYPES = (
-    ("checking", _("Checking")),
-    ("savings", _("Savings")),
-    ("certificate of deposit", _("Certificate of Deposit")),
-    ("money market", _("Money Market")),
-)
+class User(AbstractUser):
+    """A person who signs in: a customer, who may hold several bank accounts, or a member of staff."""
 
-
-class Account(AbstractUser):
     class Status(models.TextChoices):
         PENDING = "pending", _("Application under review")
         ACTIVE = "active", _("Active")
         REJECTED = "rejected", _("Application rejected")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    account_type = models.CharField(
-        _("Type of Account"),
-        max_length=50,
-        choices=ACCOUNT_TYPES,
-        default="savings",
-    )
-    user_type = models.CharField(
-        _("User Type"),
-        max_length=50,
-        choices=USER_TYPES,
-        default="individual",
-        null=True,
-        blank=True,
-    )
     email = models.EmailField(_("Email"), unique=True)
     national_id = models.IntegerField(
         _("National ID"),
@@ -50,24 +24,9 @@ class Account(AbstractUser):
         blank=True,
         validators=[MaxValueValidator(99999999, message=_("Invalid National ID"))],
     )
-    bank_balances = models.DecimalField(
-        _("Balance"),
-        max_digits=12,
-        decimal_places=2,
-        default=0,
-    )
-    held_balance = models.DecimalField(
-        _("On hold"),
-        max_digits=12,
-        decimal_places=2,
-        default=0,
-        editable=False,
-    )
     status = models.CharField(_("Status"), max_length=10, choices=Status.choices, default=Status.PENDING)
-    account_number = models.CharField(_("Account number"), max_length=12, unique=True, null=True, blank=True,
-                                      editable=False)
-    opened_at = models.DateTimeField(_("Opened"), null=True, blank=True, editable=False)
-    is_blocked = models.BooleanField(_("Blocked"), default=False)
+    is_blocked = models.BooleanField(_("Blocked"), default=False,
+                                     help_text=_("Pauses money leaving every account this customer holds."))
     session_key = models.CharField(max_length=40, blank=True, default="", editable=False,
                                    help_text=_("The only session allowed to stay signed in."))
     deactivated_at = models.DateTimeField(_("Deactivated"), null=True, blank=True, editable=False)
@@ -77,29 +36,11 @@ class Account(AbstractUser):
 
     class Meta:
         db_table = "auth_user"
-        verbose_name = _("account")
-        verbose_name_plural = _("accounts")
-        constraints = [
-            models.CheckConstraint(
-                name="account_bank_balances_non_negative",
-                condition=models.Q(bank_balances__gte=0),
-            ),
-            models.CheckConstraint(
-                name="account_held_within_balance",
-                condition=models.Q(held_balance__gte=0, bank_balances__gte=models.F("held_balance")),
-            ),
-        ]
+        verbose_name = _("customer")
+        verbose_name_plural = _("customers")
 
     def __str__(self):
         return self.username
-
-    @property
-    def available_balance(self):
-        return self.bank_balances - self.held_balance
-
-    @property
-    def can_transact(self) -> bool:
-        return self.status == self.Status.ACTIVE and not self.is_blocked
 
     def can_approve_transactions(self):
         return (
@@ -116,11 +57,11 @@ class Account(AbstractUser):
 
 class Profile(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    account = models.OneToOneField(
-        Account,
+    user = models.OneToOneField(
+        User,
         on_delete=models.CASCADE,
         related_name="profile",
-        verbose_name=_("Account"),
+        verbose_name=_("Customer"),
     )
     first_name = models.CharField(_("First Name"), max_length=50, blank=True, default="")
     last_name = models.CharField(_("Last Name"), max_length=50, blank=True, default="")
@@ -139,7 +80,7 @@ class Profile(models.Model):
     updated = models.DateTimeField(_("Updated"), auto_now=True)
 
     def __str__(self):
-        return self.account.username
+        return self.user.username
 
     def get_profile_image(self):
         return self.profile_image.url if self.profile_image else None

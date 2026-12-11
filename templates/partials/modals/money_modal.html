@@ -20,6 +20,7 @@ kind is one of: send, deposit, withdraw
         {% endif %}
             {% csrf_token %}
             {% request_key_field %}
+            <input type="hidden" name="account" value="{{ current_account.pk }}">
             {% if kind == "send" %}
                 <label class="field">
                     <span>{% translate "Recipient account number" %}</span>

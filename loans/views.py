@@ -5,6 +5,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import TemplateView
 
+from bank.services.bank_accounts import current_account
 from bank.views import OpenAccountRequiredMixin
 from institution.services import format_money
 from loans.forms import LoanApplicationForm, RepaymentForm
@@ -17,7 +18,7 @@ class LoanView(OpenAccountRequiredMixin, TemplateView):
     forms = {"apply": LoanApplicationForm, "repay": RepaymentForm}
 
     def get_context_data(self, **kwargs):
-        loans = list(Loan.objects.filter(account_id=self.request.user.pk))
+        loans = list(Loan.objects.filter(account_id=current_account(self.request).pk))
         current = next((loan for loan in loans if loan.status in Loan.OPEN_STATUSES), None)
         if current and current.status == Loan.Status.ACTIVE:
             kwargs.setdefault("repay_form", RepaymentForm(initial={"amount": min(current.monthly_instalment,
@@ -36,10 +37,10 @@ class LoanView(OpenAccountRequiredMixin, TemplateView):
         if form.is_valid():
             try:
                 if action == "apply":
-                    apply_for_loan(account=request.user, **form.cleaned_data)
+                    apply_for_loan(account=current_account(request), **form.cleaned_data)
                     messages.success(request, _("Your loan application was submitted for review."))
                 else:
-                    loan = repay_loan(account=request.user, loan_id=request.POST.get("loan"), **form.cleaned_data)
+                    loan = repay_loan(account=current_account(request), loan_id=request.POST.get("loan"), **form.cleaned_data)
                     if loan.status == Loan.Status.REPAID:
                         messages.success(request, _("Loan fully repaid. Thank you!"))
                     else:

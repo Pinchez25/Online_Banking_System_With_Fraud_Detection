@@ -3,14 +3,15 @@ from django.contrib.auth.models import Permission
 from django.test import RequestFactory
 from django.urls import reverse
 
-from accounts.models import Account
+from accounts.models import User
 from bank.models import Card, Transaction
 from fraud.models import FraudModelVersion
 from loans.services import apply_for_loan
 from Online_Banking_System import admin_ui
 from tests.factories import (
-    AccountFactory,
+    BankAccountFactory,
     BeneficiaryFactory,
+    CustomerFactory,
     FraudModelVersionFactory,
     NotificationFactory,
     OutboxEventFactory,
@@ -22,8 +23,8 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def review(customer):
-    return RiskAssessmentFactory(transaction__account=customer, transaction__amount=250)
+def review(account):
+    return RiskAssessmentFactory(transaction__account=account, transaction__amount=250)
 
 
 def test_dashboard_shows_kpis_the_review_queue_and_the_active_model(staff_client, review):
@@ -36,7 +37,7 @@ def test_dashboard_shows_kpis_the_review_queue_and_the_active_model(staff_client
 
 
 def test_the_approval_queue_leaves_out_payments_on_hold(staff_client, staff, review):
-    TransactionFactory(account=AccountFactory(is_blocked=True), type=Transaction.Type.WITHDRAWAL)
+    TransactionFactory(account=BankAccountFactory(holder__is_blocked=True), type=Transaction.Type.WITHDRAWAL)
     request = RequestFactory().get("/admin/")
     request.user = staff
     queue = next(item["link"] for group in admin_ui.navigation(request) for item in group["items"]
@@ -46,10 +47,10 @@ def test_the_approval_queue_leaves_out_payments_on_hold(staff_client, staff, rev
     assert admin_ui.badge_counts()["awaiting"] == 1 and admin_ui.badge_counts()["held"] == 1
 
 
-def test_every_changelist_and_change_page_renders(staff_client, customer, review):
-    objects = [review.transaction, review, FraudModelVersionFactory(), customer, customer.profile,
-               NotificationFactory(recipient=customer), OutboxEventFactory(), Card.objects.get(account=customer),
-               BeneficiaryFactory(owner=customer), apply_for_loan(account=customer, principal="5000", term_months=6,
+def test_every_changelist_and_change_page_renders(staff_client, customer, account, review):
+    objects = [review.transaction, review, FraudModelVersionFactory(), customer, customer.profile, account,
+               NotificationFactory(recipient=customer), OutboxEventFactory(), Card.objects.get(account=account),
+               BeneficiaryFactory(owner=customer), apply_for_loan(account=account, principal="5000", term_months=6,
                                                                   purpose="x")]
     for obj in objects:
         opts = obj._meta
@@ -62,7 +63,7 @@ def test_every_changelist_and_change_page_renders(staff_client, customer, review
     ("bank_transaction", "status__exact=pending&held=no"),
     ("bank_transaction", "held=yes"),
     ("fraud_riskassessment", "decision__exact=review&transaction__status__exact=pending"),
-    ("accounts_account", "is_blocked__exact=1"),
+    ("accounts_user", "is_blocked__exact=1"),
     ("events_outboxevent", "published=no"),
 ])
 def test_sidebar_filter_links_render(staff_client, model, query):
@@ -97,10 +98,10 @@ class TestSidebar:
         return [item["title"] for group in admin_ui.navigation(request) for item in group["items"]]
 
     def test_navigation_lists_only_models_the_user_may_view(self, request_for):
-        clerk = AccountFactory(is_staff=True)
+        clerk = CustomerFactory(is_staff=True, account=False)
         assert self.titles(request_for(clerk)) == ["Dashboard"]
         clerk.user_permissions.add(Permission.objects.get(codename="view_riskassessment"))
-        assert self.titles(request_for(Account.objects.get(pk=clerk.pk))) == ["Dashboard", "Manual review",
+        assert self.titles(request_for(User.objects.get(pk=clerk.pk))) == ["Dashboard", "Manual review",
                                                                                "Risk assessments"]
 
     def test_badge_counts_are_computed_once_and_cached(self, request_for, staff, django_assert_num_queries):

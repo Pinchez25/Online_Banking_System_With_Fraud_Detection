@@ -28,9 +28,10 @@ from .forms import (
     SendMoneyForm,
     TransactionForm,
 )
-from .models import Beneficiary, Card, Notification, ReversalRequest
+from .models import Beneficiary, Card, Notification, ReversalRequest, Transaction
 from .services import documents, history
-from .services.beneficiaries import BeneficiaryError, add_beneficiary, mark_used, remove_beneficiary
+from .services.bank_accounts import current_account
+from .services.beneficiaries import BeneficiaryError, add_beneficiary, mark_used, payee_name, remove_beneficiary
 from .services.cards import CardDetailsError, reveal_card_details, set_card_state
 from .services.dashboard import dashboard_context
 from .services.notifications import publish_notification_snapshot
@@ -48,10 +49,11 @@ logger = logging.getLogger(__name__)
 
 
 class OpenAccountRequiredMixin(LoginRequiredMixin):
-    """Pages that only make sense once the bank has opened the customer's account."""
+    """Pages that only make sense with an open bank account that money may leave."""
 
     def dispatch(self, request, *args, **kwargs):
-        if request.user.is_authenticated and not request.user.can_transact:
+        account = current_account(request) if request.user.is_authenticated else None
+        if request.user.is_authenticated and not (account and account.can_transact):
             messages.info(request, _("This is available once your account is open and in good standing."))
             return redirect("bank:dashboard")
         return super().dispatch(request, *args, **kwargs)
@@ -66,7 +68,8 @@ class HomeView(LoginRequiredMixin, TemplateView):
     template_name = "dashboard.html"
 
     def get_context_data(self, **kwargs):
-        return {**super().get_context_data(**kwargs), **dashboard_context(self.request.user)}
+        return {**super().get_context_data(**kwargs),
+                **dashboard_context(self.request.user, current_account(self.request))}
 
 
 class NotificationCentreView(LoginRequiredMixin, ListView):
@@ -116,7 +119,7 @@ class TransactionRequestView(LoginRequiredMixin, FormView):
     title: str
 
     def get_form_kwargs(self):
-        return {**super().get_form_kwargs(), "account": self.request.user}
+        return {**super().get_form_kwargs(), "user": self.request.user, "current": current_account(self.request)}
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(title=self.title, **kwargs)
@@ -125,7 +128,7 @@ class TransactionRequestView(LoginRequiredMixin, FormView):
         recipient = form.cleaned_data.get("recipient")
         try:
             txn = request_transaction(
-                account=self.request.user,
+                account=form.cleaned_data["account"],
                 txn_type=self.transaction_type,
                 amount=form.cleaned_data["amount"],
                 recipient=recipient,
@@ -136,12 +139,13 @@ class TransactionRequestView(LoginRequiredMixin, FormView):
             form.add_error(error.field, error.message)
             return self.form_invalid(form)
 
-        if form.cleaned_data.get("save_beneficiary") and recipient:
-            try:
-                add_beneficiary(owner=self.request.user, account_number=recipient.account_number,
-                                nickname=recipient.get_full_name() or recipient.username)
-            except BeneficiaryError:
-                pass
+        if recipient:
+            if form.cleaned_data.get("save_beneficiary"):
+                try:
+                    add_beneficiary(owner=self.request.user, account_number=recipient.number,
+                                    nickname=payee_name(recipient))
+                except BeneficiaryError:
+                    pass
             mark_used(owner_id=self.request.user.pk, recipient_id=recipient.pk)
         messages.success(
             self.request,
@@ -174,8 +178,9 @@ class SendMoneyView(TransactionRequestView):
 
 def _filtered_history(request):
     form = HistoryFilterForm(request.GET or None)
-    queryset = history.apply_filters(history.transactions_for(request.user.pk), **form.filters)
-    return form, queryset
+    account = current_account(request)
+    queryset = history.transactions_for(account.pk) if account else Transaction.objects.none()
+    return form, history.apply_filters(queryset, **form.filters)
 
 
 class TransactionListView(LoginRequiredMixin, ListView):
@@ -192,7 +197,7 @@ class TransactionListView(LoginRequiredMixin, ListView):
         query.pop("page", None)
         context.update(
             filter_form=self.filter_form,
-            rows=[history.to_row(txn, self.request.user.pk) for txn in context["object_list"]],
+            rows=[history.to_row(txn, current_account(self.request).pk) for txn in context["object_list"]],
             querystring=query.urlencode(),
         )
         return context
@@ -202,21 +207,23 @@ class TransactionExportView(LoginRequiredMixin, View):
     def get(self, request, fmt):
         form, queryset = _filtered_history(request)
         stamp = timezone.now().strftime("%Y%m%d")
+        account = current_account(request)
+        account_id = account.pk if account else None
         if fmt == "csv":
             lines = documents.csv_lines(history.EXPORT_HEADERS,
-                                        (row.export_cells() for row in history.rows(queryset, request.user.pk)))
+                                        (row.export_cells() for row in history.rows(queryset, account_id)))
             response = StreamingHttpResponse(lines, content_type="text/csv; charset=utf-8")
             response["Content-Disposition"] = f'attachment; filename="transactions-{stamp}.csv"'
             return response
 
         limit = settings.EXPORT_PDF_MAX_ROWS
-        rows = [row.export_cells() for row in history.rows(queryset[: limit + 1], request.user.pk)]
+        rows = [row.export_cells() for row in history.rows(queryset[: limit + 1], account_id)]
         note = (f"Showing the {limit:,} most recent matching transactions. Narrow the date range to export the rest."
                 if len(rows) > limit else "")
         pdf = documents.render_pdf(
             title="Transaction history",
             details=[("Account holder", request.user.get_full_name() or request.user.username),
-                     ("Account number", request.user.account_number or "Not yet assigned"),
+                     ("Account number", account.number if account else "Not yet assigned"),
                      ("Filters", ", ".join(f"{form.fields[k].label}: {v}" for k, v in form.filters.items()) or "None")],
             headers=history.EXPORT_HEADERS, rows=rows[:limit], numeric_columns=(5,),
             col_widths=(32, 28, 90, 35, 35, 37), note=note,
@@ -230,7 +237,8 @@ class StatementListView(LoginRequiredMixin, TemplateView):
     template_name = "bank/statements.html"
 
     def get_context_data(self, **kwargs):
-        months = statement_months(self.request.user) if self.request.user.opened_at else []
+        account = current_account(self.request)
+        months = statement_months(account) if account else []
         return super().get_context_data(months=[date(year, month, 1) for year, month in months], **kwargs)
 
 
@@ -238,9 +246,10 @@ class StatementDownloadView(LoginRequiredMixin, View):
     STATEMENT_HEADERS = ("Date", "Reference", "Description", "Money out", "Money in", "Balance")
 
     def get(self, request, year, month):
-        if (year, month) not in statement_months(request.user) or not request.user.opened_at:
+        account = current_account(request)
+        if account is None or (year, month) not in statement_months(account):
             raise Http404("No statement for this month.")
-        statement = build_statement(request.user, year, month)
+        statement = build_statement(account, year, month)
         rows = [
             (line.row.date.strftime("%d %b %Y"), line.row.reference, line.row.description,
              f"{line.row.amount:,.2f}" if line.row.direction == ledger.DEBIT else "",
@@ -251,7 +260,7 @@ class StatementDownloadView(LoginRequiredMixin, View):
         pdf = documents.render_pdf(
             title=f"Statement · {statement.label}",
             details=[("Account holder", request.user.get_full_name() or request.user.username),
-                     ("Account number", request.user.account_number),
+                     ("Account number", account.number),
                      ("Opening balance", f"{format_money(statement.opening_balance)}"),
                      ("Money in", f"{format_money(statement.money_in)}"),
                      ("Money out", f"{format_money(statement.money_out)}"),
@@ -271,7 +280,7 @@ class CardListView(OpenAccountRequiredMixin, ListView):
     context_object_name = "cards"
 
     def get_queryset(self):
-        return Card.objects.filter(account_id=self.request.user.pk).select_related("account")
+        return Card.objects.filter(holder_id=self.request.user.pk).select_related("account", "holder")
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(details_visible_seconds=settings.CARD_DETAILS["VISIBLE_SECONDS"], **kwargs)
@@ -311,7 +320,7 @@ class BeneficiaryListView(OpenAccountRequiredMixin, FormView):
 
     def get_context_data(self, **kwargs):
         beneficiaries = (Beneficiary.objects.filter(owner_id=self.request.user.pk)
-                         .select_related("recipient").only("nickname", "last_used_at", "recipient__account_number"))
+                         .select_related("recipient").only("nickname", "last_used_at", "recipient__number"))
         return super().get_context_data(beneficiaries=beneficiaries, **kwargs)
 
     def form_valid(self, form):
@@ -341,14 +350,15 @@ class ReversalListView(LoginRequiredMixin, FormView):
     success_url = reverse_lazy("bank:reversals")
 
     def get_form_kwargs(self):
-        return {**super().get_form_kwargs(), "account": self.request.user}
+        return {**super().get_form_kwargs(), "account": current_account(self.request)}
 
     def get_context_data(self, **kwargs):
-        user_id = self.request.user.pk
-        cases = requests_involving(user_id)
+        account = current_account(self.request)
+        cases = requests_involving(account.pk) if account else ReversalRequest.objects.none()
         return super().get_context_data(
             awaiting_answer=cases.filter(status=ReversalRequest.Status.AWAITING_RECIPIENT,
-                                         original__recipient_id=user_id).order_by("respond_by"),
+                                         original__recipient_id=account.pk if account else None)
+            .order_by("respond_by"),
             cases=cases[:50],
             policy=settings.REVERSALS,
             response_form=ReversalResponseForm(),
@@ -356,7 +366,8 @@ class ReversalListView(LoginRequiredMixin, FormView):
         )
 
     def form_valid(self, form):
-        if not self.request.user.can_transact:
+        account = current_account(self.request)
+        if not (account and account.can_transact):
             messages.error(self.request, _("Your account must be open and in good standing to ask for a reversal."))
             return redirect("bank:reversals")
         try:
@@ -372,7 +383,10 @@ class ReversalListView(LoginRequiredMixin, FormView):
 
 
 def _own_case(request, pk) -> ReversalRequest:
-    return get_object_or_404(requests_involving(request.user.pk), pk=pk)
+    account = current_account(request)
+    if account is None:
+        raise Http404("No such reversal request.")
+    return get_object_or_404(requests_involving(account.pk), pk=pk)
 
 
 @login_required

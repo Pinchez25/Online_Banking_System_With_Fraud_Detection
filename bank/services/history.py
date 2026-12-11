@@ -1,4 +1,4 @@
-"""A customer's transaction history: one query and one row shape, shared by the
+"""A bank account's transaction history: one query and one row shape, shared by the
 dashboard, the transactions page and the CSV/PDF exports."""
 from __future__ import annotations
 
@@ -8,13 +8,14 @@ from datetime import date, datetime, time
 from decimal import Decimal
 
 from django.conf import settings
-from django.db.models import Q, QuerySet
+from django.db.models import Prefetch, Q, QuerySet
 
+from accounts.models import User
 from bank import ledger
 from bank.ledger import TransactionType
 from bank.models import Transaction
 
-_PARTY_FIELDS = ("username", "first_name", "last_name")
+_HOLDERS = User.objects.only("username", "first_name", "last_name")
 EXPORT_HEADERS = ("Date", "Reference", "Description", "Type", "Status", f"Amount ({settings.BANK_CURRENCY})")
 
 
@@ -39,7 +40,7 @@ class TransactionRow:
 
 
 def _name(account) -> str:
-    return account.get_full_name() or account.username
+    return account.holder_names
 
 
 def transactions_for(account_id) -> QuerySet[Transaction]:
@@ -48,8 +49,10 @@ def transactions_for(account_id) -> QuerySet[Transaction]:
     return (
         Transaction.objects.filter(ledger.involving(account_id))
         .select_related("account", "recipient", "reverses")
-        .only("date", "transaction_id", "type", "amount", "status", "account_id", "recipient_id", "reverses__transaction_id",
-              *(f"account__{f}" for f in _PARTY_FIELDS), *(f"recipient__{f}" for f in _PARTY_FIELDS))
+        .only("date", "transaction_id", "type", "amount", "status", "account_id", "recipient_id",
+              "reverses__transaction_id", "account__number", "recipient__number")
+        .prefetch_related(Prefetch("account__holders", queryset=_HOLDERS),
+                          Prefetch("recipient__holders", queryset=_HOLDERS))
         .order_by("-date")
     )
 

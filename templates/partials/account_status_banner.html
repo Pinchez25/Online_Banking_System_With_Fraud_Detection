@@ -5,6 +5,11 @@
     {% translate "We paused withdrawals and transfers while we review recent activity. You can still view your account and receive deposits." %}
     {% translate "If you don't recognise a recent transaction, contact support and change your password." %}
 </div>
+{% elif current_account.status == "frozen" %}
+<div class="banner banner--danger" role="alert">
+    <strong>{% translate "This account is frozen." %}</strong>
+    {% translate "The bank has paused payments in and out of this account. Contact support for help." %}
+</div>
 {% elif user.status == "pending" %}
 <div class="banner banner--info" role="status">
     <strong>{% translate "Your application is under review." %}</strong>

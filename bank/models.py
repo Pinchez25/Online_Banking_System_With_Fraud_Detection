@@ -3,7 +3,7 @@ import uuid
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -18,12 +18,109 @@ class StatusTransitionError(ValueError):
     pass
 
 
-HELD_BY_BLOCK = Q(account__is_blocked=True, type__in=OUTGOING_TYPES) | Q(recipient__is_blocked=True)
+class BankAccountQuerySet(models.QuerySet):
+    def held_by(self, user):
+        return self.filter(holdings__customer=user)
+
+    def open(self):
+        return self.filter(status=BankAccount.Status.ACTIVE)
+
+
+class BankAccount(models.Model):
+    """A product the bank opens for one or more customers. Balances, payments, cards and loans belong here."""
+
+    class Type(models.TextChoices):
+        SAVINGS = "savings", _("Savings")
+        CURRENT = "current", _("Current")
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", _("Active")
+        FROZEN = "frozen", _("Frozen by the bank")
+        CLOSED = "closed", _("Closed")
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    number = models.CharField(_("Account number"), max_length=12, unique=True, editable=False)
+    type = models.CharField(_("Type"), max_length=10, choices=Type.choices, default=Type.SAVINGS)
+    balance = models.DecimalField(_("Balance"), max_digits=12, decimal_places=2, default=0)
+    held_balance = models.DecimalField(_("On hold"), max_digits=12, decimal_places=2, default=0, editable=False)
+    status = models.CharField(_("Status"), max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    opened_at = models.DateTimeField(_("Opened"), default=timezone.now, editable=False)
+    holders = models.ManyToManyField(settings.AUTH_USER_MODEL, through="AccountHolder", related_name="bank_accounts",
+                                     verbose_name=_("Holders"))
+
+    objects = BankAccountQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = _("bank account")
+        verbose_name_plural = _("bank accounts")
+        ordering = ["opened_at"]
+        constraints = [
+            models.CheckConstraint(condition=Q(balance__gte=0), name="bankaccount_balance_non_negative"),
+            models.CheckConstraint(condition=Q(held_balance__gte=0, balance__gte=models.F("held_balance")),
+                                   name="bankaccount_held_within_balance"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_type_display()} · {self.number}"
+
+    @property
+    def available_balance(self):
+        return self.balance - self.held_balance
+
+    def has_blocked_holder(self) -> bool:
+        return self.holdings.filter(customer__is_blocked=True).exists()
+
+    @property
+    def can_transact(self) -> bool:
+        """Money may leave this account: it is active and no holder is blocked."""
+        return self.status == self.Status.ACTIVE and not self.has_blocked_holder()
+
+    @property
+    def holder_names(self) -> str:
+        """The holders' names; prefetch `holders` when listing many accounts."""
+        return " & ".join(h.get_full_name() or h.username for h in self.holders.all()) or self.number
+
+    def primary_holder(self):
+        return self.holders.filter(holdings__role=AccountHolder.Role.PRIMARY).first()
+
+
+class AccountHolder(models.Model):
+    class Role(models.TextChoices):
+        PRIMARY = "primary", _("Primary holder")
+        JOINT = "joint", _("Joint holder")
+
+    account = models.ForeignKey(BankAccount, on_delete=models.PROTECT, related_name="holdings",
+                                verbose_name=_("Account"))
+    customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="holdings",
+                                 verbose_name=_("Customer"))
+    role = models.CharField(_("Role"), max_length=10, choices=Role.choices, default=Role.PRIMARY)
+    added_at = models.DateTimeField(_("Added"), auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("account holder")
+        verbose_name_plural = _("account holders")
+        ordering = ["added_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["account", "customer"], name="holder_once_per_account"),
+            models.UniqueConstraint(fields=["account"], condition=Q(role="primary"), name="holder_one_primary"),
+        ]
+
+    def __str__(self):
+        return f"{self.customer} · {self.account}"
+
+
+def _blocked_holder(account_field: str) -> Exists:
+    return Exists(AccountHolder.objects.filter(account=OuterRef(account_field), customer__is_blocked=True))
+
+
+def held_by_block() -> Q:
+    """Payments that wait while a holder is blocked: money leaving their account, or arriving in it."""
+    return (Q(type__in=OUTGOING_TYPES) & _blocked_holder("account")) | Q(_blocked_holder("recipient"))
 
 
 class TransactionQuerySet(models.QuerySet):
     def on_hold(self):
-        return self.filter(HELD_BY_BLOCK, status=Transaction.Status.PENDING)
+        return self.filter(held_by_block(), status=Transaction.Status.PENDING)
 
 
 class Transaction(models.Model):
@@ -58,13 +155,13 @@ class Transaction(models.Model):
         db_index=True,
     )
     account = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        BankAccount,
         on_delete=models.PROTECT,
         related_name="transactions",
         verbose_name=_("Account"),
     )
     recipient = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        BankAccount,
         on_delete=models.PROTECT,
         null=True,
         blank=True,
@@ -175,9 +272,9 @@ class Transaction(models.Model):
 
     @property
     def held_by_block(self) -> bool:
-        """HELD_BY_BLOCK for this row, read from its loaded account and recipient."""
-        return (self.type in OUTGOING_TYPES and self.account.is_blocked) or bool(
-            self.recipient_id and self.recipient.is_blocked)
+        """held_by_block() for this row."""
+        return (self.type in OUTGOING_TYPES and self.account.has_blocked_holder()) or bool(
+            self.recipient_id and self.recipient.has_blocked_holder())
 
     @classmethod
     def from_db(cls, db, field_names, values, **kwargs):
@@ -253,7 +350,7 @@ class ReversalRequest(models.Model):
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+",
                                      verbose_name=_("Requested by"))
     requested_at = models.DateTimeField(_("Requested at"), auto_now_add=True)
-    held_account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+    held_account = models.ForeignKey(BankAccount, on_delete=models.PROTECT, null=True, blank=True,
                                      related_name="+", verbose_name=_("Funds held on"))
     held_amount = models.DecimalField(_("Amount held"), max_digits=12, decimal_places=2, default=0)
     respond_by = models.DateTimeField(_("Recipient must respond by"), null=True, blank=True)
@@ -380,8 +477,10 @@ class Card(models.Model):
         FROZEN = "frozen", _("Frozen")
         CANCELLED = "cancelled", _("Cancelled")
 
-    account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="cards",
+    account = models.ForeignKey(BankAccount, on_delete=models.PROTECT, related_name="cards",
                                 verbose_name=_("Account"))
+    holder = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cards",
+                               verbose_name=_("Card holder"))
     number_ciphertext = models.TextField(_("Encrypted card number"), editable=False)
     number_digest = models.CharField(_("Card number digest"), max_length=64, unique=True, editable=False)
     last4 = models.CharField(_("Last four digits"), max_length=4, editable=False)
@@ -394,7 +493,8 @@ class Card(models.Model):
         verbose_name = _("card")
         verbose_name_plural = _("cards")
         ordering = ["-issued_at"]
-        indexes = [models.Index(fields=["account", "status"], name="card_account_status_idx")]
+        indexes = [models.Index(fields=["account", "status"], name="card_account_status_idx"),
+                   models.Index(fields=["holder", "status"], name="card_holder_status_idx")]
 
     def __str__(self):
         return self.masked_number
@@ -421,8 +521,8 @@ class CardDetailsAccess(models.Model):
     """One attempt by a customer to see a card's full details, kept for audit and rate limiting."""
 
     card = models.ForeignKey(Card, on_delete=models.PROTECT, related_name="detail_accesses", verbose_name=_("Card"))
-    account = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+",
-                                verbose_name=_("Account"))
+    customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+",
+                                 verbose_name=_("Customer"))
     succeeded = models.BooleanField(_("Succeeded"))
     ip_address = models.GenericIPAddressField(_("IP address"), null=True, blank=True)
     created_at = models.DateTimeField(_("At"), auto_now_add=True)
@@ -431,7 +531,7 @@ class CardDetailsAccess(models.Model):
         verbose_name = _("card details access")
         verbose_name_plural = _("card details accesses")
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["account", "-created_at"], name="card_access_account_idx")]
+        indexes = [models.Index(fields=["customer", "-created_at"], name="card_access_customer_idx")]
 
     def __str__(self):
         return f"{self.card} · {self.created_at:%Y-%m-%d %H:%M}"
@@ -440,7 +540,7 @@ class CardDetailsAccess(models.Model):
 class Beneficiary(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="beneficiaries",
                               verbose_name=_("Owner"))
-    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+",
+    recipient = models.ForeignKey(BankAccount, on_delete=models.CASCADE, related_name="+",
                                   verbose_name=_("Recipient"))
     nickname = models.CharField(_("Nickname"), max_length=60)
     created_at = models.DateTimeField(_("Created at"), auto_now_add=True)
@@ -452,7 +552,6 @@ class Beneficiary(models.Model):
         ordering = [models.F("last_used_at").desc(nulls_last=True), "nickname"]
         constraints = [
             models.UniqueConstraint(fields=["owner", "recipient"], name="beneficiary_unique_per_owner"),
-            models.CheckConstraint(condition=~Q(owner=models.F("recipient")), name="beneficiary_not_self"),
         ]
 
     def __str__(self):

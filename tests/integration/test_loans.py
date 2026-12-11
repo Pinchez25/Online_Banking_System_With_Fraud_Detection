@@ -4,12 +4,11 @@ from uuid import uuid4
 import pytest
 from django.urls import reverse
 
-from accounts.models import Account
 from bank.ledger import TransactionType as T
-from bank.models import Transaction
+from bank.models import BankAccount, Transaction
 from loans.models import Loan
 from loans.services import LoanError, apply_for_loan, approve_loan, reject_loan, repay_loan
-from tests.factories import AccountFactory
+from tests.factories import BankAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -21,7 +20,7 @@ def loan_terms(settings):
 
 @pytest.fixture
 def borrower():
-    return AccountFactory()
+    return BankAccountFactory()
 
 
 @pytest.fixture
@@ -31,7 +30,7 @@ def apply(borrower):
 
 
 def balance(account):
-    return Account.objects.get(pk=account.pk).bank_balances
+    return BankAccount.objects.get(pk=account.pk).balance
 
 
 @pytest.mark.parametrize(("kwargs", "field"), [({"principal": "500"}, "principal"), ({"principal": "200000"}, "principal"),
@@ -42,8 +41,8 @@ def test_applications_are_validated(apply, kwargs, field):
     assert error.value.field == field
 
 
-def test_applicants_and_blocked_customers_cannot_borrow():
-    for account in (AccountFactory(pending=True), AccountFactory(is_blocked=True)):
+def test_frozen_accounts_and_blocked_customers_cannot_borrow():
+    for account in (BankAccountFactory(status=BankAccount.Status.FROZEN), BankAccountFactory(holder__is_blocked=True)):
         with pytest.raises(LoanError, match="open and in good standing"):
             apply_for_loan(account=account, principal="5000", term_months=6, purpose="x")
 
@@ -68,7 +67,7 @@ def test_repayments_reduce_the_balance_until_settled(apply, borrower, staff):
     with pytest.raises(LoanError, match="outstanding balance"):
         repay_loan(account=borrower, loan_id=loan.pk, amount="999999")
 
-    Account.objects.filter(pk=borrower.pk).update(bank_balances=Decimal("20000"))
+    BankAccount.objects.filter(pk=borrower.pk).update(balance=Decimal("20000"))
     loan = repay_loan(account=borrower, loan_id=loan.pk, amount=loan.outstanding)
     assert (loan.status, loan.repayments.count()) == (Loan.Status.REPAID, 2)
     assert balance(borrower) == Decimal("20000") - Decimal("11728.09")
@@ -76,11 +75,11 @@ def test_repayments_reduce_the_balance_until_settled(apply, borrower, staff):
 
 def test_repayment_needs_funds_and_ownership(apply, borrower, staff):
     loan = approve_loan(apply(), reviewer=staff)
-    Account.objects.filter(pk=borrower.pk).update(bank_balances=Decimal("10"))
+    BankAccount.objects.filter(pk=borrower.pk).update(balance=Decimal("10"))
     with pytest.raises(LoanError, match="Insufficient funds"):
         repay_loan(account=borrower, loan_id=loan.pk, amount="100")
     with pytest.raises(LoanError, match="not being repaid"):
-        repay_loan(account=AccountFactory(bank_balances="5000"), loan_id=loan.pk, amount="100")
+        repay_loan(account=BankAccountFactory(balance="5000"), loan_id=loan.pk, amount="100")
 
 
 def test_a_rejected_loan_does_not_block_a_new_application(apply, staff):
@@ -89,8 +88,8 @@ def test_a_rejected_loan_does_not_block_a_new_application(apply, staff):
 
 
 def test_customers_apply_and_repay_from_the_page(client, staff):
-    borrower = AccountFactory(bank_balances="5000")
-    client.force_login(borrower)
+    borrower = BankAccountFactory(balance="5000")
+    client.force_login(borrower.primary_holder())
     url = reverse("loans:index")
     assert client.post(url, {"action": "apply", "principal": "6000", "term_months": "6", "purpose": "Stock"})["Location"] == url
     loan = approve_loan(Loan.objects.get(account=borrower), reviewer=staff)

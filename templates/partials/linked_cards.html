@@ -2,13 +2,13 @@
 <section class="panel panel--tight" aria-label="{% translate 'Your cards' %}">
     <div class="panel__head panel__head--tight">
         <h2>{% translate "Your cards" %}</h2>
-        {% if account_open %}<a href="{% url 'bank:cards' %}" class="link-sm">{% translate "Manage" %}</a>{% endif %}
+        {% if current_account %}<a href="{% url 'bank:cards' %}" class="link-sm">{% translate "Manage" %}</a>{% endif %}
     </div>
     <div class="cards-strip">
         {% for card in cards %}
             {% include "partials/bank_card.html" with card=card %}
         {% empty %}
-        <p class="panel__empty">{% if account_open %}{% translate "No cards issued." %}{% else %}{% translate "Your debit card is issued when your account opens." %}{% endif %}</p>
+        <p class="panel__empty">{% if current_account %}{% translate "No cards issued." %}{% else %}{% translate "Your debit card is issued when your account opens." %}{% endif %}</p>
         {% endfor %}
     </div>
 </section>

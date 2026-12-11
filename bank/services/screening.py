@@ -8,9 +8,9 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
 
-from accounts.models import Account
+from accounts.models import User
 from bank.models import Notification, Transaction
-from bank.services.notifications import create_alert
+from bank.services.notifications import alert_holders
 from events.contracts import FraudDecision
 from institution.services import format_money
 
@@ -39,8 +39,8 @@ def apply_decision(decision: FraudDecision) -> bool:
         else:
             txn.status = Transaction.Status.PENDING
             txn.save(update_fields=["status"])
-            create_alert(
-                recipient_id=txn.account_id,
+            alert_holders(
+                txn.account_id,
                 title=f"{txn.get_type_display()} submitted for approval",
                 body=f"{format_money(txn.amount)} passed screening and is awaiting approval (ref {txn.transaction_id}).",
                 level=_LEVEL[decision.decision],
@@ -51,13 +51,13 @@ def apply_decision(decision: FraudDecision) -> bool:
 def _block(txn: Transaction, decision: FraudDecision) -> None:
     txn.status = Transaction.Status.REJECTED
     txn.save(update_fields=["status"])
-    Account.objects.filter(pk=txn.account_id).update(is_blocked=True)
-    create_alert(
-        recipient_id=txn.account_id,
+    User.objects.filter(holdings__account_id=txn.account_id).update(is_blocked=True)
+    alert_holders(
+        txn.account_id,
         title=f"{txn.get_type_display()} blocked",
         body=(
             f"We blocked {format_money(txn.amount)} (ref {txn.transaction_id}) and temporarily restricted "
-            "your account. Contact support if you do not recognise this activity."
+            "your accounts. Contact support if you do not recognise this activity."
         ),
         level=Notification.Level.DANGER,
     )
@@ -74,7 +74,7 @@ def _alert_fraud_team(txn: Transaction, decision: FraudDecision) -> None:
         send_mail(
             subject=f"Fraud block: {txn.transaction_id}",
             message=(
-                f"Account {txn.account_id} was blocked.\nAmount: {format_money(txn.amount)}\n"
+                f"The holders of account {txn.account_id} were blocked.\nAmount: {format_money(txn.amount)}\n"
                 f"Risk score: {decision.risk_score:.3f} (model {decision.model_version or 'rules-only'})\n"
                 "Reasons:\n" + "\n".join(f"  - {r}" for r in decision.reasons or ["model score"])
             ),

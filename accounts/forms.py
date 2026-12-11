@@ -4,14 +4,14 @@ from django.core.exceptions import ValidationError
 from django.forms import inlineformset_factory
 from django.utils.translation import gettext_lazy as _
 
-from loans.services import open_loan
+from loans.models import Loan
 
-from .models import Account, NextOfKin, Profile
+from .models import NextOfKin, Profile, User
 
 
 class AccountRegistrationForm(UserCreationForm):
-    """Account application; relies on UserCreationForm for password validation and hashing.
-    Name and national ID are required for identity (KYC) checks before staff open the account."""
+    """A customer's application; relies on UserCreationForm for password validation and hashing.
+    Name and national ID are required for identity (KYC) checks before staff open an account."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -19,28 +19,22 @@ class AccountRegistrationForm(UserCreationForm):
             self.fields[name].required = True
 
     class Meta(UserCreationForm.Meta):
-        model = Account
+        model = User
         fields = (
             "username",
             "first_name",
             "last_name",
             "email",
             "national_id",
-            "account_type",
-            "user_type",
         )
 
 
 class AccountUpdateForm(forms.ModelForm):
-    """Lets a customer edit their own non-sensitive account fields.
-
-    Deliberately excludes national_id, bank_balances and is_blocked —
-    those are staff-managed and belong in the admin site, not self-service.
-    """
+    """Lets a customer edit their own sign-in details. National ID and blocks are staff-managed."""
 
     class Meta:
-        model = Account
-        fields = ("username", "email", "account_type", "user_type")
+        model = User
+        fields = ("username", "email")
 
 
 class ProfileUpdateForm(forms.ModelForm):
@@ -98,7 +92,7 @@ class AccountDeactivationForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        if open_loan(self.user.pk):
+        if Loan.objects.filter(account__holdings__customer=self.user, status__in=Loan.OPEN_STATUSES).exists():
             raise ValidationError(_("Repay your loan, or withdraw your loan application, before closing your account."))
         return cleaned
 

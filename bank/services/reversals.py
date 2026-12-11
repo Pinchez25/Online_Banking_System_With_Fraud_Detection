@@ -14,11 +14,12 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
+from accounts.models import User
 from accounts.policies import ensure_not_own
 from bank.ledger import REVERSAL_TYPES, TransactionType
-from bank.models import Notification, ReversalRequest, Transaction
+from bank.models import AccountHolder, Notification, ReversalRequest, Transaction
 from bank.services.approval import lock_accounts
-from bank.services.notifications import create_alert
+from bank.services.notifications import alert_holders
 from institution.services import format_money
 
 logger = logging.getLogger(__name__)
@@ -39,7 +40,8 @@ def policy(key: str) -> int:
 def requests_involving(account_id) -> QuerySet[ReversalRequest]:
     return (ReversalRequest.objects
             .filter(Q(original__account_id=account_id) | Q(original__recipient_id=account_id))
-            .select_related("original", "original__account", "original__recipient", "reversal"))
+            .select_related("original", "original__account", "original__recipient", "reversal")
+            .prefetch_related("original__account__holders", "original__recipient__holders"))
 
 
 def reversible_transfers(account_id) -> QuerySet[Transaction]:
@@ -49,6 +51,7 @@ def reversible_transfers(account_id) -> QuerySet[Transaction]:
                     approved_at__gte=since, reverses__isnull=True, reversal__isnull=True)
             .exclude(reversal_requests__status__in=ReversalRequest.OPEN_STATUSES)
             .select_related("recipient")
+            .prefetch_related("recipient__holders")
             .order_by("-approved_at"))
 
 
@@ -92,31 +95,34 @@ def _deadline(when) -> str:
 
 
 def _notify(account_id, title, body, level=Notification.Level.INFO):
-    if account_id:
-        create_alert(recipient_id=account_id, title=title, body=body, level=level)
+    alert_holders(account_id, title=title, body=body, level=level)
+
+
+def _holds(user, account_id) -> bool:
+    return bool(account_id) and AccountHolder.objects.filter(account_id=account_id, customer_id=user.pk).exists()
 
 
 def request_reversal(original: Transaction, *, requested_by, reason: str, details: str) -> ReversalRequest:
     details = _required(details, _("Explain what happened."))
     if reason not in ReversalRequest.Reason.values:
         raise ReversalError(_("Choose a reason for the reversal."))
-    as_customer = requested_by.pk == original.account_id
+    as_customer = _holds(requested_by, original.account_id)
     if as_customer:
         if reason == ReversalRequest.Reason.BANK_ERROR:
             raise ReversalError(_("Only the bank can record a bank error."))
     else:
         if not requested_by.can_approve_transactions():
             raise PermissionDenied(_("This user is not allowed to reverse transactions."))
-        ensure_not_own(requested_by, original.account_id, original.recipient_id, subject="transactions")
+        ensure_not_own(requested_by, accounts=(original.account_id, original.recipient_id), subject="transactions")
 
     now = timezone.now()
     with transaction.atomic():
         original = Transaction.objects.select_for_update().get(pk=original.pk)
         _check_reversible(original)
         holder_id = _holder_id(original)
-        lock_ids = list(dict.fromkeys(i for i in (holder_id, requested_by.pk if as_customer else None) if i))
-        locked = dict(zip(lock_ids, lock_accounts(*lock_ids), strict=True)) if lock_ids else {}
+        holder = lock_accounts(holder_id)[0] if holder_id else None
         if as_customer:
+            User.objects.select_for_update().filter(pk=requested_by.pk).first()  # serialises the open-case count
             if original.type != TransactionType.TRANSFER:
                 raise ReversalError(_("To query a deposit or withdrawal, contact the bank."))
             if (ReversalRequest.objects.filter(requested_by=requested_by, status__in=ReversalRequest.OPEN_STATUSES)
@@ -132,8 +138,7 @@ def request_reversal(original: Transaction, *, requested_by, reason: str, detail
                   "%(date)s.") % {"days": window, "date": date_format(_local(approved_at), "j M Y")})
 
         held = Decimal("0")
-        if holder_id:
-            holder = locked[holder_id]
+        if holder:
             held = max(min(original.amount, holder.available_balance), Decimal("0"))
             holder.held_balance += held
             holder.save(update_fields=["held_balance"])
@@ -191,12 +196,12 @@ def _post_reversal(case: ReversalRequest, *, approved_by, now) -> Transaction:
         payer.held_balance -= case.held_amount
         amount = min(original.amount, payer.available_balance)
         if amount <= 0:
-            raise ReversalError(_("%(username)s has nothing left to return.") % {"username": payer.username})
-        payer.bank_balances -= amount
+            raise ReversalError(_("Account %(number)s has nothing left to return.") % {"number": payer.number})
+        payer.balance -= amount
     if payee_id:
-        accounts[payee_id].bank_balances += amount
+        accounts[payee_id].balance += amount
     for account in accounts.values():
-        account.save(update_fields=["bank_balances", "held_balance"])
+        account.save(update_fields=["balance", "held_balance"])
 
     reversal = Transaction.objects.create(
         account_id=payer_id if is_transfer else original.account_id,
@@ -241,7 +246,7 @@ def respond(case: ReversalRequest, *, responder, agree: bool, note: str = "") ->
     too_late = False
     with transaction.atomic():
         case = _lock(case)
-        if case.original.recipient_id != responder.pk:
+        if not _holds(responder, case.original.recipient_id):
             raise PermissionDenied(_("Only the person who received this payment can answer."))
         if case.status != Status.AWAITING_RECIPIENT:
             raise ReversalError(_("This request is no longer waiting for your answer."))
@@ -285,8 +290,9 @@ def decide(case: ReversalRequest, *, decided_by, reverse: bool, note: str) -> Re
         raise PermissionDenied(_("This user is not allowed to decide reversals."))
     with transaction.atomic():
         case = _lock(case)
-        ensure_not_own(decided_by, case.original.account_id, case.original.recipient_id, subject="transactions")
-        ensure_not_own(decided_by, case.requested_by_id, subject="reversal requests")
+        ensure_not_own(decided_by, accounts=(case.original.account_id, case.original.recipient_id),
+                       subject="transactions")
+        ensure_not_own(decided_by, customers=(case.requested_by_id,), subject="reversal requests")
         if case.status != Status.UNDER_REVIEW:
             raise ReversalError(_("Only a request under review can be decided."))
         now = timezone.now()

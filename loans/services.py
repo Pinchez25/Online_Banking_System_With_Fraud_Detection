@@ -12,12 +12,11 @@ from django.db.models import F
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from accounts.models import Account
 from accounts.policies import ensure_not_own
 from bank.ledger import TransactionType
-from bank.models import Notification, Transaction
+from bank.models import BankAccount, Notification, Transaction
 from bank.services.idempotency import RequestKeyReused, earlier_request
-from bank.services.notifications import create_alert
+from bank.services.notifications import alert_holders
 from bank.services.utils import insufficient_funds_message
 from institution.services import format_money
 from loans.models import Loan, LoanRepayment
@@ -81,7 +80,7 @@ def apply_for_loan(*, account, principal, term_months: int, purpose: str) -> Loa
     if term_months not in limits["TERMS_MONTHS"]:
         raise LoanError(_("Choose one of the available terms."), field="term_months")
     if not account.can_transact:
-        raise LoanError(_("Your account must be open and in good standing to apply for a loan."))
+        raise LoanError(_("The account must be open and in good standing to apply for a loan."))
 
     rate = annual_rate()
     instalment, total = quote(principal, term_months, rate)
@@ -93,7 +92,7 @@ def apply_for_loan(*, account, principal, term_months: int, purpose: str) -> Loa
             )
     except IntegrityError:
         raise LoanError(_("You already have a loan under review or being repaid.")) from None
-    logger.info("Loan %s applied for by account %s", loan.pk, account.pk)
+    logger.info("Loan %s applied for on account %s", loan.pk, account.pk)
     return loan
 
 
@@ -115,20 +114,20 @@ def _post(*, account_id, txn_type, amount, by, request_key=None) -> Transaction:
 
 
 def approve_loan(loan: Loan, *, reviewer) -> Loan:
-    ensure_not_own(reviewer, loan.account_id, subject="loan")
+    ensure_not_own(reviewer, accounts=(loan.account_id,), subject="loan")
     with transaction.atomic():
         loan = _lock_open(loan.pk, Loan.Status.APPLIED)
-        account = Account.objects.select_for_update().only("id", "status", "is_blocked").get(pk=loan.account_id)
+        account = BankAccount.objects.select_for_update().only("id", "status").get(pk=loan.account_id)
         if not account.can_transact:
             raise LoanError(_("The borrower's account is not open or is blocked."))
         loan.disbursement = _post(account_id=account.pk, txn_type=TransactionType.LOAN_DISBURSEMENT,
                                   amount=loan.principal, by=reviewer)
-        Account.objects.filter(pk=account.pk).update(bank_balances=F("bank_balances") + loan.principal)
+        BankAccount.objects.filter(pk=account.pk).update(balance=F("balance") + loan.principal)
         loan.status, loan.decided_by, loan.decided_at = Loan.Status.ACTIVE, reviewer, timezone.now()
         loan.save(update_fields=["disbursement", "status", "decided_by", "decided_at"])
-        create_alert(
-            recipient_id=account.pk, level=Notification.Level.SUCCESS, title="Loan approved",
-            body=f"{format_money(loan.principal)} has been credited to your account. "
+        alert_holders(
+            account.pk, level=Notification.Level.SUCCESS, title="Loan approved",
+            body=f"{format_money(loan.principal)} has been credited to account {account.number}. "
                  f"Monthly instalment: {format_money(loan.monthly_instalment)} for {loan.term_months} months.",
         )
     logger.info("Loan %s approved and disbursed", loan.pk)
@@ -140,16 +139,15 @@ def reject_loan(loan: Loan, *, reviewer) -> Loan:
         loan = _lock_open(loan.pk, Loan.Status.APPLIED)
         loan.status, loan.decided_by, loan.decided_at = Loan.Status.REJECTED, reviewer, timezone.now()
         loan.save(update_fields=["status", "decided_by", "decided_at"])
-        create_alert(recipient_id=loan.account_id, level=Notification.Level.WARNING, title="Loan not approved",
-                     body=f"Your application for {format_money(loan.principal)} was not approved.")
+        alert_holders(loan.account_id, level=Notification.Level.WARNING, title="Loan not approved",
+                      body=f"Your application for {format_money(loan.principal)} was not approved.")
     return loan
 
 
 def repay_loan(*, account, loan_id, amount, request_key=None) -> Loan:
     amount = _money(amount, "amount")
     with transaction.atomic():
-        payer = Account.objects.select_for_update().only("id", "status", "is_blocked", "bank_balances", "held_balance").get(
-            pk=account.pk)
+        payer = BankAccount.objects.select_for_update().only("id", "status", "balance", "held_balance").get(pk=account.pk)
         try:
             earlier = earlier_request(payer.pk, request_key, txn_type=TransactionType.LOAN_REPAYMENT, amount=amount)
         except RequestKeyReused as error:
@@ -159,7 +157,7 @@ def repay_loan(*, account, loan_id, amount, request_key=None) -> Loan:
                 raise LoanError(str(RequestKeyReused()))
             return earlier.loan_repayment.loan
         if not payer.can_transact:
-            raise LoanError(_("Your account must be open and in good standing to make repayments."))
+            raise LoanError(_("The account must be open and in good standing to make repayments."))
         loan = Loan.objects.select_for_update().filter(pk=loan_id, account_id=payer.pk).first()
         if loan is None or loan.status != Loan.Status.ACTIVE:
             raise LoanError(_("This loan is not being repaid."))
@@ -173,13 +171,13 @@ def repay_loan(*, account, loan_id, amount, request_key=None) -> Loan:
 
         payment = _post(account_id=payer.pk, txn_type=TransactionType.LOAN_REPAYMENT, amount=amount, by=None,
                         request_key=request_key)
-        Account.objects.filter(pk=payer.pk).update(bank_balances=F("bank_balances") - amount)
+        BankAccount.objects.filter(pk=payer.pk).update(balance=F("balance") - amount)
         LoanRepayment.objects.create(loan=loan, transaction=payment)
         loan.amount_repaid += amount
         if loan.outstanding == 0:
             loan.status = Loan.Status.REPAID
         loan.save(update_fields=["amount_repaid", "status"])
-    logger.info("Loan %s repaid %s by account %s", loan.pk, amount, payer.pk)
+    logger.info("Loan %s repaid %s from account %s", loan.pk, amount, payer.pk)
     return loan
 
 

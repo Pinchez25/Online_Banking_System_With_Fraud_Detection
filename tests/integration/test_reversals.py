@@ -7,10 +7,10 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import Account
 from accounts.policies import SelfApprovalError
+from bank.admin import BankAccountForm
 from bank.ledger import TransactionType as T
-from bank.models import Notification, ReversalRequest, Transaction
+from bank.models import BankAccount, Notification, ReversalRequest, Transaction
 from bank.services.approval import approve_transaction
 from bank.services.history import to_row, transactions_for
 from bank.services.reversals import (
@@ -23,7 +23,7 @@ from bank.services.reversals import (
 )
 from bank.services.transactions import TransactionRequestError, request_transaction
 from bank.tasks import escalate_unanswered_reversals
-from tests.factories import AccountFactory, TransactionFactory
+from tests.factories import BankAccountFactory, CustomerFactory, TransactionFactory
 
 pytestmark = pytest.mark.django_db
 S, RS, R = Transaction.Status, ReversalRequest.Status, ReversalRequest.Reason
@@ -31,17 +31,17 @@ S, RS, R = Transaction.Status, ReversalRequest.Status, ReversalRequest.Reason
 
 @pytest.fixture
 def sender():
-    return AccountFactory(bank_balances="1000")
+    return BankAccountFactory(balance="1000")
 
 
 @pytest.fixture
 def payee():
-    return AccountFactory(bank_balances="500")
+    return BankAccountFactory(balance="500")
 
 
 @pytest.fixture
 def reviewer():
-    return AccountFactory(staff=True)
+    return CustomerFactory(staff=True)
 
 
 @pytest.fixture
@@ -56,13 +56,13 @@ def approved(staff, sender, payee):
 @pytest.fixture
 def asked(approved, sender):
     def ask(reason=R.WRONG_RECIPIENT, details="Typed the wrong account number", **kwargs):
-        return request_reversal(approved(**kwargs), requested_by=sender, reason=reason, details=details)
+        return request_reversal(approved(**kwargs), requested_by=sender.primary_holder(), reason=reason, details=details)
     return ask
 
 
 def state(*accounts):
-    fresh = Account.objects.in_bulk([a.pk for a in accounts])
-    return [(fresh[a.pk].bank_balances, fresh[a.pk].held_balance) for a in accounts]
+    fresh = BankAccount.objects.in_bulk([a.pk for a in accounts])
+    return [(fresh[a.pk].balance, fresh[a.pk].held_balance) for a in accounts]
 
 
 def money(*pairs):
@@ -70,7 +70,7 @@ def money(*pairs):
 
 
 def disputed(case, payee):
-    return respond(case, responder=payee, agree=False, note="It was payment for goods delivered")
+    return respond(case, responder=payee.primary_holder(), agree=False, note="It was payment for goods delivered")
 
 
 class TestRequesting:
@@ -80,7 +80,7 @@ class TestRequesting:
         assert (case.held_account_id, case.held_amount) == (payee.pk, Decimal("300"))
         assert state(sender, payee) == money(("700", "0"), ("800", "300"))
         assert timedelta(hours=47) < case.respond_by - timezone.now() <= timedelta(hours=48)
-        assert Notification.objects.filter(recipient=payee, title__startswith="Please respond").exists()
+        assert Notification.objects.filter(recipient=payee.primary_holder(), title__startswith="Please respond").exists()
 
     def test_held_money_cannot_be_spent(self, asked, payee):
         asked()
@@ -98,19 +98,19 @@ class TestRequesting:
     def test_the_database_refuses_to_spend_held_money(self, asked, payee):
         asked()
         with pytest.raises(IntegrityError), transaction.atomic():
-            Account.objects.filter(pk=payee.pk).update(bank_balances=Decimal("299"))
+            BankAccount.objects.filter(pk=payee.pk).update(balance=Decimal("299"))
 
     def test_only_what_is_left_is_held_when_the_money_was_already_spent(self, approved, sender, payee):
         original = approved()
-        Account.objects.filter(pk=payee.pk).update(bank_balances=Decimal("120"))
-        case = request_reversal(original, requested_by=sender, reason=R.WRONG_AMOUNT, details="Meant 30")
+        BankAccount.objects.filter(pk=payee.pk).update(balance=Decimal("120"))
+        case = request_reversal(original, requested_by=sender.primary_holder(), reason=R.WRONG_AMOUNT, details="Meant 30")
         assert case.held_amount == Decimal("120")
 
     def test_customers_must_ask_within_the_window(self, settings, approved, sender):
         original = approved()
         Transaction.objects.filter(pk=original.pk).update(approved_at=timezone.now() - timedelta(days=15))
         with pytest.raises(ReversalError, match="within 14 days"):
-            request_reversal(original, requested_by=sender, reason=R.DUPLICATE, details="Paid twice")
+            request_reversal(original, requested_by=sender.primary_holder(), reason=R.DUPLICATE, details="Paid twice")
 
     def test_staff_have_a_longer_window_for_bank_errors(self, approved, sender, reviewer):
         deposit = approved(T.DEPOSIT)
@@ -124,7 +124,7 @@ class TestRequesting:
 
     def test_only_the_sender_or_staff_can_ask(self, approved, payee):
         original = approved()
-        for outsider in (payee, AccountFactory()):
+        for outsider in (payee.primary_holder(), CustomerFactory()):
             with pytest.raises(PermissionDenied):
                 request_reversal(original, requested_by=outsider, reason=R.OTHER, details="Not mine")
 
@@ -135,15 +135,15 @@ class TestRequesting:
     def test_customers_ask_only_about_their_transfers_and_not_for_bank_errors(self, approved, sender,
                                                                               txn_type, reason, message):
         with pytest.raises(ReversalError, match=message):
-            request_reversal(approved(txn_type), requested_by=sender, reason=reason, details="Help")
+            request_reversal(approved(txn_type), requested_by=sender.primary_holder(), reason=reason, details="Help")
 
     def test_one_open_case_per_payment(self, asked, sender):
         case = asked()
         with pytest.raises(ReversalError, match="already open"):
-            request_reversal(case.original, requested_by=sender, reason=R.DUPLICATE, details="Again")
+            request_reversal(case.original, requested_by=sender.primary_holder(), reason=R.DUPLICATE, details="Again")
         with pytest.raises(IntegrityError), transaction.atomic():
             ReversalRequest.objects.create(original=case.original, status=RS.UNDER_REVIEW, reason=R.OTHER,
-                                           details="x", requested_by=sender)
+                                           details="x", requested_by=sender.primary_holder())
 
     def test_a_customer_can_only_have_a_few_cases_open(self, settings, asked):
         settings.REVERSALS = {**settings.REVERSALS, "MAX_OPEN_PER_CUSTOMER": 2}
@@ -158,13 +158,13 @@ class TestRequesting:
     ])
     def test_a_reason_and_details_are_required(self, approved, sender, reason, details, message):
         with pytest.raises(ReversalError, match=message):
-            request_reversal(approved(), requested_by=sender, reason=reason, details=details)
+            request_reversal(approved(), requested_by=sender.primary_holder(), reason=reason, details=details)
 
     def test_what_cannot_be_reversed(self, approved, asked, sender, payee, reviewer):
         pending = TransactionFactory(account=sender, type=T.TRANSFER, recipient=payee)
         loan = TransactionFactory(account=sender, type=T.LOAN_DISBURSEMENT, status=S.APPROVED)
         case = asked()
-        respond(case, responder=payee, agree=True)
+        respond(case, responder=payee.primary_holder(), agree=True)
         case.refresh_from_db()
         for txn, message in ((pending, "Only approved"), (loan, "from its loan"),
                              (case.original, "already been reversed"), (case.reversal, "cannot itself")):
@@ -174,7 +174,7 @@ class TestRequesting:
 
 class TestRecipientAnswer:
     def test_agreeing_returns_the_money_at_once(self, asked, sender, payee):
-        case = respond(asked(), responder=payee, agree=True)
+        case = respond(asked(), responder=payee.primary_holder(), agree=True)
         assert (case.status, case.response) == (RS.REVERSED, ReversalRequest.Response.CONSENTED)
         assert state(sender, payee) == money(("1000", "0"), ("500", "0"))
         reversal = case.reversal
@@ -183,18 +183,18 @@ class TestRecipientAnswer:
         assert reversal.reversal_reason == "Sent to the wrong account: Typed the wrong account number"
 
     def test_customers_see_what_was_reversed(self, asked, sender, payee):
-        case = respond(asked(), responder=payee, agree=True)
+        case = respond(asked(), responder=payee.primary_holder(), agree=True)
         descriptions = [to_row(t, sender.pk).description for t in transactions_for(sender.pk)]
         assert f"Reversal of {case.original.transaction_id}" in descriptions
 
     def test_agreeing_recovers_only_what_is_left(self, approved, sender, payee):
         original = approved()
-        Account.objects.filter(pk=payee.pk).update(bank_balances=Decimal("120"))
-        case = request_reversal(original, requested_by=sender, reason=R.WRONG_RECIPIENT, details="Oops")
-        case = respond(case, responder=payee, agree=True)
+        BankAccount.objects.filter(pk=payee.pk).update(balance=Decimal("120"))
+        case = request_reversal(original, requested_by=sender.primary_holder(), reason=R.WRONG_RECIPIENT, details="Oops")
+        case = respond(case, responder=payee.primary_holder(), agree=True)
         assert case.reversal.amount == Decimal("120")
         assert state(sender, payee) == money(("820", "0"), ("0", "0"))
-        assert Notification.objects.filter(recipient=sender, body__contains="already spent").exists()
+        assert Notification.objects.filter(recipient=sender.primary_holder(), body__contains="already spent").exists()
 
     def test_disputing_sends_it_to_the_bank_and_keeps_the_hold(self, asked, payee):
         case = disputed(asked(), payee)
@@ -205,15 +205,15 @@ class TestRecipientAnswer:
 
     def test_a_dispute_must_be_explained(self, asked, payee):
         with pytest.raises(ReversalError, match="why you are keeping"):
-            respond(asked(), responder=payee, agree=False, note=" ")
+            respond(asked(), responder=payee.primary_holder(), agree=False, note=" ")
 
     def test_only_the_recipient_answers_and_only_once(self, asked, sender, payee):
         case = asked()
         with pytest.raises(PermissionDenied):
-            respond(case, responder=sender, agree=True)
+            respond(case, responder=sender.primary_holder(), agree=True)
         disputed(case, payee)
         with pytest.raises(ReversalError, match="no longer waiting"):
-            respond(case, responder=payee, agree=True)
+            respond(case, responder=payee.primary_holder(), agree=True)
 
     def test_silence_goes_to_the_bank_not_back_to_the_sender(self, asked, sender, payee):
         case = asked()
@@ -228,7 +228,7 @@ class TestRecipientAnswer:
         case = asked()
         ReversalRequest.objects.filter(pk=case.pk).update(respond_by=timezone.now() - timedelta(minutes=1))
         with pytest.raises(ReversalError, match="time to answer has passed"):
-            respond(case, responder=payee, agree=True)
+            respond(case, responder=payee.primary_holder(), agree=True)
         case.refresh_from_db()
         assert case.status == RS.UNDER_REVIEW
         assert state(payee) == money(("800", "300"))
@@ -244,7 +244,7 @@ class TestBankDecision:
         case = decide(disputed(asked(), payee), decided_by=reviewer, reverse=False, note="Invoice provided")
         assert (case.status, case.reversal, case.decision_note) == (RS.DECLINED, None, "Invoice provided")
         assert state(sender, payee) == money(("700", "0"), ("800", "0"))
-        assert Notification.objects.filter(recipient=sender, title="Reversal declined").exists()
+        assert Notification.objects.filter(recipient=sender.primary_holder(), title="Reversal declined").exists()
 
     def test_only_a_case_under_review_is_decided_and_always_with_a_reason(self, asked, payee, reviewer):
         case = asked()
@@ -259,9 +259,10 @@ class TestBankDecision:
         with pytest.raises(SelfApprovalError):
             decide(case, decided_by=reviewer, reverse=True, note="Mine")
         with pytest.raises(PermissionDenied):
-            decide(case, decided_by=AccountFactory(), reverse=True, note="Not staff")
+            decide(case, decided_by=CustomerFactory(), reverse=True, note="Not staff")
         paid_to_reviewer = approve_transaction(
-            TransactionFactory(account=sender, type=T.TRANSFER, recipient=reviewer), approved_by=staff)
+            TransactionFactory(account=sender, type=T.TRANSFER, recipient=BankAccountFactory(holder=reviewer)),
+            approved_by=staff)
         with pytest.raises(SelfApprovalError):
             request_reversal(paid_to_reviewer, requested_by=reviewer, reason=R.BANK_ERROR, details="Mine")
         decide(case, decided_by=staff, reverse=True, note="Confirmed duplicate")
@@ -282,7 +283,7 @@ class TestBankDecision:
 
     def test_nothing_to_recover_is_explained(self, asked, sender, payee, reviewer):
         case = disputed(asked(), payee)
-        Account.objects.filter(pk=payee.pk).update(held_balance=0, bank_balances=0)
+        BankAccount.objects.filter(pk=payee.pk).update(held_balance=0, balance=0)
         ReversalRequest.objects.filter(pk=case.pk).update(held_amount=0)
         with pytest.raises(ReversalError, match="nothing left"):
             decide(case, decided_by=reviewer, reverse=True, note="Fraud confirmed")
@@ -290,15 +291,15 @@ class TestBankDecision:
 
 class TestWithdrawing:
     def test_the_requester_can_withdraw_and_the_hold_is_released(self, asked, sender, payee):
-        case = cancel(asked(), cancelled_by=sender)
+        case = cancel(asked(), cancelled_by=sender.primary_holder())
         assert case.status == RS.CANCELLED
         assert state(payee) == money(("800", "0"))
         with pytest.raises(ReversalError, match="already closed"):
-            cancel(case, cancelled_by=sender)
+            cancel(case, cancelled_by=sender.primary_holder())
 
     def test_nobody_else_can(self, asked, payee, reviewer):
         case = asked()
-        for other in (payee, reviewer):
+        for other in (payee.primary_holder(), reviewer):
             with pytest.raises(PermissionDenied):
                 cancel(case, cancelled_by=other)
 
@@ -316,7 +317,7 @@ class TestRecord:
 class TestCustomerPage:
     def test_asking_from_the_page(self, client, approved, sender, payee):
         original = approved()
-        client.force_login(sender)
+        client.force_login(sender.primary_holder())
         page = client.get(reverse("bank:reversals"))
         assert original in page.context["form"].fields["original"].queryset
         assert "Bank error" not in page.content.decode()
@@ -329,7 +330,7 @@ class TestCustomerPage:
 
     def test_answering_from_the_page(self, client, asked, payee):
         case = asked()
-        client.force_login(payee)
+        client.force_login(payee.primary_holder())
         page = client.get(reverse("bank:reversals"))
         assert list(page.context["awaiting_answer"]) == [case]
 
@@ -342,21 +343,21 @@ class TestCustomerPage:
 
     def test_withdrawing_from_the_page(self, client, asked, sender):
         case = asked()
-        client.force_login(sender)
+        client.force_login(sender.primary_holder())
         client.post(reverse("bank:reversal-withdraw", args=[case.pk]))
         case.refresh_from_db()
         assert case.status == RS.CANCELLED
 
     def test_strangers_cannot_see_or_touch_a_case(self, client, asked):
         case = asked()
-        client.force_login(AccountFactory())
+        client.force_login(CustomerFactory())
         assert client.get(reverse("bank:reversals")).context["cases"].count() == 0
         for name in ("bank:reversal-answer", "bank:reversal-withdraw"):
             assert client.post(reverse(name, args=[case.pk]), {"decision": "agree"}).status_code == 404
 
     def test_the_balance_card_shows_money_on_hold(self, client, asked, payee):
         asked()
-        client.force_login(payee)
+        client.force_login(payee.primary_holder())
         assert "on hold for a reversal" in client.get(reverse("bank:dashboard")).content.decode()
 
 
@@ -398,9 +399,8 @@ class TestBackOffice:
 
     def test_staff_cannot_edit_a_balance_below_what_is_held(self, staff_client, asked, payee):
         asked()
-        response = staff_client.get(reverse("admin:accounts_account_change", args=[payee.pk]))
-        data = {k: v for k, v in response.context["adminform"].form.initial.items() if v is not None}
-        data.update(bank_balances="100", groups=[], user_permissions=[], is_active="on")
-        response = staff_client.post(reverse("admin:accounts_account_change", args=[payee.pk]), data)
-        assert "held for a reversal request" in response.content.decode()
+        payee.refresh_from_db()
+        assert staff_client.get(reverse("admin:bank_bankaccount_change", args=[payee.pk])).status_code == 200
+        form = BankAccountForm({"type": payee.type, "status": payee.status, "balance": "100"}, instance=payee)
+        assert "held for a reversal request" in str(form.errors["balance"])
         assert state(payee) == money(("800", "300"))

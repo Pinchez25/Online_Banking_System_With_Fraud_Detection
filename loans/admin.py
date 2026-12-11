@@ -40,7 +40,7 @@ class LoanAdmin(ModelAdmin):
                     "status_badge", "applied_at")
     list_filter = (("status", ChoicesDropdownFilter), ("applied_at", RangeDateTimeFilter))
     list_filter_submit = True
-    search_fields = ("account__username", "account__email", "account__account_number", "purpose")
+    search_fields = ("account__number", "account__holders__username", "account__holders__email", "purpose")
     list_select_related = ("account",)
     readonly_fields = [f.name for f in Loan._meta.fields]
     inlines = (LoanRepaymentInline,)

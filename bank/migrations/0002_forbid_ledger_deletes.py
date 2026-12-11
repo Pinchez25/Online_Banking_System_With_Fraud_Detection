@@ -1,6 +1,6 @@
 from django.db import migrations
 
-TABLES = ("bank_transaction", "fraud_riskassessment")
+TABLES = ("bank_transaction", "bank_reversalrequest", "fraud_riskassessment")
 
 FORBID = """
 CREATE FUNCTION forbid_ledger_delete() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -20,8 +20,8 @@ ALLOW = "".join(f"DROP TRIGGER {table}_no_delete ON {table};\n" for table in TAB
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("bank", "0005_protect_ledger_history"),
-        ("fraud", "0002_protect_assessments"),
+        ("bank", "0001_initial"),
+        ("fraud", "0001_initial"),
     ]
 
     operations = [migrations.RunSQL(FORBID, ALLOW)]

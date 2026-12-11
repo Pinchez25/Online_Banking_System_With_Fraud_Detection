@@ -1,4 +1,5 @@
 from django import template
+from django.utils.translation import gettext as _
 
 register = template.Library()
 
@@ -21,5 +22,5 @@ def topbar_user_data(context):
         "first_name": first_name or username,
         "full_name": " ".join(name_parts) or username,
         "initials": "".join(name[0].upper() for name in name_parts) or username[:1].upper() or "?",
-        "tier": f"{user.get_account_type_display()} account",
+        "tier": _("Staff") if user.is_staff else _("Customer"),
     }

@@ -10,7 +10,7 @@ from fraud.features import MODEL_FEATURES
 from fraud.profiles import ProfileStore
 from fraud.registry import ActiveModelProvider
 from fraud.services import rebuild_profiles
-from tests.factories import AccountFactory, FraudModelVersionFactory, TransactionFactory
+from tests.factories import CustomerFactory, FraudModelVersionFactory, TransactionFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -47,11 +47,11 @@ def test_recording_an_event_twice_is_a_no_op(profile_redis):
 
 
 def test_profiles_are_rebuilt_from_the_ledger_skipping_rejections(profile_redis):
-    customer = approve_application(AccountFactory(pending=True))
-    TransactionFactory.create_batch(3, account=customer, type="W", status=Transaction.Status.APPROVED)
-    TransactionFactory(account=customer, type="W", status=Transaction.Status.REJECTED)
+    account = approve_application(CustomerFactory(pending=True))
+    TransactionFactory.create_batch(3, account=account, type="W", status=Transaction.Status.APPROVED)
+    TransactionFactory(account=account, type="W", status=Transaction.Status.REJECTED)
     assert rebuild_profiles(ProfileStore(profile_redis)) == 3
-    assert profile_redis.hget(f"fp:{customer.pk}", "out_n") == "3"
+    assert profile_redis.hget(f"fp:{account.pk}", "out_n") == "3"
 
 
 def test_an_update_that_fails_leaves_the_event_unrecorded(profile_redis, monkeypatch):
