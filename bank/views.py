@@ -24,6 +24,7 @@ from . import ledger
 from .forms import (
     AccountRequestForm,
     BeneficiaryForm,
+    CardRequestForm,
     HistoryFilterForm,
     ReversalRequestForm,
     ReversalResponseForm,
@@ -35,7 +36,7 @@ from .services import documents, history
 from .services.account_requests import AccountRequestError, cancel_request, request_account, respond_to_invitation
 from .services.bank_accounts import current_account, request_accounts, select_account
 from .services.beneficiaries import BeneficiaryError, add_beneficiary, mark_used, payee_name, remove_beneficiary
-from .services.cards import CardDetailsError, reveal_card_details, set_card_state
+from .services.cards import CardDetailsError, CardRequestError, request_card, reveal_card_details, set_card_state
 from .services.dashboard import dashboard_context
 from .services.notifications import publish_notification_snapshot
 from .services.reversals import ReversalError, cancel, request_reversal, requests_involving, respond
@@ -350,15 +351,37 @@ class StatementDownloadView(LoginRequiredMixin, View):
 
 
 
-class CardListView(OpenAccountRequiredMixin, ListView):
-    template_name = "bank/cards.html"
-    context_object_name = "cards"
+class CardListView(LoginRequiredMixin, FormView):
+    """The customer's cards, and a form to get a virtual card on one of their accounts. Blocked
+    customers still see and freeze their cards."""
 
-    def get_queryset(self):
-        return Card.objects.filter(holder_id=self.request.user.pk).select_related("account", "holder")
+    template_name = "bank/cards.html"
+    form_class = CardRequestForm
+    success_url = reverse_lazy("bank:cards")
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and not request_accounts(request):
+            messages.info(request, _("Cards are available once your account is open."))
+            return redirect("bank:dashboard")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), "user": self.request.user}
 
     def get_context_data(self, **kwargs):
-        return super().get_context_data(details_visible_seconds=settings.CARD_DETAILS["VISIBLE_SECONDS"], **kwargs)
+        cards = (Card.objects.filter(holder_id=self.request.user.pk).select_related("account", "holder")
+                 .order_by("status", "-issued_at"))
+        return super().get_context_data(cards=cards, details_visible_seconds=settings.CARD_DETAILS["VISIBLE_SECONDS"],
+                                        **kwargs)
+
+    def form_valid(self, form):
+        try:
+            card = request_card(owner=self.request.user, account_id=form.cleaned_data["account"].pk)
+        except CardRequestError as error:
+            form.add_error(None, str(error))
+            return self.form_invalid(form)
+        messages.success(self.request, format_lazy(_("Your virtual card {number} is ready."), number=card.masked_number))
+        return super().form_valid(form)
 
 
 @login_required

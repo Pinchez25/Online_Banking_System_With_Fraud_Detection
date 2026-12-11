@@ -11,6 +11,7 @@ from bank import simulation
 from bank.ledger import TransactionType
 from bank.models import BankAccount, Beneficiary, Transaction
 from bank.services.account_requests import request_account, respond_to_invitation
+from bank.services.cards import request_card
 from bank.services.onboarding import open_bank_account
 
 PASSWORD = "Passw0rd!dev"
@@ -40,7 +41,7 @@ JOINT_REQUEST = ("juma", "wanjiku")
 
 class Command(BaseCommand):
     help = ("Seed development data: five customers (one waiting for KYC review, one with a second account) with "
-            "balances and beneficiaries, and a joint account request waiting for the bank. Idempotent.")
+            "balances, a virtual card and beneficiaries, and a joint account request waiting for the bank. Idempotent.")
 
     def add_arguments(self, parser):
         parser.add_argument("--force", action="store_true", help="Seed even when DEBUG is off.")
@@ -74,6 +75,7 @@ class Command(BaseCommand):
             simulation.sign_up(user.username, **profile)
             return True
         account = simulation.open_account(user.username, balance=user.balance, **profile)
+        request_card(owner=account.primary_holder(), account_id=account.pk)
         accounts = [(account, user.balance)]
         if user.current_balance is not None:
             current = open_bank_account(User.objects.get(username=user.username), BankAccount.Type.CURRENT)

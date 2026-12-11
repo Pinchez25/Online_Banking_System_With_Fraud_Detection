@@ -1,10 +1,11 @@
 import uuid
 
 from django import forms
+from django.db.models import Exists, OuterRef
 from django.utils.translation import gettext_lazy as _
 
 from bank.ledger import TransactionType
-from bank.models import BankAccount, ReversalRequest, Transaction
+from bank.models import BankAccount, Card, ReversalRequest, Transaction
 from bank.services.bank_accounts import accounts_of
 from bank.services.beneficiaries import BeneficiaryError, find_payee, payee_name
 from bank.services.reversals import reversible_transfers
@@ -129,3 +130,15 @@ class AccountRequestForm(forms.Form):
         if not data.get("joint"):
             data["co_holder_email"] = ""
         return data
+
+
+class CardRequestForm(forms.Form):
+    """Which of the customer's open accounts a new virtual card should draw on."""
+
+    account = forms.ModelChoiceField(label=_("Account"), queryset=BankAccount.objects.none(), empty_label=None)
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        has_card = Card.objects.filter(account=OuterRef("pk"), holder=user, status__in=Card.LIVE_STATUSES)
+        self.fields["account"].queryset = accounts_of(user).open().exclude(Exists(has_card))
+        self.fields["account"].label_from_instance = lambda account: f"{account.get_type_display()} · {account.number}"

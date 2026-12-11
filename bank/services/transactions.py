@@ -14,7 +14,6 @@ from django.utils.translation import gettext as _
 
 from bank.ledger import OUTGOING_TYPES, TransactionType
 from bank.models import BankAccount, Transaction
-from bank.services.cards import has_usable_card
 from bank.services.idempotency import RequestKeyReused, earlier_request
 from bank.services.utils import insufficient_funds_message
 from events import outbox, topics
@@ -102,11 +101,6 @@ def request_transaction(*, account: BankAccount, txn_type: str, amount, recipien
             raise AccountBlockedError()
         if sender.status != BankAccount.Status.ACTIVE:
             raise AccountNotOpenError()
-        if txn_type == WITHDRAWAL and not has_usable_card(sender.pk):
-            raise TransactionRequestError(
-                _("Withdrawals need an active debit card. Unfreeze your card and try again."),
-                field=None,
-            )
         if txn_type != DEPOSIT and amount > sender.available_balance:
             raise TransactionRequestError(insufficient_funds_message(sender))
 

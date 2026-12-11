@@ -17,7 +17,7 @@ def test_staff_open_an_application_and_the_customer_can_bank(browser, sign_in, t
     admin.get_by_role("link", name="Approve & open").click()
     admin.get_by_label("Risk rating").select_option("low")
     admin.get_by_role("button", name="Approve & open").click()
-    expect(admin.get_by_text("verified; account opened and card issued.")).to_be_visible()
+    expect(admin.get_by_text("verified; account opened.")).to_be_visible()
 
     assert KYC.objects.get(user=applicant).status == KYC.Status.APPROVED
     customer = sign_in(applicant)

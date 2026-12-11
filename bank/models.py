@@ -530,10 +530,14 @@ class Notification(models.Model):
 
 
 class Card(models.Model):
+    """A virtual debit card: issued on request to one holder of an account."""
+
     class Status(models.TextChoices):
         ACTIVE = "active", _("Active")
         FROZEN = "frozen", _("Frozen")
         CANCELLED = "cancelled", _("Cancelled")
+
+    LIVE_STATUSES = (Status.ACTIVE, Status.FROZEN)
 
     account = models.ForeignKey(BankAccount, on_delete=models.PROTECT, related_name="cards",
                                 verbose_name=_("Account"))
@@ -553,6 +557,8 @@ class Card(models.Model):
         ordering = ["-issued_at"]
         indexes = [models.Index(fields=["account", "status"], name="card_account_status_idx"),
                    models.Index(fields=["holder", "status"], name="card_holder_status_idx")]
+        constraints = [models.UniqueConstraint(fields=["account", "holder"], condition=Q(status__in=["active", "frozen"]),
+                                               name="card_one_live_per_holder")]
 
     def __str__(self):
         return self.masked_number
