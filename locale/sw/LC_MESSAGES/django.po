@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Django Online Banking System\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 16:40+0300\n"
+"POT-Creation-Date: 2026-12-11 17:56+0300\n"
 "PO-Revision-Date: 2026-12-06 21:49+0300\n"
 "Last-Translator: \n"
 "Language-Team: Kiswahili\n"
@@ -17,11 +17,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: Online_Banking_System/settings/base.py:213
+#: Online_Banking_System/settings/base.py:215
 msgid "English"
 msgstr "English"
 
-#: Online_Banking_System/settings/base.py:214
+#: Online_Banking_System/settings/base.py:216
 msgid "Kiswahili"
 msgstr "Kiswahili"
 
@@ -45,21 +45,21 @@ msgstr "Ruhusa"
 msgid "Important dates"
 msgstr "Tarehe muhimu"
 
-#: accounts/admin.py:79 accounts/admin.py:197 accounts/models.py:188
+#: accounts/admin.py:79 accounts/admin.py:197 accounts/models.py:191
 #: bank/admin.py:164 bank/admin.py:330 bank/admin.py:394 bank/admin.py:461
 #: bank/admin.py:496 bank/forms.py:70 bank/models.py:45 bank/models.py:131
 #: bank/models.py:240 bank/models.py:405 bank/models.py:551 fraud/admin.py:100
 #: loans/admin.py:53 loans/models.py:31 templates/accounts/kyc.html:74
-#: templates/bank/cards.html:40 templates/bank/transactions.html:48
+#: templates/bank/cards.html:38 templates/bank/transactions.html:48
 #: templates/loans/loans.html:58 templates/partials/transaction_history.html:22
 msgid "Status"
 msgstr "Hali"
 
-#: accounts/admin.py:84 accounts/models.py:20
+#: accounts/admin.py:84 accounts/models.py:21
 msgid "Blocked"
 msgstr "Imezuiwa"
 
-#: accounts/admin.py:86 accounts/models.py:24
+#: accounts/admin.py:86 accounts/models.py:25
 msgid "Deactivated"
 msgstr "Imesitishwa"
 
@@ -101,7 +101,7 @@ msgid_plural "%d customers were unblocked."
 msgstr[0] "Mteja %d ameondolewa kizuizi."
 msgstr[1] "Wateja %d wameondolewa kizuizi."
 
-#: accounts/admin.py:140 accounts/models.py:190
+#: accounts/admin.py:140 accounts/models.py:193
 msgid "Risk rating"
 msgstr "Kiwango cha hatari"
 
@@ -109,7 +109,7 @@ msgstr "Kiwango cha hatari"
 msgid "Politically exposed people should be rated high."
 msgstr "Watu walio na nyadhifa za kisiasa wanapaswa kupewa kiwango cha juu."
 
-#: accounts/admin.py:145 accounts/models.py:194
+#: accounts/admin.py:145 accounts/models.py:197
 msgid "Note to the customer"
 msgstr "Ujumbe kwa mteja"
 
@@ -151,7 +151,7 @@ msgstr "PEP"
 msgid "Phone number"
 msgstr "Nambari ya simu"
 
-#: accounts/admin.py:210 accounts/models.py:72
+#: accounts/admin.py:210 accounts/models.py:73
 msgid "Address"
 msgstr "Anwani"
 
@@ -228,7 +228,7 @@ msgstr "Mji"
 msgid "Postal code"
 msgstr "Msimbo wa posta"
 
-#: accounts/forms.py:38 accounts/models.py:180
+#: accounts/forms.py:38 accounts/models.py:183
 msgid "ID document, front"
 msgstr "Hati ya utambulisho, mbele"
 
@@ -236,7 +236,7 @@ msgstr "Hati ya utambulisho, mbele"
 msgid "A clear photo or scan (JPEG, PNG, WebP or PDF)."
 msgstr "Picha au skani iliyo wazi (JPEG, PNG, WebP au PDF)."
 
-#: accounts/forms.py:41 accounts/models.py:181
+#: accounts/forms.py:41 accounts/models.py:184
 msgid "ID document, back"
 msgstr "Hati ya utambulisho, nyuma"
 
@@ -289,240 +289,240 @@ msgid ""
 "account."
 msgstr "Lipa mkopo wako au uondoe ombi la mkopo kabla ya kufunga akaunti yako."
 
-#: accounts/forms.py:184 accounts/models.py:19 accounts/models.py:110
+#: accounts/forms.py:184 accounts/models.py:20 accounts/models.py:111
 #: templates/accounts/password_reset_form.html:18
 #: templates/accounts/register.html:32 templates/settings.html:113
 msgid "Email"
 msgstr "Barua pepe"
 
-#: accounts/models.py:21
+#: accounts/models.py:22
 msgid "Pauses money leaving every account this customer holds."
 msgstr "Husimamisha pesa kutoka kwenye kila akaunti anayomiliki mteja huyu."
 
-#: accounts/models.py:23
+#: accounts/models.py:24
 msgid "The only session allowed to stay signed in."
 msgstr "Kipindi pekee kinachoruhusiwa kubaki kimeingia."
 
-#: accounts/models.py:31
+#: accounts/models.py:32
 msgid "customer"
 msgstr "mteja"
 
-#: accounts/models.py:32
+#: accounts/models.py:33
 msgid "customers"
 msgstr "wateja"
 
-#: accounts/models.py:66 accounts/models.py:169
+#: accounts/models.py:67 accounts/models.py:172
 #: accounts/templatetags/account_tags.py:25 bank/models.py:94
 #: bank/models.py:589
 msgid "Customer"
 msgstr "Mteja"
 
-#: accounts/models.py:68
+#: accounts/models.py:69
 msgid "First Name"
 msgstr "Jina la kwanza"
 
-#: accounts/models.py:69
+#: accounts/models.py:70
 msgid "Last Name"
 msgstr "Jina la mwisho"
 
-#: accounts/models.py:70
+#: accounts/models.py:71
 msgid "Photo"
 msgstr "Picha"
 
-#: accounts/models.py:71 accounts/models.py:109
+#: accounts/models.py:72 accounts/models.py:110
 msgid "Phone Number"
 msgstr "Nambari ya simu"
 
-#: accounts/models.py:73
+#: accounts/models.py:74
 msgid "City"
 msgstr "Jiji"
 
-#: accounts/models.py:74
+#: accounts/models.py:75
 msgid "Postal Code"
 msgstr "Msimbo wa posta"
 
-#: accounts/models.py:75 accounts/models.py:111
+#: accounts/models.py:76 accounts/models.py:112
 msgid "Created"
 msgstr "Imeundwa"
 
-#: accounts/models.py:76 accounts/models.py:112
+#: accounts/models.py:77 accounts/models.py:113
 msgid "Updated"
 msgstr "Imesasishwa"
 
-#: accounts/models.py:86
+#: accounts/models.py:87
 msgid "profile"
 msgstr "wasifu"
 
-#: accounts/models.py:87
+#: accounts/models.py:88
 msgid "profiles"
 msgstr "wasifu"
 
-#: accounts/models.py:93
+#: accounts/models.py:94
 msgid "Parent"
 msgstr "Mzazi"
 
-#: accounts/models.py:94
+#: accounts/models.py:95
 msgid "Spouse"
 msgstr "Mwenzi"
 
-#: accounts/models.py:95
+#: accounts/models.py:96
 msgid "Child"
 msgstr "Mtoto"
 
-#: accounts/models.py:96
+#: accounts/models.py:97
 msgid "Sibling"
 msgstr "Ndugu"
 
-#: accounts/models.py:97 accounts/models.py:154 bank/models.py:391
+#: accounts/models.py:98 accounts/models.py:157 bank/models.py:391
 msgid "Other"
 msgstr "Nyingine"
 
-#: accounts/models.py:105 templates/profile.html:4 templates/settings.html:17
+#: accounts/models.py:106 templates/profile.html:4 templates/settings.html:17
 msgid "Profile"
 msgstr "Wasifu"
 
-#: accounts/models.py:107
+#: accounts/models.py:108
 msgid "Full Name"
 msgstr "Jina kamili"
 
-#: accounts/models.py:108
+#: accounts/models.py:109
 msgid "Relationship"
 msgstr "Uhusiano"
 
-#: accounts/models.py:115 accounts/models.py:116
+#: accounts/models.py:116 accounts/models.py:117
 msgid "next of kin"
 msgstr "ndugu wa karibu"
 
-#: accounts/models.py:130
+#: accounts/models.py:131
 #, python-format
 msgid "You must be at least %(age)d years old to open an account."
 msgstr "Lazima uwe na umri wa angalau miaka %(age)d ili kufungua akaunti."
 
-#: accounts/models.py:138 loans/models.py:15
+#: accounts/models.py:141 loans/models.py:15
 msgid "Under review"
 msgstr "Inakaguliwa"
 
-#: accounts/models.py:139
+#: accounts/models.py:142
 msgid "Changes requested"
 msgstr "Marekebisho yameombwa"
 
-#: accounts/models.py:140 templates/partials/summary_cards.html:42
+#: accounts/models.py:143 templates/partials/summary_cards.html:42
 msgid "Verified"
 msgstr "Imethibitishwa"
 
-#: accounts/models.py:141 bank/models.py:191 loans/models.py:17
+#: accounts/models.py:144 bank/models.py:191 loans/models.py:17
 msgid "Rejected"
 msgstr "Imekataliwa"
 
-#: accounts/models.py:144
+#: accounts/models.py:147
 msgid "National ID"
 msgstr "Kitambulisho cha taifa"
 
-#: accounts/models.py:145
+#: accounts/models.py:148
 msgid "Passport"
 msgstr "Pasipoti"
 
-#: accounts/models.py:146
+#: accounts/models.py:149
 msgid "Alien ID"
 msgstr "Kitambulisho cha mgeni"
 
-#: accounts/models.py:149
+#: accounts/models.py:152
 msgid "Salary"
 msgstr "Mshahara"
 
-#: accounts/models.py:150
+#: accounts/models.py:153
 msgid "Business income"
 msgstr "Mapato ya biashara"
 
-#: accounts/models.py:151
+#: accounts/models.py:154
 msgid "Savings or investments"
 msgstr "Akiba au uwekezaji"
 
-#: accounts/models.py:152
+#: accounts/models.py:155
 msgid "Gifts or remittances"
 msgstr "Zawadi au pesa zinazotumwa"
 
-#: accounts/models.py:153
+#: accounts/models.py:156
 msgid "Pension"
 msgstr "Pensheni"
 
-#: accounts/models.py:157
+#: accounts/models.py:160
 msgid "Under 50,000 a month"
 msgstr "Chini ya 50,000 kwa mwezi"
 
-#: accounts/models.py:158
+#: accounts/models.py:161
 msgid "50,000 to 100,000 a month"
 msgstr "50,000 hadi 100,000 kwa mwezi"
 
-#: accounts/models.py:159
+#: accounts/models.py:162
 msgid "100,000 to 500,000 a month"
 msgstr "100,000 hadi 500,000 kwa mwezi"
 
-#: accounts/models.py:160
+#: accounts/models.py:163
 msgid "Over 500,000 a month"
 msgstr "Zaidi ya 500,000 kwa mwezi"
 
-#: accounts/models.py:163
+#: accounts/models.py:166
 msgid "Low"
 msgstr "Chini"
 
-#: accounts/models.py:164
+#: accounts/models.py:167
 msgid "Medium"
 msgstr "Wastani"
 
-#: accounts/models.py:165
+#: accounts/models.py:168
 msgid "High"
 msgstr "Juu"
 
-#: accounts/models.py:170
+#: accounts/models.py:173
 msgid "ID document"
 msgstr "Hati ya utambulisho"
 
-#: accounts/models.py:171
+#: accounts/models.py:174
 msgid "ID number"
 msgstr "Nambari ya kitambulisho"
 
-#: accounts/models.py:172
+#: accounts/models.py:175
 msgid "Use letters and digits only."
 msgstr "Tumia herufi na tarakimu pekee."
 
-#: accounts/models.py:173 templates/accounts/kyc.html:77
+#: accounts/models.py:176 templates/accounts/kyc.html:77
 msgid "KRA PIN"
 msgstr "PIN ya KRA"
 
-#: accounts/models.py:174
+#: accounts/models.py:177
 msgid "A KRA PIN looks like A123456789B."
 msgstr "PIN ya KRA inafanana na A123456789B."
 
-#: accounts/models.py:175 templates/accounts/kyc.html:78
+#: accounts/models.py:178 templates/accounts/kyc.html:78
 msgid "Date of birth"
 msgstr "Tarehe ya kuzaliwa"
 
-#: accounts/models.py:176 templates/accounts/kyc.html:79
+#: accounts/models.py:179 templates/accounts/kyc.html:79
 msgid "Occupation"
 msgstr "Kazi"
 
-#: accounts/models.py:177
+#: accounts/models.py:180
 msgid "Employer or business"
 msgstr "Mwajiri au biashara"
 
-#: accounts/models.py:178 templates/accounts/kyc.html:80
+#: accounts/models.py:181 templates/accounts/kyc.html:80
 msgid "Main source of funds"
 msgstr "Chanzo kikuu cha fedha"
 
-#: accounts/models.py:179
+#: accounts/models.py:182
 msgid "Monthly income"
 msgstr "Mapato ya kila mwezi"
 
-#: accounts/models.py:182
+#: accounts/models.py:185
 msgid "Photo holding the ID"
 msgstr "Picha akiwa ameshika kitambulisho"
 
-#: accounts/models.py:183
+#: accounts/models.py:186
 msgid "Politically exposed person"
 msgstr "Mtu mwenye wadhifa wa kisiasa"
 
-#: accounts/models.py:184
+#: accounts/models.py:187
 msgid ""
 "Holds, or recently held, a prominent public office, or is a close family "
 "member or associate of someone who does."
@@ -530,27 +530,27 @@ msgstr ""
 "Ana, au alikuwa na hivi karibuni, wadhifa mkubwa wa umma, au ni ndugu wa "
 "karibu au mshirika wa mtu aliye nao."
 
-#: accounts/models.py:186 templates/accounts/kyc.html:81
+#: accounts/models.py:189 templates/accounts/kyc.html:81
 msgid "First account"
 msgstr "Akaunti ya kwanza"
 
-#: accounts/models.py:189 templates/accounts/kyc.html:75
+#: accounts/models.py:192 templates/accounts/kyc.html:75
 msgid "Submitted"
 msgstr "Iliwasilishwa"
 
-#: accounts/models.py:192
+#: accounts/models.py:195
 msgid "Reviewed by"
 msgstr "Ilikaguliwa na"
 
-#: accounts/models.py:193
+#: accounts/models.py:196
 msgid "Reviewed"
 msgstr "Ilikaguliwa"
 
-#: accounts/models.py:197
+#: accounts/models.py:200
 msgid "KYC record"
 msgstr "Rekodi ya KYC"
 
-#: accounts/models.py:198
+#: accounts/models.py:201
 msgid "KYC records"
 msgstr "Rekodi za KYC"
 
@@ -602,15 +602,15 @@ msgstr "Asante. Tunakagua taarifa zako na tutakujulisha hapa."
 msgid "Your account details have been updated."
 msgstr "Maelezo ya akaunti yako yamesasishwa."
 
-#: accounts/views.py:212
+#: accounts/views.py:208
 msgid "Your profile has been updated."
 msgstr "Wasifu wako umesasishwa."
 
-#: accounts/views.py:233
+#: accounts/views.py:229
 msgid "Your account has been deactivated."
 msgstr "Akaunti yako imesitishwa."
 
-#: accounts/views.py:244
+#: accounts/views.py:240
 msgid "Your password has been changed."
 msgstr "Nenosiri lako limebadilishwa."
 
@@ -1751,7 +1751,7 @@ msgstr "Ombi limeghairiwa."
 msgid "Showing {account}."
 msgstr "Inaonyesha {account}."
 
-#: bank/views.py:229
+#: bank/views.py:230
 #, python-brace-format
 msgid ""
 "{title} request {transaction_id} received. It is being screened and will "
@@ -1760,40 +1760,40 @@ msgstr ""
 "Tumepokea ombi la {title} lenye nambari {transaction_id}. Linachunguzwa "
 "kisha litatumwa kuidhinishwa."
 
-#: bank/views.py:237
+#: bank/views.py:238
 #, python-brace-format
 msgid "{title} could not be submitted."
 msgstr "Haikuwezekana kutuma {title}."
 
-#: bank/views.py:364
+#: bank/views.py:365
 msgid "Cards are available once your account is open."
 msgstr "Kadi zinapatikana baada ya akaunti yako kufunguliwa."
 
-#: bank/views.py:383
+#: bank/views.py:384
 #, python-brace-format
 msgid "Your virtual card {number} is ready."
 msgstr "Kadi yako pepe {number} iko tayari."
 
-#: bank/views.py:406
+#: bank/views.py:407
 #, python-brace-format
 msgid "Card {number} is {status}."
 msgstr "Kadi {number} {status}."
 
-#: bank/views.py:432
+#: bank/views.py:433
 #, python-brace-format
 msgid "{nickname} was added to your beneficiaries."
 msgstr "{nickname} ameongezwa kwenye wanufaika wako."
 
-#: bank/views.py:441
+#: bank/views.py:442
 msgid "Beneficiary removed."
 msgstr "Mnufaika ameondolewa."
 
-#: bank/views.py:469
+#: bank/views.py:470
 msgid "Your account must be open and in good standing to ask for a reversal."
 msgstr ""
 "Akaunti yako lazima iwe wazi na katika hali nzuri ili kuomba ubatilishaji."
 
-#: bank/views.py:478
+#: bank/views.py:479
 #, python-brace-format
 msgid ""
 "Reversal request {reference} sent. The recipient has been asked to return "
@@ -1801,57 +1801,57 @@ msgid ""
 msgstr ""
 "Ombi la ubatilishaji {reference} limetumwa. Mpokeaji ameombwa kurudisha pesa."
 
-#: bank/views.py:506
+#: bank/views.py:507
 msgid "The money has been returned."
 msgstr "Pesa zimerudishwa."
 
-#: bank/views.py:507
+#: bank/views.py:508
 msgid ""
 "Thanks. The bank will review the request; the money stays on hold until then."
 msgstr "Asante. Benki itakagua ombi; pesa zitabaki zimezuiliwa hadi hapo."
 
-#: bank/views.py:519
+#: bank/views.py:520
 msgid "Reversal request withdrawn."
 msgstr "Ombi la ubatilishaji limeondolewa."
 
-#: bank/views.py:537
+#: bank/views.py:538
 msgid "Transaction alerts"
 msgstr "Tahadhari za miamala"
 
-#: bank/views.py:537
+#: bank/views.py:538
 msgid "Get notified for every debit or credit"
 msgstr "Pokea arifa kwa kila utoaji au uwekaji wa fedha"
 
-#: bank/views.py:539
+#: bank/views.py:540
 msgid "Low balance warnings"
 msgstr "Maonyo ya salio dogo"
 
-#: bank/views.py:542
+#: bank/views.py:543
 #, python-brace-format
 msgid "Alert when balance drops below {amount}"
 msgstr "Tuma tahadhari salio linaposhuka chini ya {amount}"
 
-#: bank/views.py:546
+#: bank/views.py:547
 msgid "Marketing emails"
 msgstr "Barua pepe za matangazo"
 
-#: bank/views.py:546
+#: bank/views.py:547
 msgid "Product news, offers and surveys"
 msgstr "Habari za bidhaa, ofa na tafiti"
 
-#: bank/views.py:547
+#: bank/views.py:548
 msgid "SMS notifications"
 msgstr "Arifa za SMS"
 
-#: bank/views.py:547
+#: bank/views.py:548
 msgid "Mirror alerts to your registered phone number"
 msgstr "Tuma nakala za tahadhari kwenye nambari yako ya simu iliyosajiliwa"
 
-#: bank/views.py:549 templates/profile.html:7
+#: bank/views.py:550 templates/profile.html:7
 msgid "N/A"
 msgstr "Haipatikani"
 
-#: bank/views.py:557
+#: bank/views.py:558
 msgid "Your preferences have been saved."
 msgstr "Mapendeleo yako yamehifadhiwa."
 
@@ -2227,7 +2227,8 @@ msgstr "Ombi lako halikuidhinishwa."
 
 #: templates/accounts/kyc.html:39
 msgid "We have the documents you sent. Upload a file only to replace one."
-msgstr "Tumepokea hati ulizotuma. Pakia faili tu ikiwa unataka kubadilisha mojawapo."
+msgstr ""
+"Tumepokea hati ulizotuma. Pakia faili tu ikiwa unataka kubadilisha mojawapo."
 
 #: templates/accounts/kyc.html:46
 msgid "Where you live"
@@ -2497,6 +2498,10 @@ msgstr "Fungua akaunti"
 msgid "Django site admin"
 msgstr "Usimamizi wa tovuti ya Django"
 
+#: templates/auth_base.html:17 templates/base.html:18
+msgid "We couldn't send that. Check your connection and try again."
+msgstr "Hatukuweza kutuma hilo. Angalia muunganisho wako kisha ujaribu tena."
+
 #: templates/auth_base.html:25
 msgid "Banking that keeps pace with you."
 msgstr "Huduma za benki zinazoendana na maisha yako."
@@ -2623,12 +2628,12 @@ msgstr "Ongeza mnufaika"
 msgid "Send money"
 msgstr "Tuma pesa"
 
-#: templates/bank/cards.html:6 templates/bank/cards.html:11
+#: templates/bank/cards.html:4 templates/bank/cards.html:9
 #: templates/partials/sidebar.html:26
 msgid "Cards"
 msgstr "Kadi"
 
-#: templates/bank/cards.html:12
+#: templates/bank/cards.html:10
 msgid ""
 "Virtual debit cards, issued instantly. Freeze one if you don't recognise a "
 "payment, or cancel it and get a new one."
@@ -2636,56 +2641,56 @@ msgstr ""
 "Kadi pepe za malipo, hutolewa papo hapo. Isimamishe kama hutambui malipo, au "
 "ighairi upate mpya."
 
-#: templates/bank/cards.html:17
+#: templates/bank/cards.html:15
 #, python-format
 msgid "Card details shown. They hide in %(seconds)s seconds."
 msgstr "Maelezo ya kadi yameonyeshwa. Yatafichwa baada ya sekunde %(seconds)s."
 
-#: templates/bank/cards.html:18
+#: templates/bank/cards.html:16
 msgid "Card details hidden."
 msgstr "Maelezo ya kadi yamefichwa."
 
-#: templates/bank/cards.html:18
+#: templates/bank/cards.html:16
 msgid "Card number copied."
 msgstr "Nambari ya kadi imenakiliwa."
 
-#: templates/bank/cards.html:25 templates/partials/linked_cards.html:11
+#: templates/bank/cards.html:23 templates/partials/linked_cards.html:11
 msgid "Get a virtual card"
 msgstr "Pata kadi pepe"
 
-#: templates/bank/cards.html:26
+#: templates/bank/cards.html:24
 msgid "It's ready to use at once, and draws on the account you choose."
 msgstr "Iko tayari kutumika mara moja, na hutumia pesa za akaunti unayochagua."
 
-#: templates/bank/cards.html:29
+#: templates/bank/cards.html:27
 msgid "Get card"
 msgstr "Pata kadi"
 
-#: templates/bank/cards.html:41 templates/partials/bank_card.html:42
+#: templates/bank/cards.html:39 templates/partials/bank_card.html:42
 msgid "Expires"
 msgstr "Inaisha"
 
-#: templates/bank/cards.html:42
+#: templates/bank/cards.html:40
 msgid "Issued"
 msgstr "Imetolewa"
 
-#: templates/bank/cards.html:49
+#: templates/bank/cards.html:47
 msgid "Freeze card"
 msgstr "Simamisha kadi"
 
-#: templates/bank/cards.html:54
+#: templates/bank/cards.html:52
 msgid "Unfreeze card"
 msgstr "Fungua kadi"
 
-#: templates/bank/cards.html:58
+#: templates/bank/cards.html:56
 msgid "Cancel this card for good? You can get a new one afterwards."
 msgstr "Ughairi kadi hii kabisa? Unaweza kupata mpya baadaye."
 
-#: templates/bank/cards.html:60
+#: templates/bank/cards.html:58
 msgid "Cancel card"
 msgstr "Ghairi kadi"
 
-#: templates/bank/cards.html:66
+#: templates/bank/cards.html:64
 msgid "You have no cards yet."
 msgstr "Bado huna kadi."
 
@@ -2699,8 +2704,8 @@ msgstr "Arifa"
 msgid "Account alerts and messages from"
 msgstr "Tahadhari za akaunti na ujumbe kutoka"
 
-#: templates/bank/notification_centre.html:16 templates/partials/topbar.html:26
-#: templates/partials/topbar.html:61
+#: templates/bank/notification_centre.html:16 templates/partials/topbar.html:29
+#: templates/partials/topbar.html:65
 msgid "Mark all read"
 msgstr "Weka zote kuwa zimesomwa"
 
@@ -2712,41 +2717,47 @@ msgstr "Aina ya arifa"
 msgid "All"
 msgstr "Zote"
 
-#: templates/bank/notification_centre.html:22 templates/partials/topbar.html:16
-#: templates/partials/topbar.html:22
+#: templates/bank/notification_centre.html:22 templates/partials/topbar.html:19
+#: templates/partials/topbar.html:25
 msgid "Alerts"
 msgstr "Tahadhari"
 
-#: templates/bank/notification_centre.html:23 templates/partials/topbar.html:51
-#: templates/partials/topbar.html:57
+#: templates/bank/notification_centre.html:23 templates/partials/topbar.html:55
+#: templates/partials/topbar.html:61
 msgid "Messages"
 msgstr "Ujumbe"
 
-#: templates/bank/notification_centre.html:40 templates/partials/topbar.html:39
-#: templates/partials/topbar.html:74
+#: templates/bank/notification_centre.html:30 templates/partials/topbar.html:6
+#: templates/partials/topbar.html:37 templates/partials/topbar.html:73
+#, python-format
+msgid "View %(title)s"
+msgstr "Tazama %(title)s"
+
+#: templates/bank/notification_centre.html:41 templates/partials/topbar.html:5
+#: templates/partials/topbar.html:43 templates/partials/topbar.html:79
 msgid "Mark read"
 msgstr "Weka kuwa imesomwa"
 
-#: templates/bank/notification_centre.html:45
+#: templates/bank/notification_centre.html:46
 msgid "No notifications to show."
 msgstr "Hakuna arifa za kuonyesha."
 
-#: templates/bank/notification_centre.html:50
+#: templates/bank/notification_centre.html:51
 #: templates/partials/pagination.html:3
 msgid "Pagination"
 msgstr "Urambazaji wa kurasa"
 
-#: templates/bank/notification_centre.html:51
+#: templates/bank/notification_centre.html:52
 #: templates/partials/pagination.html:5
 msgid "Previous"
 msgstr "Iliyotangulia"
 
-#: templates/bank/notification_centre.html:52
+#: templates/bank/notification_centre.html:53
 #, python-format
 msgid "Page %(page)s of %(pages)s"
 msgstr "Ukurasa %(page)s kati ya %(pages)s"
 
-#: templates/bank/notification_centre.html:53
+#: templates/bank/notification_centre.html:54
 #: templates/partials/pagination.html:9
 msgid "Next"
 msgstr "Ifuatayo"
@@ -3273,7 +3284,7 @@ msgstr "Vitendo vya haraka"
 msgid "Menu"
 msgstr "Menyu"
 
-#: templates/partials/sidebar.html:37 templates/partials/topbar.html:97
+#: templates/partials/sidebar.html:37 templates/partials/topbar.html:102
 msgid "Profile & KYC"
 msgstr "Wasifu na KYC"
 
@@ -3282,12 +3293,12 @@ msgstr "Wasifu na KYC"
 msgid "Security"
 msgstr "Usalama"
 
-#: templates/partials/sidebar.html:43 templates/partials/topbar.html:102
+#: templates/partials/sidebar.html:43 templates/partials/topbar.html:107
 #: templates/settings.html:4 templates/settings.html:8
 msgid "Settings"
 msgstr "Mipangilio"
 
-#: templates/partials/sidebar.html:51 templates/partials/topbar.html:109
+#: templates/partials/sidebar.html:51 templates/partials/topbar.html:114
 #: templates/settings.html:88
 msgid "Sign out"
 msgstr "Toka"
@@ -3348,50 +3359,50 @@ msgstr "Ombi linakaguliwa"
 msgid "No active loan"
 msgstr "Hakuna mkopo unaoendelea"
 
-#: templates/partials/topbar.html:4
+#: templates/partials/topbar.html:7
 msgid "Toggle menu"
 msgstr "Geuza menyu"
 
-#: templates/partials/topbar.html:9
+#: templates/partials/topbar.html:12
 #, python-format
 msgid "Hi, %(first_name)s"
 msgstr "Habari, %(first_name)s"
 
-#: templates/partials/topbar.html:9
+#: templates/partials/topbar.html:12
 msgid "Welcome"
 msgstr "Karibu"
 
-#: templates/partials/topbar.html:35 templates/partials/topbar.html:70
+#: templates/partials/topbar.html:39 templates/partials/topbar.html:75
 #, python-format
 msgid "%(elapsed_time)s ago"
 msgstr "%(elapsed_time)s zilizopita"
 
-#: templates/partials/topbar.html:39 templates/partials/topbar.html:74
+#: templates/partials/topbar.html:43 templates/partials/topbar.html:79
 #, python-format
 msgid "Mark %(title)s as read"
 msgstr "Weka %(title)s kuwa imesomwa"
 
-#: templates/partials/topbar.html:43
+#: templates/partials/topbar.html:47
 msgid "You're all caught up."
 msgstr "Umesoma kila kitu."
 
-#: templates/partials/topbar.html:46
+#: templates/partials/topbar.html:50
 msgid "View alert centre"
 msgstr "Tazama kituo cha tahadhari"
 
-#: templates/partials/topbar.html:78
+#: templates/partials/topbar.html:83
 msgid "No new messages."
 msgstr "Hakuna ujumbe mpya."
 
-#: templates/partials/topbar.html:81
+#: templates/partials/topbar.html:86
 msgid "Open inbox"
 msgstr "Fungua kikasha"
 
-#: templates/partials/topbar.html:89
+#: templates/partials/topbar.html:94
 msgid "Guest"
 msgstr "Mgeni"
 
-#: templates/partials/topbar.html:90
+#: templates/partials/topbar.html:95
 msgid "Not signed in"
 msgstr "Hujaingia"
 
