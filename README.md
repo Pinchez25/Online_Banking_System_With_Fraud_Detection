@@ -1,4 +1,5 @@
-A Django-based online banking system with user authentication, account management, money transfers, transaction workflows, real-time notifications, and fraud detection powered by a machine learning model
+A Django-based online banking system with user authentication, account management, money transfers, transaction
+workflows, real-time notifications, and fraud detection powered by a machine learning model
 
 ## Overview
 
@@ -28,12 +29,13 @@ for customers to:
 
 ## Key Features
 
-- Customers and bank accounts are separate: a customer signs in once and can hold several bank accounts
-  (savings or current), each with its own number, balance, cards and history. An account can have more than
+- Customers and bank accounts are separate: a customer signs in once and can hold several bank accounts (savings or
+  current), each with its own number, balance, cards and history. An account can have more than
   one holder. Pages and money forms work on the account the customer picks from their accounts strip.
 - Know your customer (KYC): after signing up, a customer submits their ID document, date of birth, KRA PIN,
   address, occupation, source of funds, income band and politically-exposed status, uploads their ID
-  document and a photo of themselves holding it, and picks a savings or current account. Staff approve it with a risk rating (opening that account), ask
+  document and a photo of themselves holding it, and picks a savings or current account. Staff approve it with a risk
+  rating (opening that account), ask
   for changes, or reject it. Only open accounts can transact; the bank can freeze or close an account.
 - More accounts: verified customers open further personal accounts themselves, up to
   `BANK_ACCOUNTS_MAX_PER_CUSTOMER` (default 5). A joint account needs the invited customer to agree, then a
@@ -65,23 +67,26 @@ for customers to:
 Money never moves on request. Every deposit, withdrawal and transfer is screened by an
 event-driven fraud pipeline first, then waits for staff approval.
 
-```text
- Customer ──► Django view ──► request_transaction()  ─┐ one DB transaction
-                                 Transaction(SCREENING)│
-                                 OutboxEvent           ┘
-                                      │ on_commit + beat sweep (Celery)
-                                      ▼
-                       Kafka: bank.transactions.requested.v1   (key = account id)
-                                      │
-                         consumer group "fraud-scorer"
-                   Redis behavioural profile ─► features ─► HistGradientBoosting
-                                      │            └──────► behavioural rules
-                                      ▼   RiskAssessment + OutboxEvent
-                       Kafka: fraud.decisions.v1
-                                      │
-                         consumer group "bank-screening"
-                     allow/review ─► PENDING (approval queue)
-                     block        ─► REJECTED + account restricted + alert/email
+```mermaid
+flowchart TD
+    customer([Customer]) --> view[Django view] --> request["request_transaction()"]
+    subgraph atomic [One database transaction]
+        transaction["Transaction (SCREENING)"]
+        outbox[OutboxEvent]
+    end
+    request --> transaction & outbox
+    outbox -- " on_commit + beat sweep (Celery) " --> requested[["Kafka: bank.transactions.requested.v1<br/>(key = account id)"]]
+    requested --> profile
+    subgraph scorer [Consumer group: fraud-scorer]
+        profile[Redis behavioural profile] --> features[Features]
+        features --> model[HistGradientBoosting]
+        features --> rules[Behavioural rules]
+        model & rules --> score[Noisy-OR risk score]
+    end
+    score -- " RiskAssessment + OutboxEvent " --> decisions[["Kafka: fraud.decisions.v1"]]
+    decisions --> screening["Consumer group:<br/>bank-screening"] --> decision{Decision}
+    decision -- " allow / review " --> pending["PENDING (approval queue)"]
+    decision -- block --> rejected["REJECTED + account restricted + alert/email"]
 ```
 
 - **Transactional outbox** (`events/`): an event is published if and only if its business
@@ -206,14 +211,14 @@ See Infisical's [local development guide](https://infisical.com/docs/documentati
 and [CLI run reference](https://infisical.com/docs/cli/reference#secrets-manager-run), plus
 [machine identity guidance](https://infisical.com/docs/documentation/platform/identities/machine-identities).
 
-| Process          | What it does                                                 |
-|------------------|--------------------------------------------------------------|
-| `web`            | Gunicorn + Uvicorn workers (HTTP, WebSockets; auto-reload with development settings), :8000 |
-| `worker`         | Celery default queue: outbox relay                           |
-| `ml_worker`      | Celery `ml` queue, concurrency 1 (memory-bound training)     |
+| Process          | What it does                                                                                      |
+|------------------|---------------------------------------------------------------------------------------------------|
+| `web`            | Gunicorn + Uvicorn workers (HTTP, WebSockets; auto-reload with development settings), :8000       |
+| `worker`         | Celery default queue: outbox relay                                                                |
+| `ml_worker`      | Celery `ml` queue, concurrency 1 (memory-bound training)                                          |
 | `beat`           | Outbox sweep every 10s, published-outbox purge hourly, unanswered reversals to review every 5 min |
-| `fraud_scorer`   | `run_consumer fraud-scorer`                                  |
-| `bank_screening` | `run_consumer bank-screening`                                |
+| `fraud_scorer`   | `run_consumer fraud-scorer`                                                                       |
+| `bank_screening` | `run_consumer bank-screening`                                                                     |
 
 No Kafka handy? Set `EVENT_BUS=inline` and handlers run in-process after commit (tests use this).
 Set `DJANGO_SETTINGS_MODULE` explicitly for every process: use `Online_Banking_System.settings.dev`,
@@ -225,7 +230,7 @@ The site supports English and Kiswahili. Django selects the browser's preferred 
 chooses one in the shared language selector at the bottom of the page (shown below the sign-in form on authentication
 screens); that choice is saved using Django's language cookie and is used on later visits.
 
-To update the Kiswahili catalog, install GNU gettext, then run:
+To update the Kiswahili catalogue, install GNU gettext, then run:
 
 ```bash
 uv run bank_manage makemessages -l sw
@@ -234,14 +239,17 @@ uv run bank_manage compilemessages -l sw
 ```
 
 Run `uv run bank_manage compilemessages -l sw` in the deployment build/release step as well; compiled `.mo`
-catalogs are generated and are not checked into the repository.
+catalogues are generated and are not checked into the repository.
 
 ### Training as a Celery DAG
 
-```text
-prepare_dataset ─► build_frame ─┬─► train_candidate(hgb_balanced) ─┐
-                                ├─► train_candidate(hgb)          ─┼─► select_and_register
-                                └─► train_candidate(logreg)       ─┘
+```mermaid
+flowchart LR
+    prepare[prepare_dataset] --> frame[build_frame]
+    frame --> balanced["train_candidate(hgb_balanced)"]
+    frame --> hgb["train_candidate(hgb)"]
+    frame --> logreg["train_candidate(logreg)"]
+    balanced & hgb & logreg --> select[select_and_register]
 ```
 
 ```bash
@@ -257,7 +265,8 @@ lowest score with at least 97% precision. Metrics are reported on an untouched, 
 With development settings selected, starting the web server (`gunicorn` or `honcho start`) migrates the database and
 seeds five customers: four verified, with open accounts, balances, a virtual card and beneficiaries (Amina also has
 a current account), and Zawadi, whose KYC waits for review. Juma has invited Wanjiku to a joint account,
-which waits for a staff decision. Every KYC record carries sample documents. Run `uv run bank_manage seed_dev_data` to seed manually; it is idempotent. Every
+which waits for a staff decision. Every KYC record carries sample documents. Run `uv run bank_manage seed_dev_data` to
+seed manually; it is idempotent. Every
 seeded user's password is `Passw0rd!dev` (e.g. `amina@example.com`).
 
 To watch a fraudulent transaction get blocked, run a scenario through the real screening pipeline:
@@ -287,11 +296,11 @@ Tests use pytest with factory_boy factories (`tests/factories.py`) and run again
 cache, channels, email, fraud profiles, Celery and the event bus are in-memory or eager
 (`Online_Banking_System/settings/test.py`).
 
-| Layer | Directory | What it covers |
-| ------- | ----------- | ---------------- |
-| Unit | `tests/unit` | Pure logic: ledger, fraud rules and features, loan maths, status graph, documents |
-| Integration | `tests/integration` | Services, views, admin, WebSockets and the event pipeline against the database |
-| End-to-end | `tests/e2e` | Customer journeys in a real browser (Playwright) against a live server |
+| Layer       | Directory           | What it covers                                                                    |
+|-------------|---------------------|-----------------------------------------------------------------------------------|
+| Unit        | `tests/unit`        | Pure logic: ledger, fraud rules and features, loan maths, status graph, documents |
+| Integration | `tests/integration` | Services, views, admin, WebSockets and the event pipeline against the database    |
+| End-to-end  | `tests/e2e`         | Customer journeys in a real browser (Playwright) against a live server            |
 
 ```bash
 uv run pytest                      # everything, with a coverage report
@@ -335,14 +344,14 @@ uv run bank_manage check
 
 Nothing about the bank's identity is hard-coded.
 
-| What | Where | Changeable at runtime |
-| ------ | ------- | ----------------------- |
-| Name, legal notice, support email and phone | Back office → **Bank profile** (seeded from `BANK_NAME`, `BANK_LEGAL_NOTICE`, `BANK_SUPPORT_EMAIL`, `BANK_SUPPORT_PHONE` on first use) | Yes |
-| Currency code | `BANK_CURRENCY` | No: amounts are stored without a currency |
-| Time zone | `TIME_ZONE` | No |
-| Transaction limits, loan terms and rate, session timeouts | `Online_Banking_System/settings/base.py` | No |
-| Reversal time limits, response window and open-request cap | `REVERSALS` in settings, overridable with `REVERSAL_*` env vars | No |
-| Most accounts one customer may hold | `BANK_ACCOUNTS_MAX_PER_CUSTOMER` | No |
+| What                                                       | Where                                                                                                                                  | Changeable at runtime                     |
+|------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------|
+| Name, legal notice, support email and phone                | Back office → **Bank profile** (seeded from `BANK_NAME`, `BANK_LEGAL_NOTICE`, `BANK_SUPPORT_EMAIL`, `BANK_SUPPORT_PHONE` on first use) | Yes                                       |
+| Currency code                                              | `BANK_CURRENCY`                                                                                                                        | No: amounts are stored without a currency |
+| Time zone                                                  | `TIME_ZONE`                                                                                                                            | No                                        |
+| Transaction limits, loan terms and rate, session timeouts  | `Online_Banking_System/settings/base.py`                                                                                               | No                                        |
+| Reversal time limits, response window and open-request cap | `REVERSALS` in settings, overridable with `REVERSAL_*` env vars                                                                        | No                                        |
+| Most accounts one customer may hold                        | `BANK_ACCOUNTS_MAX_PER_CUSTOMER`                                                                                                       | No                                        |
 
 Templates read the profile as `{{ institution }}` and format amounts with `{{ amount|money }}`; Python code uses
 `institution.services.get_institution()` and `format_money()`.
@@ -378,10 +387,10 @@ development that is [RustFS](https://docs.rustfs.com/installation/docker/), the 
 `http://127.0.0.1:9001`. Static files are not stored there: WhiteNoise serves them from the app with
 long-lived cache headers, which needs no bucket and no extra round trip.
 
-| Bucket | Storage alias | Holds | Signed URLs last |
-| ------ | ------------- | ----- | ---------------- |
-| `bank-media` | `default` | Profile photos | `S3_MEDIA_URL_SECONDS` (default 900) |
-| `bank-kyc` | `kyc` | KYC ID documents and selfies (versioned, so replaced files are kept) | `S3_KYC_URL_SECONDS` (default 120) |
+| Bucket       | Storage alias | Holds                                                                | Signed URLs last                     |
+|--------------|---------------|----------------------------------------------------------------------|--------------------------------------|
+| `bank-media` | `default`     | Profile photos                                                       | `S3_MEDIA_URL_SECONDS` (default 900) |
+| `bank-kyc`   | `kyc`         | KYC ID documents and selfies (versioned, so replaced files are kept) | `S3_KYC_URL_SECONDS` (default 120)   |
 
 - Both buckets are private. RustFS creates them at start-up from `docker/rustfs/bootstrap/` and blocks
   every form of public access, so files are reached only through signed URLs that expire.
@@ -394,8 +403,8 @@ long-lived cache headers, which needs no bucket and no extra round trip.
   rolled-back save keeps the file. KYC documents are exempt (`@cleanup.ignore`): identity records are kept
   for as long as the law requires, including documents a customer later replaced.
 - Compose and the development settings share the RustFS credentials `RUSTFS_ACCESS_KEY` and
-  `RUSTFS_SECRET_KEY` from Infisical. Without them, both fall back to development-only defaults
-  (`rustfs-dev` / `rustfs-dev-secret`), and RustFS listens only on localhost.
+  `RUSTFS_SECRET_KEY` from Infisical. Without them, both fall back to development-only defaults (`rustfs-dev` /
+  `rustfs-dev-secret`), and RustFS listens only on localhost.
 - Seeding uploads sample KYC documents, so RustFS must be running before the web server starts.
 
 Inspect the buckets with the MinIO client (`mc`); RustFS speaks the same S3 API:
@@ -422,9 +431,10 @@ Production processes must use `DJANGO_SETTINGS_MODULE=Online_Banking_System.sett
 `SECRET_KEY`, `CARD_ENCRYPTION_KEY`, `ALLOWED_HOSTS`, `EMAIL_HOST`, `EMAIL_PORT`, `S3_ENDPOINT_URL`,
 `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, enables secure cookies, HTTPS redirects, and HSTS, and uses
 Django's SMTP backend. The TLS proxy must replace `X-Forwarded-Proto` with the external request scheme. Set
-`CSRF_TRUSTED_ORIGINS`, database SSL, Redis, Kafka, and mail provider values for the deployment. Keep `CARD_ENCRYPTION_KEY` in the secret store and never change it without re-encrypting
-stored cards: card numbers cannot be read without it. Create the `bank-media` and `bank-kyc` buckets
-(or set `S3_MEDIA_BUCKET` and `S3_KYC_BUCKET`) with public access blocked; the S3 endpoint must be
+`CSRF_TRUSTED_ORIGINS`, database SSL, Redis, Kafka, and mail provider values for the deployment. Keep
+`CARD_ENCRYPTION_KEY` in the secret store and never change it without re-encrypting
+stored cards: card numbers cannot be read without it. Create the `bank-media` and `bank-kyc` buckets (or set
+`S3_MEDIA_BUCKET` and `S3_KYC_BUCKET`) with public access blocked; the S3 endpoint must be
 reachable from customers' browsers, because signed URLs point at it. Keep `USE_TZ`
 consistent across environments; changing it for an existing database requires a timestamp data review.
 
