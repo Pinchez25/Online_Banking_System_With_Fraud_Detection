@@ -36,8 +36,8 @@
                 <dd class="is-mono">{{ profile.phone_number|default:not_available }}</dd>
             </div>
             <div class="detail-item">
-                <dt>National ID</dt>
-                <dd class="is-mono">{{ account.national_id|default:not_available }}</dd>
+                <dt>{% translate "Identity" %}</dt>
+                <dd>{% if account.kyc %}{{ account.kyc.get_id_type_display }} <span class="is-mono">{{ account.kyc.id_number }}</span> · {{ account.kyc.get_status_display }}{% else %}<a href="{% url 'accounts:kyc' %}">{% translate "Verify your identity" %}</a>{% endif %}</dd>
             </div>
             <div class="detail-item">
                 <dt>{% translate "Residential address" %}</dt>

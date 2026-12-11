@@ -8,6 +8,7 @@ urlpatterns = [
     path("register/", views.AccountRegisterView.as_view(), name="register"),
     path("login/", views.AccountLoginView.as_view(), name="login"),
     path("logout/", views.AccountLogoutView.as_view(), name="logout"),
+    path("verify/", views.KYCView.as_view(), name="kyc"),
     path("profile/", views.AccountProfileDetailView.as_view(), name="profile-detail"),
     path("profile/edit/", views.ProfileUpdateView.as_view(), name="profile-update"),
     path("account/edit/", views.AccountUpdateView.as_view(), name="account-update"),

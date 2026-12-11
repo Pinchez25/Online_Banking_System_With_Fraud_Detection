@@ -18,7 +18,7 @@ from bank.services.approval import (
     lock_accounts,
     reject_batch,
 )
-from bank.services.onboarding import approve_application
+from bank.services.onboarding import approve_kyc
 from loans.services import apply_for_loan, approve_loan
 from tests.factories import BankAccountFactory, CustomerFactory, TransactionFactory
 
@@ -114,7 +114,7 @@ class TestFourEyes:
             approve_loan(loan, reviewer=staff)
         applicant = CustomerFactory(pending=True, is_staff=True)
         with pytest.raises(SelfApprovalError, match="own account application"):
-            approve_application(applicant, reviewer=applicant)
+            approve_kyc(applicant.kyc, reviewer=applicant)
 
     def test_another_staff_member_can_approve(self, staff_account):
         approve_transaction(TransactionFactory(account=staff_account, amount=340),

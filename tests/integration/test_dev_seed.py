@@ -1,9 +1,9 @@
 import pytest
 from django.core.management import CommandError, call_command
 
-from accounts.models import User
+from accounts.models import KYC, User
 from bank.management.commands.seed_dev_data import PASSWORD as SEED_PASSWORD
-from bank.models import BankAccount, Beneficiary, Transaction
+from bank.models import AccountRequest, BankAccount, Beneficiary, Transaction
 from bank.services.statements import balance_at
 
 pytestmark = pytest.mark.django_db
@@ -24,13 +24,16 @@ def test_seeds_five_customers_with_accounts_cards_and_payees(debug):
     customers = seeded()
     assert sorted(customers) == sorted(USERNAMES)
     zawadi = customers["zawadi"]
-    assert zawadi.status == User.Status.PENDING and not zawadi.bank_accounts.exists()
+    assert zawadi.kyc_status == KYC.Status.SUBMITTED and not zawadi.bank_accounts.exists()
     for name in ("amina", "juma", "wanjiku", "kamau"):
         customer = customers[name]
-        assert customer.status == User.Status.ACTIVE and customer.cards.count() == 1
+        assert customer.is_verified and customer.cards.count() == 1
         assert customer.check_password(SEED_PASSWORD)
     assert sorted(customers["amina"].bank_accounts.values_list("type", flat=True)) == ["current", "savings"]
     assert Beneficiary.objects.filter(owner=customers["amina"]).count() == 2
+    joint = AccountRequest.objects.get()
+    assert (joint.requested_by, joint.co_holder, joint.status) == (
+        customers["juma"], customers["wanjiku"], AccountRequest.Status.UNDER_REVIEW)
 
 
 def test_opening_balances_are_in_the_ledger(debug):

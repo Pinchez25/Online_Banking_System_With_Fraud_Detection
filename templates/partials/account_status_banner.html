@@ -10,14 +10,28 @@
     <strong>{% translate "This account is frozen." %}</strong>
     {% translate "The bank has paused payments in and out of this account. Contact support for help." %}
 </div>
-{% elif user.status == "pending" %}
-<div class="banner banner--info" role="status">
-    <strong>{% translate "Your application is under review." %}</strong>
-    {% translate "We're verifying your details. Once approved you'll get an account number and a debit card, and you can start transacting." %}
-</div>
-{% elif user.status == "rejected" %}
-<div class="banner banner--danger" role="alert">
-    <strong>{% translate "Your application was not approved." %}</strong>
-    {% translate "Check your notifications for details, or contact support." %}
-</div>
+{% elif not user.is_staff and not user.is_verified and request.resolver_match.url_name != "kyc" %}
+    {% with status=user.kyc_status %}
+    {% if status == "submitted" %}
+    <div class="banner banner--info" role="status">
+        <strong>{% translate "We're checking your details." %}</strong>
+        {% translate "Once you're verified we'll open your account and issue a debit card, and you can start banking." %}
+    </div>
+    {% elif status == "changes" %}
+    <div class="banner banner--warning" role="alert">
+        <strong>{% translate "Please update your details." %}</strong>
+        <a href="{% url 'accounts:kyc' %}">{% translate "See what we need" %}</a>
+    </div>
+    {% elif status == "rejected" %}
+    <div class="banner banner--danger" role="alert">
+        <strong>{% translate "Your application was not approved." %}</strong>
+        {% translate "Check your notifications for details, or contact support." %}
+    </div>
+    {% else %}
+    <div class="banner banner--info" role="status">
+        <strong>{% translate "Verify your identity to open your account." %}</strong>
+        <a href="{% url 'accounts:kyc' %}">{% translate "Verify now" %}</a>
+    </div>
+    {% endif %}
+    {% endwith %}
 {% endif %}

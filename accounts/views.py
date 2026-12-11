@@ -24,6 +24,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DetailView, FormView, UpdateView
 
+from bank.services.onboarding import KYCError, submit_kyc
 from institution.services import get_institution
 
 from .forms import (
@@ -31,10 +32,11 @@ from .forms import (
     AccountRegistrationForm,
     AccountUpdateForm,
     CustomAuthenticationForm,
+    KYCForm,
     NextOfKinFormSet,
     ProfileUpdateForm,
 )
-from .models import Profile, User
+from .models import KYC, Profile, User
 from .utils import get_login_agent, process_profile_image
 
 logger = logging.getLogger(__name__)
@@ -47,17 +49,13 @@ class AccountRegisterView(CreateView):
     model = User
     form_class = AccountRegistrationForm
     template_name = "accounts/register.html"
-    success_url = reverse_lazy("bank:dashboard")
+    success_url = reverse_lazy("accounts:kyc")
 
     def form_valid(self, form):
         response = super().form_valid(form)
         login(self.request, self.object)
-        logger.info("Customer application received: %s", self.object.pk)
-        messages.success(
-            self.request,
-            _("Application received. We'll verify your details and open your account; "
-              "you'll be notified here once it's ready."),
-        )
+        logger.info("Customer signed up: %s", self.object.pk)
+        messages.success(self.request, _("Welcome. Tell us a little about yourself so we can open your account."))
         return response
 
 
@@ -89,6 +87,45 @@ class AccountLogoutView(LogoutView):
             logger.info("Customer logged out: %s", request.user.pk)
             messages.info(request, _("You have been logged out."))
         return super().dispatch(request, *args, **kwargs)
+
+
+class KYCView(LoginRequiredMixin, FormView):
+    """The customer's know-your-customer details: a form until they submit, then where the review is."""
+
+    form_class = KYCForm
+    template_name = "accounts/kyc.html"
+    success_url = reverse_lazy("bank:dashboard")
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.is_staff:
+            return redirect("bank:dashboard")
+        self.kyc = KYC.objects.filter(user_id=request.user.pk).first()
+        return super().dispatch(request, *args, **kwargs)
+
+    @property
+    def editable(self) -> bool:
+        return self.kyc is None or self.kyc.status == KYC.Status.CHANGES_REQUESTED
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), "instance": self.kyc, "profile": self.request.user.profile}
+
+    def get_context_data(self, **kwargs):
+        return {**super().get_context_data(**kwargs), "kyc": self.kyc, "editable": self.editable}
+
+    def post(self, request, *args, **kwargs):
+        if not self.editable:
+            return redirect("accounts:kyc")
+        return super().post(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        details, contact = form.split()
+        try:
+            submit_kyc(self.request.user, details=details, contact=contact)
+        except KYCError as error:
+            messages.error(self.request, str(error))
+            return redirect("accounts:kyc")
+        messages.success(self.request, _("Thanks. We're checking your details and will let you know here."))
+        return super().form_valid(form)
 
 
 class AccountProfileDetailView(LoginRequiredMixin, DetailView):

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Verify your identity" %}{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <div>
+        <h1>{% translate "Verify your identity" %}</h1>
+        <p>{% translate "The law asks banks to know their customers. We check these details once, then open your first account." %}</p>
+    </div>
+    {% if kyc %}<span class="pill pill--{{ kyc.status }}">{{ kyc.get_status_display }}</span>{% endif %}
+</header>
+
+{% if kyc and kyc.status == "changes" %}
+<div class="banner banner--warning" role="alert">
+    <strong>{% translate "Please update your details." %}</strong> {{ kyc.review_note }}
+</div>
+{% elif kyc and kyc.status == "rejected" %}
+<div class="banner banner--danger" role="alert">
+    <strong>{% translate "Your application was not approved." %}</strong> {{ kyc.review_note }}
+</div>
+{% endif %}
+
+{% if editable %}
+<form method="post" class="panel stack kyc-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<p class="field__error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+
+    <h2 class="kyc-form__heading">{% translate "Identity" %}</h2>
+    <div class="form-grid">
+        {% include "partials/form_field.html" with field=form.id_type %}
+        {% include "partials/form_field.html" with field=form.id_number %}
+        {% include "partials/form_field.html" with field=form.date_of_birth %}
+        {% include "partials/form_field.html" with field=form.kra_pin %}
+    </div>
+
+    <h2 class="kyc-form__heading">{% translate "Where you live" %}</h2>
+    <div class="form-grid">
+        {% include "partials/form_field.html" with field=form.phone_number %}
+        {% include "partials/form_field.html" with field=form.address %}
+        {% include "partials/form_field.html" with field=form.city %}
+        {% include "partials/form_field.html" with field=form.postal_code %}
+    </div>
+
+    <h2 class="kyc-form__heading">{% translate "Work and money" %}</h2>
+    <div class="form-grid">
+        {% include "partials/form_field.html" with field=form.occupation %}
+        {% include "partials/form_field.html" with field=form.employer %}
+        {% include "partials/form_field.html" with field=form.source_of_funds %}
+        {% include "partials/form_field.html" with field=form.monthly_income %}
+    </div>
+    {% include "partials/form_field.html" with field=form.is_pep checkbox=True %}
+
+    <h2 class="kyc-form__heading">{% translate "Your first account" %}</h2>
+    {% include "partials/form_field.html" with field=form.first_account_type %}
+    {% include "partials/form_field.html" with field=form.declaration checkbox=True %}
+
+    <div class="form-actions">
+        <button type="submit" class="btn btn--primary">{% if kyc %}{% translate "Send updated details" %}{% else %}{% translate "Submit for verification" %}{% endif %}</button>
+    </div>
+</form>
+{% else %}
+<section class="panel">
+    <dl class="detail-grid">
+        <div class="detail-item"><dt>{% translate "Status" %}</dt><dd>{{ kyc.get_status_display }}</dd></div>
+        <div class="detail-item"><dt>{% translate "Submitted" %}</dt><dd>{{ kyc.submitted_at|date:"j M Y, H:i" }}</dd></div>
+        <div class="detail-item"><dt>{{ kyc.get_id_type_display }}</dt><dd class="is-mono">{{ kyc.id_number }}</dd></div>
+        <div class="detail-item"><dt>{% translate "KRA PIN" %}</dt><dd class="is-mono">{{ kyc.kra_pin }}</dd></div>
+        <div class="detail-item"><dt>{% translate "Date of birth" %}</dt><dd>{{ kyc.date_of_birth|date:"j M Y" }}</dd></div>
+        <div class="detail-item"><dt>{% translate "Occupation" %}</dt><dd>{{ kyc.occupation }}</dd></div>
+        <div class="detail-item"><dt>{% translate "Main source of funds" %}</dt><dd>{{ kyc.get_source_of_funds_display }}</dd></div>
+        <div class="detail-item"><dt>{% translate "First account" %}</dt><dd>{{ kyc.get_first_account_type_display }}</dd></div>
+    </dl>
+    {% if kyc.status == "submitted" %}<p class="panel__note">{% translate "We usually finish within one working day and will let you know here." %}</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

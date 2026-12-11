@@ -1,30 +1,21 @@
 import uuid
+from datetime import date
 
 from django.contrib.auth.models import AbstractUser
-from django.core.validators import MaxValueValidator
+from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+from bank.products import AccountType
 
 
 class User(AbstractUser):
     """A person who signs in: a customer, who may hold several bank accounts, or a member of staff."""
 
-    class Status(models.TextChoices):
-        PENDING = "pending", _("Application under review")
-        ACTIVE = "active", _("Active")
-        REJECTED = "rejected", _("Application rejected")
-
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(_("Email"), unique=True)
-    national_id = models.IntegerField(
-        _("National ID"),
-        unique=True,
-        null=True,
-        blank=True,
-        validators=[MaxValueValidator(99999999, message=_("Invalid National ID"))],
-    )
-    status = models.CharField(_("Status"), max_length=10, choices=Status.choices, default=Status.PENDING)
     is_blocked = models.BooleanField(_("Blocked"), default=False,
                                      help_text=_("Pauses money leaving every account this customer holds."))
     session_key = models.CharField(max_length=40, blank=True, default="", editable=False,
@@ -41,6 +32,16 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.username
+
+    @property
+    def kyc_status(self) -> str | None:
+        """The status of this customer's KYC record, or None before they submit one."""
+        kyc = getattr(self, "kyc", None)
+        return kyc.status if kyc else None
+
+    @property
+    def is_verified(self) -> bool:
+        return self.kyc_status == KYC.Status.APPROVED
 
     def can_approve_transactions(self):
         return (
@@ -122,3 +123,102 @@ class NextOfKin(models.Model):
 
     def __str__(self):
         return f"{self.full_name} ({self.get_relationship_display()})"
+
+
+ADULT_AGE = 18
+
+
+def validate_adult(born: date) -> None:
+    today = date.today()
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    if age < ADULT_AGE:
+        raise ValidationError(_("You must be at least %(age)d years old to open an account.") % {"age": ADULT_AGE})
+
+
+class KYC(models.Model):
+    """What a customer tells the bank about themselves before it opens an account (know your customer),
+    and the bank's review of it. Contact details live on the Profile."""
+
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", _("Under review")
+        CHANGES_REQUESTED = "changes", _("Changes requested")
+        APPROVED = "approved", _("Verified")
+        REJECTED = "rejected", _("Rejected")
+
+    class IdType(models.TextChoices):
+        NATIONAL_ID = "national_id", _("National ID")
+        PASSPORT = "passport", _("Passport")
+        ALIEN_ID = "alien_id", _("Alien ID")
+
+    class SourceOfFunds(models.TextChoices):
+        SALARY = "salary", _("Salary")
+        BUSINESS = "business", _("Business income")
+        SAVINGS = "savings", _("Savings or investments")
+        REMITTANCES = "remittances", _("Gifts or remittances")
+        PENSION = "pension", _("Pension")
+        OTHER = "other", _("Other")
+
+    class Income(models.TextChoices):
+        UNDER_50K = "under_50k", _("Under 50,000 a month")
+        UP_TO_100K = "50k_100k", _("50,000 to 100,000 a month")
+        UP_TO_500K = "100k_500k", _("100,000 to 500,000 a month")
+        OVER_500K = "over_500k", _("Over 500,000 a month")
+
+    class Risk(models.TextChoices):
+        LOW = "low", _("Low")
+        MEDIUM = "medium", _("Medium")
+        HIGH = "high", _("High")
+
+    OPEN_STATUSES = (Status.SUBMITTED, Status.CHANGES_REQUESTED)
+
+    user = models.OneToOneField(User, on_delete=models.PROTECT, related_name="kyc", verbose_name=_("Customer"))
+    id_type = models.CharField(_("ID document"), max_length=12, choices=IdType.choices, default=IdType.NATIONAL_ID)
+    id_number = models.CharField(_("ID number"), max_length=20,
+                                 validators=[RegexValidator(r"^[A-Z0-9]{6,20}$", _("Use letters and digits only."))])
+    kra_pin = models.CharField(_("KRA PIN"), max_length=11, validators=[
+        RegexValidator(r"^[AP]\d{9}[A-Z]$", _("A KRA PIN looks like A123456789B."))])
+    date_of_birth = models.DateField(_("Date of birth"), validators=[validate_adult])
+    occupation = models.CharField(_("Occupation"), max_length=100)
+    employer = models.CharField(_("Employer or business"), max_length=100, blank=True)
+    source_of_funds = models.CharField(_("Main source of funds"), max_length=12, choices=SourceOfFunds.choices)
+    monthly_income = models.CharField(_("Monthly income"), max_length=10, choices=Income.choices)
+    is_pep = models.BooleanField(_("Politically exposed person"), default=False, help_text=_(
+        "Holds, or recently held, a prominent public office, or is a close family member or associate of someone "
+        "who does."))
+    first_account_type = models.CharField(_("First account"), max_length=10, choices=AccountType.choices,
+                                          default=AccountType.SAVINGS)
+    status = models.CharField(_("Status"), max_length=10, choices=Status.choices, default=Status.SUBMITTED)
+    submitted_at = models.DateTimeField(_("Submitted"), default=timezone.now)
+    risk_rating = models.CharField(_("Risk rating"), max_length=6, choices=Risk.choices, blank=True)
+    reviewed_by = models.ForeignKey(User, on_delete=models.PROTECT, null=True, blank=True, related_name="+",
+                                    verbose_name=_("Reviewed by"))
+    reviewed_at = models.DateTimeField(_("Reviewed"), null=True, blank=True)
+    review_note = models.CharField(_("Note to the customer"), max_length=500, blank=True)
+
+    class Meta:
+        verbose_name = _("KYC record")
+        verbose_name_plural = _("KYC records")
+        ordering = ["submitted_at"]
+        indexes = [models.Index(fields=["status", "submitted_at"], name="kyc_status_submitted_idx")]
+        constraints = [
+            models.UniqueConstraint(fields=["id_type", "id_number"], name="kyc_unique_id_document"),
+            models.UniqueConstraint(fields=["kra_pin"], name="kyc_unique_kra_pin"),
+            models.CheckConstraint(condition=models.Q(status__in=["submitted", "changes"]) | models.Q(
+                reviewed_at__isnull=False), name="kyc_decision_dated"),
+            models.CheckConstraint(condition=~models.Q(status="approved") | ~models.Q(risk_rating=""),
+                                   name="kyc_approved_is_rated"),
+        ]
+
+    def __str__(self):
+        return f"{self.user} · {self.get_status_display()}"
+
+    @property
+    def is_open(self) -> bool:
+        return self.status in self.OPEN_STATUSES
+
+    @property
+    def suggested_risk(self) -> str:
+        """Politically exposed people and the top income band start high, as anti-money-laundering rules expect."""
+        if self.is_pep:
+            return self.Risk.HIGH
+        return self.Risk.MEDIUM if self.monthly_income == self.Income.OVER_500K else self.Risk.LOW

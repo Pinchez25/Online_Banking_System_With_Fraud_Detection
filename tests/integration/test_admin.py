@@ -106,9 +106,10 @@ class TestSidebar:
 
     def test_badge_counts_are_computed_once_and_cached(self, request_for, staff, django_assert_num_queries):
         request = request_for(staff)
-        with django_assert_num_queries(4):
+        with django_assert_num_queries(6):
             admin_ui.awaiting_badge(request)
         with django_assert_num_queries(0):
             for badge in (admin_ui.review_badge, admin_ui.held_badge, admin_ui.blocked_badge, admin_ui.outbox_badge,
-                          admin_ui.applications_badge, admin_ui.loan_applications_badge):
+                          admin_ui.applications_badge, admin_ui.account_requests_badge,
+                          admin_ui.loan_applications_badge):
                 badge(request)

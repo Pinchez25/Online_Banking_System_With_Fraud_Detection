@@ -6,31 +6,64 @@ from django.utils.translation import gettext_lazy as _
 
 from loans.models import Loan
 
-from .models import NextOfKin, Profile, User
+from .models import KYC, NextOfKin, Profile, User
 
 
 class AccountRegistrationForm(UserCreationForm):
-    """A customer's application; relies on UserCreationForm for password validation and hashing.
-    Name and national ID are required for identity (KYC) checks before staff open an account."""
+    """Signs a customer up; relies on UserCreationForm for password validation and hashing.
+    Identity checks come afterwards, through the KYC form."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for name in ("first_name", "last_name", "national_id"):
+        for name in ("first_name", "last_name", "email"):
             self.fields[name].required = True
 
     class Meta(UserCreationForm.Meta):
         model = User
-        fields = (
-            "username",
-            "first_name",
-            "last_name",
-            "email",
-            "national_id",
-        )
+        fields = ("username", "first_name", "last_name", "email")
+
+
+class KYCForm(forms.ModelForm):
+    """Identity, tax and source-of-funds details, plus where the customer lives (kept on their Profile)."""
+
+    CONTACT_FIELDS = ("phone_number", "address", "city", "postal_code")
+
+    phone_number = forms.RegexField(label=_("Phone number"), regex=r"^\+?\d{9,15}$", max_length=16,
+                                    error_messages={"invalid": _("Enter a phone number such as +254712345678.")})
+    address = forms.CharField(label=_("Residential address"), max_length=50)
+    city = forms.CharField(label=_("Town or city"), max_length=50)
+    postal_code = forms.CharField(label=_("Postal code"), max_length=50, required=False)
+    declaration = forms.BooleanField(label=_("The details I've given are true and complete."))
+
+    class Meta:
+        model = KYC
+        fields = ("id_type", "id_number", "date_of_birth", "kra_pin", "occupation", "employer",
+                  "source_of_funds", "monthly_income", "is_pep", "first_account_type")
+        widgets = {"date_of_birth": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                   "first_account_type": forms.RadioSelect}
+        labels = {"is_pep": _("I am a politically exposed person, or a close relative or associate of one.")}
+
+    def __init__(self, *args, profile=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if profile is not None and not self.is_bound:
+            for name in self.CONTACT_FIELDS:
+                self.initial.setdefault(name, getattr(profile, name) or "")
+
+    def clean_id_number(self):
+        return self.cleaned_data["id_number"].replace(" ", "").upper()
+
+    def clean_kra_pin(self):
+        return self.cleaned_data["kra_pin"].strip().upper()
+
+    def split(self) -> tuple[dict, dict]:
+        """The cleaned data as (KYC fields, Profile contact fields)."""
+        data = self.cleaned_data
+        return ({name: data[name] for name in self.Meta.fields},
+                {name: data[name] for name in self.CONTACT_FIELDS})
 
 
 class AccountUpdateForm(forms.ModelForm):
-    """Lets a customer edit their own sign-in details. National ID and blocks are staff-managed."""
+    """Lets a customer edit their own sign-in details. Identity details change through KYC."""
 
     class Meta:
         model = User

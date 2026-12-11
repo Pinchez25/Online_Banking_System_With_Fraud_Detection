@@ -13,7 +13,6 @@ pytestmark = pytest.mark.django_db
 
 APPLICATION = {
     "username": "newbie", "first_name": "New", "last_name": "Customer", "email": "new@example.com",
-    "national_id": "31234567",
     "password1": "S3cure-pass-phrase", "password2": "S3cure-pass-phrase",
 }
 
@@ -38,20 +37,19 @@ def test_urls_resolve_to_their_views(name, view):
     assert resolve(reverse(f"accounts:{name}")).func.view_class.__name__ == view
 
 
-def test_sign_up_is_an_application_that_cannot_transact(client):
+def test_sign_up_leads_to_kyc_and_cannot_transact(client):
     response = client.post(reverse("accounts:register"), APPLICATION)
-    assert response["Location"] == reverse("bank:dashboard")
+    assert response["Location"] == reverse("accounts:kyc")
     applicant = User.objects.get(email="new@example.com")
-    assert (applicant.status, applicant.bank_accounts.exists(), applicant.cards.exists()) == (
-        User.Status.PENDING, False, False)
+    assert (applicant.kyc_status, applicant.bank_accounts.exists(), applicant.cards.exists()) == (None, False, False)
 
     dashboard = client.get(reverse("bank:dashboard")).content.decode()
-    assert "Your application is under review." in dashboard
+    assert "Verify your identity to open your account." in dashboard
     assert 'data-modal-open="depositModal" disabled' in dashboard
 
 
-@pytest.mark.parametrize("missing", ["national_id", "first_name", "last_name"])
-def test_kyc_fields_are_required_to_apply(client, missing):
+@pytest.mark.parametrize("missing", ["email", "first_name", "last_name"])
+def test_names_and_email_are_required_to_sign_up(client, missing):
     client.post(reverse("accounts:register"), {k: v for k, v in APPLICATION.items() if k != missing})
     assert not User.objects.filter(email=APPLICATION["email"]).exists()
 

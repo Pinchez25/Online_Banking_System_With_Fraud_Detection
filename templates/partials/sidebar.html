@@ -10,6 +10,9 @@
         <a href="{% url 'bank:dashboard' %}" class="sidebar__link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}">
             <span class="sidebar__icon" data-icon="grid"></span> {% translate "Overview" %}
         </a>
+        <a href="{% url 'bank:accounts' %}" class="sidebar__link{% if request.resolver_match.namespace == 'bank' and request.resolver_match.url_name == 'accounts' %} is-active{% endif %}">
+            <span class="sidebar__icon" data-icon="bill"></span> {% translate "Accounts" %}
+        </a>
         <a href="{% url 'bank:transactions' %}" class="sidebar__link{% if request.resolver_match.namespace == 'bank' and request.resolver_match.url_name == 'transactions' %} is-active{% endif %}">
             <span class="sidebar__icon" data-icon="swap"></span> {% translate "Transactions" %}
         </a>
@@ -30,7 +33,7 @@
         </a>
 
         <p class="sidebar__group">{% translate "Account" %}</p>
-        <a href="{% url 'accounts:profile-detail' %}" class="sidebar__link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name in 'profile-detail profile-update account-update' %} is-active{% endif %}">
+        <a href="{% url 'accounts:profile-detail' %}" class="sidebar__link{% if request.resolver_match.namespace == 'accounts' and request.resolver_match.url_name in 'profile-detail profile-update account-update kyc' %} is-active{% endif %}">
             <span class="sidebar__icon" data-icon="user"></span> {% translate "Profile & KYC" %}
         </a>
         <a href="{% url 'bank:settings' %}#security" class="sidebar__link">

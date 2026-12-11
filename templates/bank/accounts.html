@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% load i18n money %}
+
+{% block title %}{% translate "Accounts" %}{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <div>
+        <h1>{% translate "Accounts" %}</h1>
+        <p>{% translate "Your savings and current accounts, and joint accounts you share." %}</p>
+    </div>
+</header>
+
+<div class="content__split">
+    <div class="content__main stack">
+        {% if invitations %}
+        <section class="panel">
+            <div class="panel__head panel__head--tight"><h2>{% translate "Invitations" %}</h2></div>
+            <ul class="row-list">
+                {% for invitation in invitations %}
+                <li class="row-list__item">
+                    <div>
+                        <p>{% blocktranslate with name=invitation.requested_by.get_full_name type=invitation.get_type_display|lower %}{{ name }} invited you to a joint {{ type }} account.{% endblocktranslate %}</p>
+                        <small>{% translate "If you agree, the bank reviews it, then you both hold the account and can use its money." %}</small>
+                    </div>
+                    <form method="post" action="{% url 'bank:account-request-respond' invitation.pk %}" class="row-list__actions">
+                        {% csrf_token %}
+                        <button class="btn btn--primary" name="answer" value="accept" type="submit">{% translate "Agree" %}</button>
+                        <button class="btn btn--ghost" name="answer" value="decline" type="submit">{% translate "Decline" %}</button>
+                    </form>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
+        <section class="panel">
+            <div class="panel__head panel__head--tight"><h2>{% translate "Your accounts" %}</h2></div>
+            {% if accounts %}
+            <div class="account-list">
+                {% for account in accounts %}
+                <article class="account-tile">
+                    <p class="account-tile__type">{{ account.get_type_display }}{% if account.status != "active" %} · <span class="pill pill--{{ account.status }}">{{ account.get_status_display }}</span>{% endif %}</p>
+                    <p class="account-tile__number">{{ account.number }}</p>
+                    <p class="account-tile__balance">{{ account.balance|money }}</p>
+                    {% if account.holders.all|length > 1 %}<p class="account-tile__holders">{% translate "Joint" %}: {{ account.holder_names }}</p>{% endif %}
+                </article>
+                {% endfor %}
+            </div>
+            {% elif user.is_verified %}
+            <p class="panel__empty">{% translate "You have no open accounts." %}</p>
+            {% else %}
+            <p class="panel__empty">{% translate "Your first account opens once we've verified your identity." %} <a href="{% url 'accounts:kyc' %}">{% translate "Verify your identity" %}</a></p>
+            {% endif %}
+        </section>
+
+        {% if requests %}
+        <section class="panel">
+            <div class="panel__head panel__head--tight"><h2>{% translate "Joint account requests" %}</h2></div>
+            <ul class="row-list">
+                {% for request in requests %}
+                <li class="row-list__item">
+                    <div>
+                        <p>{% blocktranslate with type=request.get_type_display name=request.co_holder.get_full_name %}{{ type }} with {{ name }}{% endblocktranslate %}</p>
+                        <small>{{ request.requested_at|date:"j M Y" }}{% if request.decision_note %} · {{ request.decision_note }}{% endif %}</small>
+                    </div>
+                    <div class="row-list__actions">
+                        <span class="pill pill--{{ request.status }}">{{ request.get_status_display }}</span>
+                        {% if request.is_open %}
+                        <form method="post" action="{% url 'bank:account-request-cancel' request.pk %}">
+                            {% csrf_token %}
+                            <button class="btn btn--ghost" type="submit">{% translate "Cancel" %}</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+    </div>
+
+    {% if user.is_verified %}
+    <div class="content__side">
+        <section class="panel panel--tight">
+            <div class="panel__head panel__head--tight"><h2>{% translate "Open another account" %}</h2></div>
+            <form method="post" class="stack" data-account-request>
+                {% csrf_token %}
+                {% if form.non_field_errors %}<p class="field__error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+                {% include "partials/form_field.html" with field=form.type %}
+                {% include "partials/form_field.html" with field=form.joint checkbox=True %}
+                <div data-co-holder>{% include "partials/form_field.html" with field=form.co_holder_email required=True %}</div>
+                <p class="field__hint">{% translate "A personal account opens straight away." %}</p>
+                <button class="btn btn--primary" type="submit">{% translate "Open account" %}</button>
+            </form>
+        </section>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

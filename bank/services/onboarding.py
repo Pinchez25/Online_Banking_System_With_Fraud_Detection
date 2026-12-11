@@ -1,5 +1,5 @@
-"""Customer applications and bank accounts: staff approve or reject a sign-up, and approval
-opens the customer's first account with a debit card."""
+"""Know-your-customer review and account opening. A customer signs up, then submits KYC; staff
+approve it (opening the first account they chose, with a debit card), ask for changes, or reject it."""
 from __future__ import annotations
 
 import logging
@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from accounts.models import User
+from accounts.models import KYC, Profile, User
 from accounts.policies import ensure_not_own
 from accounts.validators import luhn_checksum_ok
 from bank.models import AccountHolder, BankAccount, Card, Notification
@@ -25,7 +25,7 @@ CARD_LENGTH = 16
 CARD_VALID_YEARS = 4
 
 
-class ApplicationError(Exception):
+class KYCError(Exception):
     pass
 
 
@@ -66,45 +66,89 @@ def issue_card(account: BankAccount, holder: User) -> Card:
     return card
 
 
-def _lock_pending(customer_id) -> User:
-    customer = User.objects.select_for_update().get(pk=customer_id)
-    if customer.status != User.Status.PENDING:
-        raise ApplicationError(
-            _("%(username)s's application has already been decided.") % {"username": customer.username}
-        )
-    return customer
-
-
-def approve_application(customer: User, *, reviewer=None) -> BankAccount:
-    """Approve a sign-up and open the customer's first account, with a debit card."""
-    ensure_not_own(reviewer, customers=(customer.pk,), subject="account application")
+def submit_kyc(user: User, *, details: dict, contact: dict) -> KYC:
+    """Record `user`'s KYC `details` (KYC fields) and `contact` (Profile fields) for review. A first
+    submission creates the record; after staff ask for changes, resubmitting updates it."""
     with transaction.atomic():
-        customer = _lock_pending(customer.pk)
-        customer.status = User.Status.ACTIVE
-        customer.save(update_fields=["status"])
-        account = open_bank_account(customer)
-        card = issue_card(account, customer)
+        User.objects.select_for_update().filter(pk=user.pk).first()
+        kyc = KYC.objects.filter(user=user).first()
+        if kyc and kyc.status != KYC.Status.CHANGES_REQUESTED:
+            raise KYCError({
+                KYC.Status.SUBMITTED: _("Your details are already being reviewed."),
+                KYC.Status.APPROVED: _("Your details are already verified."),
+                KYC.Status.REJECTED: _("Your application was not approved. Contact support for help."),
+            }[kyc.status])
+        kyc = kyc or KYC(user=user)
+        for field, value in details.items():
+            setattr(kyc, field, value)
+        kyc.status, kyc.submitted_at, kyc.review_note = KYC.Status.SUBMITTED, timezone.now(), ""
+        kyc.save()
+        Profile.objects.filter(user=user).update(**contact)
+        create_alert(recipient_id=user.pk, title="We're checking your details",
+                     body="Thanks. We'll verify your identity and let you know here, usually within one working day.")
+    logger.info("KYC submitted by %s", user.pk)
+    return kyc
+
+
+def _lock_submitted(kyc: KYC) -> KYC:
+    kyc = KYC.objects.select_for_update().select_related("user").get(pk=kyc.pk)
+    if kyc.status != KYC.Status.SUBMITTED:
+        raise KYCError(_("%(username)s's details are not waiting for review.") % {"username": kyc.user.username})
+    return kyc
+
+
+def _decided(kyc: KYC, status: str, reviewer, note: str = "", risk: str = "") -> None:
+    kyc.status, kyc.reviewed_by, kyc.reviewed_at, kyc.review_note = status, reviewer, timezone.now(), note
+    kyc.risk_rating = risk or kyc.risk_rating
+    kyc.save(update_fields=["status", "reviewed_by", "reviewed_at", "review_note", "risk_rating"])
+
+
+def _required_note(note: str) -> str:
+    note = (note or "").strip()
+    if not note:
+        raise KYCError(_("Tell the customer why."))
+    return note
+
+
+def approve_kyc(kyc: KYC, *, reviewer=None, risk: str = "") -> BankAccount:
+    """Verify the customer and open the first account they asked for, with a debit card."""
+    ensure_not_own(reviewer, customers=(kyc.user_id,), subject="account application")
+    with transaction.atomic():
+        kyc = _lock_submitted(kyc)
+        if risk and risk not in KYC.Risk.values:
+            raise KYCError(_("Choose a risk rating."))
+        _decided(kyc, KYC.Status.APPROVED, reviewer, risk=risk or kyc.suggested_risk)
+        account = open_bank_account(kyc.user, kyc.first_account_type)
+        card = issue_card(account, kyc.user)
         create_alert(
-            recipient_id=customer.pk,
+            recipient_id=kyc.user_id,
             title="Your account is open",
-            body=f"Account number {account.number} is ready, and your debit card ending "
-                 f"{card.last4} is active.",
+            body=f"You're verified. {account.get_type_display()} account {account.number} is ready, and your debit "
+                 f"card ending {card.last4} is active.",
             level=Notification.Level.SUCCESS,
         )
-    logger.info("Approved customer %s and opened account %s", customer.pk, account.pk)
+    logger.info("KYC approved for %s; opened account %s", kyc.user_id, account.pk)
     return account
 
 
-def reject_application(customer: User, reason: str = "", *, reviewer=None) -> User:
+def request_kyc_changes(kyc: KYC, *, reviewer=None, note: str) -> KYC:
+    note = _required_note(note)
+    ensure_not_own(reviewer, customers=(kyc.user_id,), subject="account application")
     with transaction.atomic():
-        customer = _lock_pending(customer.pk)
-        customer.status = User.Status.REJECTED
-        customer.save(update_fields=["status"])
-        create_alert(
-            recipient_id=customer.pk,
-            title="Your application was not approved",
-            body=reason or "We could not verify your details. Contact support for help.",
-            level=Notification.Level.DANGER,
-        )
-    logger.info("Rejected application %s", customer.pk)
-    return customer
+        kyc = _lock_submitted(kyc)
+        _decided(kyc, KYC.Status.CHANGES_REQUESTED, reviewer, note)
+        create_alert(recipient_id=kyc.user_id, title="Please update your details", body=note,
+                     level=Notification.Level.WARNING)
+    return kyc
+
+
+def reject_kyc(kyc: KYC, *, reviewer=None, note: str) -> KYC:
+    note = _required_note(note)
+    ensure_not_own(reviewer, customers=(kyc.user_id,), subject="account application")
+    with transaction.atomic():
+        kyc = _lock_submitted(kyc)
+        _decided(kyc, KYC.Status.REJECTED, reviewer, note)
+        create_alert(recipient_id=kyc.user_id, title="Your application was not approved", body=note,
+                     level=Notification.Level.DANGER)
+    logger.info("KYC rejected for %s", kyc.user_id)
+    return kyc

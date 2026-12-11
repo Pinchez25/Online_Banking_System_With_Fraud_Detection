@@ -3,7 +3,7 @@
 
 {% block title %}{% translate "Create your account" %}{% endblock %}
 {% block tagline %}{% translate "Open an account in minutes." %}{% endblock %}
-{% block brand_copy %}{% translate "No paperwork, no branch visit. Verify your ID and you're ready to send your first transfer today." %}{% endblock %}
+{% block brand_copy %}{% translate "No paperwork, no branch visit. Sign up, tell us who you are, and we'll open your account." %}{% endblock %}
 
 {% block auth_content %}
     <div class="auth-head">
@@ -32,12 +32,6 @@
             <span>{% translate "Email" %}</span>
             <input type="email" name="email" id="id_email" value="{{ form.email.value|default:'' }}" autocomplete="email" required>
             {% if form.email.errors %}<span class="field__error">{{ form.email.errors|join:" " }}</span>{% endif %}
-        </label>
-
-        <label class="field" for="id_national_id">
-            <span>{% translate "National ID number" %}</span>
-            <input type="text" name="national_id" id="id_national_id" value="{{ form.national_id.value|default:'' }}" placeholder="{% translate 'e.g. 30021147' %}" inputmode="numeric" required>
-            {% if form.national_id.errors %}<span class="field__error">{{ form.national_id.errors|join:" " }}</span>{% endif %}
         </label>
 
         <label class="field" for="id_username">

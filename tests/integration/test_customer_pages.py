@@ -32,7 +32,7 @@ def test_dashboard_lists_incoming_transfers_as_credits_without_n_plus_one(client
     TransactionFactory(account=sender, recipient=recipient, type=T.TRANSFER, amount=10, status=Transaction.Status.APPROVED)
     client.force_login(recipient.primary_holder())
     get_institution()
-    with django_assert_num_queries(18):
+    with django_assert_num_queries(19):
         response = client.get(reverse("bank:dashboard"))
     [row] = response.context["transactions"]
     assert (row.direction, row.description) == ("credit", f"Transfer from {sender.primary_holder().get_full_name()}")

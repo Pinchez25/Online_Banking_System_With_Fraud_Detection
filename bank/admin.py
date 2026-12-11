@@ -20,6 +20,7 @@ from institution.services import format_money
 
 from .models import (
     AccountHolder,
+    AccountRequest,
     BankAccount,
     Beneficiary,
     Card,
@@ -29,6 +30,7 @@ from .models import (
     Transaction,
     held_by_block,
 )
+from .services.account_requests import AccountRequestError, approve_account_request, reject_account_request
 from .services.approval import approve_batch, reject_batch
 from .services.reversals import ReversalError, decide, request_reversal
 
@@ -437,7 +439,7 @@ class BankAccountAdmin(ModelAdmin):
     list_display = ("number", "type", "holder_names", "balance", "held_balance", "status_badge", "opened_at")
     list_filter = (("status", ChoicesDropdownFilter), ("type", ChoicesDropdownFilter))
     list_filter_submit = True
-    search_fields = ("number", "holders__username", "holders__email", "holders__national_id")
+    search_fields = ("number", "holders__username", "holders__email", "holders__kyc__id_number")
     readonly_fields = ("number", "held_balance", "opened_at")
     fields = ("number", "type", "status", "balance", "held_balance", "opened_at")
     inlines = [AccountHolderInline]
@@ -459,3 +461,68 @@ class BankAccountAdmin(ModelAdmin):
     @display(description=_("Status"), ordering="status", label=ACCOUNT_COLOURS)
     def status_badge(self, obj):
         return obj.status, obj.get_status_display()
+
+
+class AccountRequestNoteForm(BaseDialogForm):
+    note = forms.CharField(max_length=500, label=_("Reason"), widget=UnfoldAdminTextareaWidget,
+                           help_text=_("Shown to both customers."))
+
+
+@admin.register(AccountRequest)
+class AccountRequestAdmin(ModelAdmin):
+    list_display = ("requested_by", "co_holder", "type", "status_badge", "requested_at", "account")
+    list_filter = (("status", ChoicesDropdownFilter), ("type", ChoicesDropdownFilter))
+    list_filter_submit = True
+    search_fields = ("requested_by__username", "requested_by__email", "co_holder__username", "co_holder__email",
+                     "account__number")
+    list_select_related = ("requested_by", "co_holder", "account")
+    actions_detail = ["approve_request", "reject_request"]
+    fields = ("requested_by", "co_holder", "type", "status", "requested_at", "responded_at", "decided_by",
+              "decided_at", "decision_note", "account")
+    readonly_fields = fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_decide_permission(self, request, object_id=None):
+        if not request.user.has_perm("bank.change_accountrequest"):
+            return False
+        return object_id is None or AccountRequest.objects.filter(
+            pk=object_id, status=AccountRequest.Status.UNDER_REVIEW).exists()
+
+    @display(description=_("Status"), ordering="status",
+             label={"awaiting": "info", "review": "warning", "opened": "success", "declined": "info",
+                    "rejected": "danger", "cancelled": "info"})
+    def status_badge(self, obj):
+        return obj.status, obj.get_status_display()
+
+    def _decide(self, request, object_id, decide, done):
+        account_request = AccountRequest.objects.get(pk=object_id)
+        try:
+            decide(account_request)
+        except (AccountRequestError, PermissionDenied) as error:
+            self.message_user(request, str(error), messages.WARNING)
+        else:
+            self.message_user(request, done, messages.SUCCESS)
+        return _go(request, reverse("admin:bank_accountrequest_change", args=[object_id]))
+
+    @action(description=_("Approve & open"), url_path="approve", icon="group_add", variant=ActionVariant.SUCCESS,
+            permissions=["decide"])
+    def approve_request(self, request, object_id):
+        return self._decide(request, object_id, lambda r: approve_account_request(r, reviewer=request.user),
+                            _("The joint account was opened."))
+
+    @action(description=_("Reject"), url_path="reject", icon="block", variant=ActionVariant.DANGER,
+            permissions=["decide"], dialog={
+                "title": _("Reject this joint account"),
+                "description": _("Both customers are told why."),
+                "form_class": AccountRequestNoteForm,
+                "form_submit_text": _("Reject"),
+            })
+    def reject_request(self, request, form, object_id):
+        return self._decide(request, object_id,
+                            lambda r: reject_account_request(r, reviewer=request.user, note=form.cleaned_data["note"]),
+                            _("The request was rejected."))

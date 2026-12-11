@@ -4,23 +4,36 @@ from playwright.sync_api import expect
 
 from accounts.models import User
 from bank.models import BankAccount, Transaction
-from bank.services.onboarding import approve_application
-from tests.factories import PASSWORD, BankAccountFactory, BeneficiaryFactory, account_of
+from bank.services.account_requests import respond_to_invitation
+from bank.services.onboarding import approve_kyc
+from tests.factories import PASSWORD, BankAccountFactory, BeneficiaryFactory, CustomerFactory, account_of
 
 
-def test_an_applicant_waits_for_approval_then_deposits(visit, page):
+def test_an_applicant_verifies_waits_for_approval_then_deposits(visit, page):
     visit(page, "/accounts/register/")
     for field, value in {"first_name": "Amina", "last_name": "Otieno", "email": "amina@example.com",
-                         "national_id": "31234567", "username": "amina", "password1": "S3cure-pass-phrase",
+                         "username": "amina", "password1": "S3cure-pass-phrase",
                          "password2": "S3cure-pass-phrase"}.items():
         page.fill(f"#id_{field}", value)
     page.check("#id_terms")
     page.click("button:has-text('Create account')")
 
-    expect(page.get_by_text("Your application is under review.")).to_be_visible()
+    expect(page.get_by_role("heading", name="Verify your identity")).to_be_visible()
+    for field, value in {"id_number": "31234567", "date_of_birth": "1992-03-04", "kra_pin": "A123456789B",
+                         "phone_number": "+254712345678", "address": "4 Ngong Road", "city": "Nairobi",
+                         "occupation": "Nurse"}.items():
+        page.fill(f"#id_{field}", value)
+    page.select_option("#id_source_of_funds", "salary")
+    page.select_option("#id_monthly_income", "50k_100k")
+    page.get_by_label("Current").check()
+    page.check("#id_declaration")
+    page.get_by_role("button", name="Submit for verification").click()
+
+    expect(page.get_by_text("We're checking your details.")).to_be_visible()
     expect(page.get_by_role("button", name="Deposit")).to_be_disabled()
 
-    approve_application(User.objects.get(email="amina@example.com"))
+    account = approve_kyc(User.objects.get(email="amina@example.com").kyc)
+    assert account.type == BankAccount.Type.CURRENT
     page.reload()
     page.get_by_role("button", name="Deposit").click()
     page.locator("#depositModal input[name='amount']").fill("2500")
@@ -100,6 +113,28 @@ def test_a_customer_with_two_accounts_switches_between_them(sign_in, customer):
 
     page.get_by_role("button", name="Deposit").click()
     expect(page.locator("#depositModal select[name='account']")).to_have_value(str(current.pk))
+
+
+def test_customers_open_a_savings_account_and_answer_a_joint_invitation(sign_in, customer):
+    page = sign_in(customer)
+    page.get_by_role("link", name="Accounts", exact=True).click()
+    page.get_by_label("Current").check()
+    page.get_by_role("button", name="Open account").click()
+    current = BankAccount.objects.held_by(customer).get(type=BankAccount.Type.CURRENT)
+    expect(page.get_by_text(f"Account {current.number} is open.")).to_be_visible()
+    expect(page.locator(".topbar__profile")).to_contain_text(current.number)
+
+    partner = CustomerFactory(first_name="Juma", last_name="Bakari")
+    page.get_by_label("Share it with another customer").check()
+    page.get_by_label("Co-holder's email").fill(partner.email)
+    page.get_by_role("button", name="Open account").click()
+    expect(page.get_by_text("Invitation sent.")).to_be_visible()
+    expect(page.locator(".row-list__item", has_text="Juma Bakari")).to_contain_text("Waiting for the co-holder")
+
+    request = customer.account_requests.get(co_holder=partner)
+    respond_to_invitation(request, partner, accept=True)
+    page.reload()
+    expect(page.locator(".row-list__item", has_text="Juma Bakari")).to_contain_text("Under bank review")
 
 
 def test_a_blocked_customer_can_look_but_not_send(sign_in, customer):

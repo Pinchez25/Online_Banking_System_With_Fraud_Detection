@@ -30,9 +30,13 @@ for customers to:
 - Customers and bank accounts are separate: a customer signs in once and can hold several bank accounts
   (savings or current), each with its own number, balance, cards and history. An account can have more than
   one holder. Pages and money forms work on the account the customer picks from their accounts strip.
-- Account opening: customers apply online (name and national ID required); staff approve or reject in the
-  back office. Approval opens the customer's first account and issues a debit card on it. Only open
-  accounts can transact; the bank can freeze or close an account.
+- Know your customer (KYC): after signing up, a customer submits their ID document, date of birth, KRA PIN,
+  address, occupation, source of funds, income band and politically-exposed status, and picks a savings or
+  current account. Staff approve it with a risk rating (opening that account and issuing a debit card), ask
+  for changes, or reject it. Only open accounts can transact; the bank can freeze or close an account.
+- More accounts: verified customers open further personal accounts themselves, up to
+  `BANK_ACCOUNTS_MAX_PER_CUSTOMER` (default 5). A joint account needs the invited customer to agree, then a
+  staff decision; both then hold it.
 - Profile management with next-of-kin data
 - Dashboard with live balance, monthly change, spending breakdown, open requests and loan status
 - Deposits, withdrawals (need an active debit card) and transfers to an account number, including between
@@ -112,7 +116,7 @@ event-driven fraud pipeline first, then waits for staff approval.
 events/      outbox, Kafka/inline bus, consumer runner, contracts, topics
 fraud/       profiles, rules, engine, registry, Kafka handlers, training pipeline + Celery DAG
 bank/        ledger models, request/approval/screening services, views, admin
-accounts/    users, profiles, auth, session limits
+accounts/    users, profiles, KYC, auth, session limits
 ml/data/     PaySim CSV (git-ignored)      ml/artifacts/  parquet cache + model runs (git-ignored)
 ```
 
@@ -247,8 +251,9 @@ lowest score with at least 97% precision. Metrics are reported on an untouched, 
 ## Development Data and Fraud Simulation
 
 With development settings selected, starting the web server (`gunicorn` or `honcho start`) migrates the database and
-seeds five customers: four with open accounts, balances, cards and beneficiaries (Amina also has a
-current account), and one pending application. Run `uv run bank_manage seed_dev_data` to seed manually; it is idempotent. Every
+seeds five customers: four verified, with open accounts, balances, cards and beneficiaries (Amina also has
+a current account), and Zawadi, whose KYC waits for review. Juma has invited Wanjiku to a joint account,
+which waits for a staff decision. Run `uv run bank_manage seed_dev_data` to seed manually; it is idempotent. Every
 seeded user's password is `Passw0rd!dev` (e.g. `amina@example.com`).
 
 To watch a fraudulent transaction get blocked, run a scenario through the real screening pipeline:
@@ -333,6 +338,7 @@ Nothing about the bank's identity is hard-coded.
 | Time zone | `TIME_ZONE` | No |
 | Transaction limits, loan terms and rate, session timeouts | `Online_Banking_System/settings/base.py` | No |
 | Reversal time limits, response window and open-request cap | `REVERSALS` in settings, overridable with `REVERSAL_*` env vars | No |
+| Most accounts one customer may hold | `BANK_ACCOUNTS_MAX_PER_CUSTOMER` | No |
 
 Templates read the profile as `{{ institution }}` and format amounts with `{{ amount|money }}`; Python code uses
 `institution.services.get_institution()` and `format_money()`.
