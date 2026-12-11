@@ -32,14 +32,14 @@ repos:
 
       - id: compilemessages
         name: compile translation catalogues
-        entry: uv run bank_manage compilemessages -l sw
+        entry: env DJANGO_SETTINGS_MODULE=Online_Banking_System.settings.test uv run bank_manage compilemessages -l sw
         language: system
         files: ^locale/sw/LC_MESSAGES/django\.po$
         pass_filenames: false
 
       - id: django-migrations
         name: no missing migrations
-        entry: uv run bank_manage makemigrations --check --dry-run
+        entry: env DJANGO_SETTINGS_MODULE=Online_Banking_System.settings.test uv run bank_manage makemigrations --check --dry-run
         language: system
         files: (models\.py|/migrations/.*\.py)$
         pass_filenames: false
