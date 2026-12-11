@@ -1,15 +1,17 @@
 {% load i18n %}
+{% with can_pay=current_account.can_transact %}
 <section class="quick-actions" aria-label="{% translate 'Quick actions' %}">
-    <button class="quick-actions__btn" data-modal-open="sendMoneyModal"{% if not account_open or user.is_blocked %} disabled{% endif %}>
+    <button class="quick-actions__btn" data-modal-open="sendMoneyModal"{% if not can_pay %} disabled{% endif %}>
         <span class="icon" data-icon="send"></span>
         <span>{% translate "Send money" %}</span>
     </button>
-    <button class="quick-actions__btn" data-modal-open="depositModal"{% if not account_open %} disabled{% endif %}>
+    <button class="quick-actions__btn" data-modal-open="depositModal"{% if current_account.status != "active" %} disabled{% endif %}>
         <span class="icon" data-icon="deposit"></span>
         <span>{% translate "Deposit" %}</span>
     </button>
-    <button class="quick-actions__btn" data-modal-open="withdrawModal"{% if not account_open or user.is_blocked %} disabled{% endif %}>
+    <button class="quick-actions__btn" data-modal-open="withdrawModal"{% if not can_pay %} disabled{% endif %}>
         <span class="icon" data-icon="withdraw"></span>
         <span>{% translate "Withdraw" %}</span>
     </button>
 </section>
+{% endwith %}

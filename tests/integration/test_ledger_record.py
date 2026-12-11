@@ -7,7 +7,7 @@ from django.urls import reverse
 from bank.ledger import TransactionType as T
 from bank.models import Transaction
 from bank.services.approval import approve_transaction
-from tests.factories import AccountFactory, RiskAssessmentFactory, TransactionFactory
+from tests.factories import BankAccountFactory, RiskAssessmentFactory, TransactionFactory
 
 pytestmark = pytest.mark.django_db
 S = Transaction.Status
@@ -15,12 +15,12 @@ S = Transaction.Status
 
 @pytest.fixture
 def sender():
-    return AccountFactory(bank_balances="1000")
+    return BankAccountFactory(balance="1000")
 
 
 @pytest.fixture
 def payee():
-    return AccountFactory(bank_balances="500")
+    return BankAccountFactory(balance="500")
 
 
 @pytest.fixture

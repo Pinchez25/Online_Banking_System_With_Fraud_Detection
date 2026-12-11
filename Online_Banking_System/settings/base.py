@@ -14,7 +14,7 @@ CARD_ENCRYPTION_KEY = os.getenv("CARD_ENCRYPTION_KEY")
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
 CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()]
 
-AUTH_USER_MODEL = 'accounts.Account'
+AUTH_USER_MODEL = 'accounts.User'
 
 INSTITUTION_DEFAULTS = {
     "name": os.getenv("BANK_NAME", "Demo Bank"),

@@ -3,13 +3,21 @@ from decimal import Decimal
 
 import pytest
 
-from accounts.models import Account
+from accounts.models import User
 from bank.ledger import TransactionType as T
-from bank.models import Transaction
+from bank.models import BankAccount, Transaction
 from bank.services.history import to_row
 
-ALICE = Account(username="alice", first_name="Alice", last_name="Doe")
-BOB = Account(username="bob")
+
+def account(number, *holders) -> BankAccount:
+    """An unsaved account with its holders already 'prefetched'."""
+    bank_account = BankAccount(number=number)
+    bank_account._prefetched_objects_cache = {"holders": list(holders)}
+    return bank_account
+
+
+ALICE = account("010000000001", User(username="alice", first_name="Alice", last_name="Doe"))
+BOB = account("010000000002", User(username="bob"))
 
 
 def txn(txn_type, recipient=None):

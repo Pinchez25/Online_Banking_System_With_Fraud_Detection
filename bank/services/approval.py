@@ -9,10 +9,9 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from accounts.models import Account
 from accounts.policies import ensure_not_own
 from bank.ledger import REQUESTABLE_TYPES, TransactionType
-from bank.models import Transaction
+from bank.models import BankAccount, Transaction
 
 logger = logging.getLogger(__name__)
 
@@ -49,10 +48,10 @@ def _validate_transaction_amount(amount):
         raise ValueError(_("Transaction amount must be greater than zero."))
 
 
-def lock_accounts(*account_ids) -> list[Account]:
+def lock_accounts(*account_ids) -> list[BankAccount]:
     """Lock accounts in primary-key order, so payments between the same accounts in
     opposite directions cannot deadlock. Returns them in the order given."""
-    locked = {a.pk: a for a in Account.objects.select_for_update().filter(pk__in=account_ids).order_by("pk")}
+    locked = {a.pk: a for a in BankAccount.objects.select_for_update().filter(pk__in=account_ids).order_by("pk")}
     try:
         return [locked[account_id] for account_id in account_ids]
     except KeyError:
@@ -67,7 +66,7 @@ def _reject_transaction(transaction_instance, message):
 
 
 def _assert_not_self_approval(transaction_instance, approved_by):
-    ensure_not_own(approved_by, transaction_instance.account_id, transaction_instance.recipient_id,
+    ensure_not_own(approved_by, accounts=(transaction_instance.account_id, transaction_instance.recipient_id),
                    subject="transactions")
 
 
@@ -133,11 +132,11 @@ def approve_transaction(transaction_instance, approved_by=None):
                     _("The account does not have enough funds to complete this transfer."),
                 )
             else:
-                account.bank_balances -= transaction_instance.amount
-                recipient.bank_balances += transaction_instance.amount
+                account.balance -= transaction_instance.amount
+                recipient.balance += transaction_instance.amount
 
-                account.save(update_fields=["bank_balances"])
-                recipient.save(update_fields=["bank_balances"])
+                account.save(update_fields=["balance"])
+                recipient.save(update_fields=["balance"])
 
         elif (
                 transaction_instance.type == TransactionType.WITHDRAWAL
@@ -149,12 +148,12 @@ def approve_transaction(transaction_instance, approved_by=None):
             )
 
         elif transaction_instance.type == TransactionType.DEPOSIT:
-            account.bank_balances += transaction_instance.amount
-            account.save(update_fields=["bank_balances"])
+            account.balance += transaction_instance.amount
+            account.save(update_fields=["balance"])
 
         elif transaction_instance.type == TransactionType.WITHDRAWAL:
-            account.bank_balances -= transaction_instance.amount
-            account.save(update_fields=["bank_balances"])
+            account.balance -= transaction_instance.amount
+            account.save(update_fields=["balance"])
 
         if rejection_error is None:
             transaction_instance.status = Transaction.Status.APPROVED

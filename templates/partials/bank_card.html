@@ -36,7 +36,7 @@ revealable adds the eye toggle that shows the full details after the password (c
     <div class="bank-card__foot">
         <div>
             <span class="bank-card__label">{% translate "Card holder" %}</span>
-            <span class="bank-card__value">{{ card.account.get_full_name|default:card.account.username }}</span>
+            <span class="bank-card__value">{{ card.holder.get_full_name|default:card.holder.username }}</span>
         </div>
         <div>
             <span class="bank-card__label">{% translate "Expires" %}</span>
@@ -44,7 +44,7 @@ revealable adds the eye toggle that shows the full details after the password (c
         </div>
     </div>
     <div class="bank-card__account">
-        <span>{% translate "Account" %} {{ card.account.account_number }}</span>
+        <span>{% translate "Account" %} {{ card.account.number }}</span>
         <span class="bank-card__type">{% translate "Debit" %}</span>
     </div>
     {% if revealable %}<span class="bank-card__timer" data-card-timer hidden></span>{% endif %}

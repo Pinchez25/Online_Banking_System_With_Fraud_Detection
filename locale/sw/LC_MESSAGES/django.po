@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Django Online Banking System\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 14:40+0300\n"
+"POT-Creation-Date: 2026-12-11 15:21+0300\n"
 "PO-Revision-Date: 2026-12-06 21:49+0300\n"
 "Last-Translator: \n"
 "Language-Team: Kiswahili\n"
@@ -26,282 +26,223 @@ msgid "Kiswahili"
 msgstr "Kiswahili"
 
 #: accounts/admin.py:35
-#, python-format
-msgid ""
-"%(held)s of this balance is held for a reversal request, so it cannot go "
-"below that."
-msgstr ""
-"%(held)s za salio hili zimezuiliwa kwa ombi la ubatilishaji, kwa hivyo "
-"haliwezi kushuka chini ya hapo."
+msgid "Bank accounts"
+msgstr "Akaunti za benki"
 
-#: accounts/admin.py:67
+#: accounts/admin.py:64
 msgid "Personal info"
 msgstr "Taarifa binafsi"
 
-#: accounts/admin.py:68
-msgid "Banking"
-msgstr "Huduma za benki"
+#: accounts/admin.py:65
+msgid "Standing"
+msgstr "Hali"
 
-#: accounts/admin.py:70
+#: accounts/admin.py:66
 msgid "Permissions"
 msgstr "Ruhusa"
 
-#: accounts/admin.py:74
+#: accounts/admin.py:70
 msgid "Important dates"
 msgstr "Tarehe muhimu"
 
-#: accounts/admin.py:80 accounts/models.py:66 bank/admin.py:150
-#: bank/admin.py:316 bank/admin.py:380 bank/forms.py:65 bank/models.py:85
-#: bank/models.py:250 bank/models.py:390 fraud/admin.py:100 loans/admin.py:53
-#: loans/models.py:31 templates/bank/cards.html:25
-#: templates/bank/transactions.html:47 templates/loans/loans.html:57
-#: templates/partials/transaction_history.html:22
+#: accounts/admin.py:76 accounts/models.py:27 bank/admin.py:162
+#: bank/admin.py:328 bank/admin.py:392 bank/admin.py:459 bank/forms.py:69
+#: bank/models.py:46 bank/models.py:182 bank/models.py:347 bank/models.py:489
+#: fraud/admin.py:100 loans/admin.py:53 loans/models.py:31
+#: templates/bank/cards.html:25 templates/bank/transactions.html:48
+#: templates/loans/loans.html:58 templates/partials/transaction_history.html:22
 msgid "Status"
 msgstr "Hali"
 
-#: accounts/admin.py:85 accounts/models.py:70
+#: accounts/admin.py:81 accounts/models.py:28
 msgid "Blocked"
 msgstr "Imezuiwa"
 
-#: accounts/admin.py:87 accounts/models.py:73
+#: accounts/admin.py:83 accounts/models.py:32
 msgid "Deactivated"
 msgstr "Imesitishwa"
 
-#: accounts/admin.py:99
+#: accounts/admin.py:95
 msgid "Approve & open"
 msgstr "Idhinisha na ufungue"
 
-#: accounts/admin.py:104 bank/admin.py:204 loans/admin.py:75
+#: accounts/admin.py:100 bank/admin.py:216 loans/admin.py:75
 msgid "Reject"
 msgstr "Kataa"
 
-#: accounts/admin.py:109
-msgid "Deactivate selected accounts"
-msgstr "Sitisha akaunti zilizochaguliwa"
+#: accounts/admin.py:105
+msgid "Deactivate selected customers"
+msgstr "Zima wateja waliochaguliwa"
+
+#: accounts/admin.py:112
+#, python-format
+msgid "%d customer was deactivated."
+msgid_plural "%d customers were deactivated."
+msgstr[0] "Mteja %d amezimwa."
+msgstr[1] "Wateja %d wamezimwa."
 
 #: accounts/admin.py:116
-#, python-format
-msgid "%d account was deactivated."
-msgid_plural "%d accounts were deactivated."
-msgstr[0] "Akaunti %d imesitishwa."
-msgstr[1] "Akaunti %d zimesitishwa."
+msgid "Unblock selected customers"
+msgstr "Ondoa kizuizi kwa wateja waliochaguliwa"
 
 #: accounts/admin.py:120
-msgid "Unblock selected accounts"
-msgstr "Ondoa zuio kwenye akaunti zilizochaguliwa"
-
-#: accounts/admin.py:124
 #, python-format
-msgid "%d account was unblocked."
-msgid_plural "%d accounts were unblocked."
-msgstr[0] "Zuio limeondolewa kwenye akaunti %d."
-msgstr[1] "Zuio limeondolewa kwenye akaunti %d."
+msgid "%d customer was unblocked."
+msgid_plural "%d customers were unblocked."
+msgstr[0] "Mteja %d ameondolewa kizuizi."
+msgstr[1] "Wateja %d wameondolewa kizuizi."
 
-#: accounts/forms.py:63 templates/profile.html:47
+#: accounts/forms.py:57 templates/profile.html:47
 msgid "Postal code"
 msgstr "Msimbo wa posta"
 
-#: accounts/forms.py:83
+#: accounts/forms.py:77
 msgid "Confirm your password"
 msgstr "Thibitisha nenosiri lako"
 
-#: accounts/forms.py:87
+#: accounts/forms.py:81
 msgid "I understand my account will be deactivated"
 msgstr "Ninaelewa kuwa akaunti yangu itasitishwa"
 
-#: accounts/forms.py:96
+#: accounts/forms.py:90
 msgid "The password you entered is incorrect."
 msgstr "Nenosiri uliloingiza si sahihi."
 
-#: accounts/forms.py:102
+#: accounts/forms.py:96
 msgid ""
 "Repay your loan, or withdraw your loan application, before closing your "
 "account."
 msgstr "Lipa mkopo wako au uondoe ombi la mkopo kabla ya kufunga akaunti yako."
 
-#: accounts/forms.py:109 accounts/models.py:45 accounts/models.py:173
+#: accounts/forms.py:103 accounts/models.py:19 accounts/models.py:114
 #: templates/accounts/password_reset_form.html:18
 #: templates/accounts/register.html:32 templates/settings.html:113
 msgid "Email"
 msgstr "Barua pepe"
 
-#: accounts/models.py:10
-msgid "Individual"
-msgstr "Mtu binafsi"
-
-#: accounts/models.py:11
-msgid "Business"
-msgstr "Biashara"
-
-#: accounts/models.py:12
-msgid "Joint"
-msgstr "Pamoja"
-
-#: accounts/models.py:13
-msgid "Power of Attorney"
-msgstr "Wakala wa kisheria"
-
-#: accounts/models.py:17
-msgid "Checking"
-msgstr "Akaunti ya hundi"
-
-#: accounts/models.py:18
-msgid "Savings"
-msgstr "Akiba"
-
-#: accounts/models.py:19
-msgid "Certificate of Deposit"
-msgstr "Cheti cha amana"
-
-#: accounts/models.py:20
-msgid "Money Market"
-msgstr "Soko la fedha"
-
-#: accounts/models.py:26 templates/partials/summary_cards.html:36
+#: accounts/models.py:14 templates/partials/summary_cards.html:36
 msgid "Application under review"
 msgstr "Ombi linakaguliwa"
 
-#: accounts/models.py:27 bank/models.py:379 fraud/admin.py:102
-#: fraud/models.py:20 loans/models.py:16
+#: accounts/models.py:15 bank/models.py:37 bank/models.py:476
+#: fraud/admin.py:102 fraud/models.py:20 loans/models.py:16
 msgid "Active"
 msgstr "Inatumika"
 
-#: accounts/models.py:28
+#: accounts/models.py:16
 msgid "Application rejected"
 msgstr "Ombi limekataliwa"
 
-#: accounts/models.py:32
-msgid "Type of Account"
-msgstr "Aina ya akaunti"
-
-#: accounts/models.py:38
-msgid "User Type"
-msgstr "Aina ya mtumiaji"
-
-#: accounts/models.py:47 templates/partials/summary_cards.html:42
+#: accounts/models.py:21 templates/partials/summary_cards.html:42
 msgid "National ID"
 msgstr "Kitambulisho cha taifa"
 
-#: accounts/models.py:51
+#: accounts/models.py:25
 msgid "Invalid National ID"
 msgstr "Nambari ya kitambulisho cha taifa si sahihi"
 
-#: accounts/models.py:54
-msgid "Balance"
-msgstr "Salio"
+#: accounts/models.py:29
+msgid "Pauses money leaving every account this customer holds."
+msgstr "Husimamisha pesa kutoka kwenye kila akaunti anayomiliki mteja huyu."
 
-#: accounts/models.py:60 bank/admin.py:52 bank/admin.py:153
-msgid "On hold"
-msgstr "Imesimamishwa"
-
-#: accounts/models.py:67 bank/forms.py:56
-#: templates/partials/summary_cards.html:20
-msgid "Account number"
-msgstr "Nambari ya akaunti"
-
-#: accounts/models.py:69
-msgid "Opened"
-msgstr "Ilifunguliwa"
-
-#: accounts/models.py:72
+#: accounts/models.py:31
 msgid "The only session allowed to stay signed in."
 msgstr "Kipindi pekee kinachoruhusiwa kubaki kimeingia."
 
-#: accounts/models.py:80 templates/partials/summary_cards.html:22
-msgid "account"
-msgstr "akaunti"
+#: accounts/models.py:39
+msgid "customer"
+msgstr "mteja"
 
-#: accounts/models.py:81
-msgid "accounts"
-msgstr "akaunti"
+#: accounts/models.py:40
+msgid "customers"
+msgstr "wateja"
 
-#: accounts/models.py:123 bank/models.py:64 bank/models.py:384
-#: bank/models.py:425 fraud/admin.py:45 loans/models.py:23
-#: templates/partials/bank_card.html:47 templates/partials/sidebar.html:32
-msgid "Account"
-msgstr "Akaunti"
+#: accounts/models.py:64 accounts/templatetags/account_tags.py:25
+#: bank/models.py:95 bank/models.py:525
+msgid "Customer"
+msgstr "Mteja"
 
-#: accounts/models.py:125
+#: accounts/models.py:66
 msgid "First Name"
 msgstr "Jina la kwanza"
 
-#: accounts/models.py:126
+#: accounts/models.py:67
 msgid "Last Name"
 msgstr "Jina la mwisho"
 
-#: accounts/models.py:128
+#: accounts/models.py:69
 msgid "Image"
 msgstr "Picha"
 
-#: accounts/models.py:134 accounts/models.py:172
+#: accounts/models.py:75 accounts/models.py:113
 msgid "Phone Number"
 msgstr "Nambari ya simu"
 
-#: accounts/models.py:135
+#: accounts/models.py:76
 msgid "Address"
 msgstr "Anwani"
 
-#: accounts/models.py:136
+#: accounts/models.py:77
 msgid "City"
 msgstr "Jiji"
 
-#: accounts/models.py:137
+#: accounts/models.py:78
 msgid "Postal Code"
 msgstr "Msimbo wa posta"
 
-#: accounts/models.py:138 accounts/models.py:174
+#: accounts/models.py:79 accounts/models.py:115
 msgid "Created"
 msgstr "Imeundwa"
 
-#: accounts/models.py:139 accounts/models.py:175
+#: accounts/models.py:80 accounts/models.py:116
 msgid "Updated"
 msgstr "Imesasishwa"
 
-#: accounts/models.py:149
+#: accounts/models.py:90
 msgid "profile"
 msgstr "wasifu"
 
-#: accounts/models.py:150
+#: accounts/models.py:91
 msgid "profiles"
 msgstr "wasifu"
 
-#: accounts/models.py:156
+#: accounts/models.py:97
 msgid "Parent"
 msgstr "Mzazi"
 
-#: accounts/models.py:157
+#: accounts/models.py:98
 msgid "Spouse"
 msgstr "Mwenzi"
 
-#: accounts/models.py:158
+#: accounts/models.py:99
 msgid "Child"
 msgstr "Mtoto"
 
-#: accounts/models.py:159
+#: accounts/models.py:100
 msgid "Sibling"
 msgstr "Ndugu"
 
-#: accounts/models.py:160 bank/models.py:236
+#: accounts/models.py:101 bank/models.py:333
 msgid "Other"
 msgstr "Nyingine"
 
-#: accounts/models.py:168 templates/profile.html:4 templates/settings.html:17
+#: accounts/models.py:109 templates/profile.html:4 templates/settings.html:17
 msgid "Profile"
 msgstr "Wasifu"
 
-#: accounts/models.py:170
+#: accounts/models.py:111
 msgid "Full Name"
 msgstr "Jina kamili"
 
-#: accounts/models.py:171
+#: accounts/models.py:112
 msgid "Relationship"
 msgstr "Uhusiano"
 
-#: accounts/models.py:178 accounts/models.py:179
+#: accounts/models.py:119 accounts/models.py:120
 msgid "next of kin"
 msgstr "ndugu wa karibu"
 
-#: accounts/policies.py:18
+#: accounts/policies.py:25
 #, python-format
 msgid ""
 "You can't approve your own %(subject)s; another staff member must. For "
@@ -310,6 +251,10 @@ msgstr ""
 "Huwezi kuidhinisha %(subject)s yako mwenyewe; mfanyakazi mwingine lazima "
 "aidhinishe. Kwa majaribio ya mtumiaji mmoja wakati wa maendeleo (DEBUG "
 "imewashwa), weka ALLOW_SELF_APPROVAL=true."
+
+#: accounts/templatetags/account_tags.py:25
+msgid "Staff"
+msgstr "Mfanyakazi"
 
 #: accounts/validators.py:17
 msgid "Enter a valid card number."
@@ -348,105 +293,109 @@ msgstr "Akaunti yako imesitishwa."
 msgid "Your password has been changed."
 msgstr "Nenosiri lako limebadilishwa."
 
-#: bank/admin.py:48
+#: bank/admin.py:59
 msgid "fraud hold"
 msgstr "zuio la ulaghai"
 
-#: bank/admin.py:52
+#: bank/admin.py:63 bank/admin.py:165 bank/models.py:45
+msgid "On hold"
+msgstr "Imesimamishwa"
+
+#: bank/admin.py:63
 msgid "Not on hold"
 msgstr "Haijasimamishwa"
 
-#: bank/admin.py:63 bank/models.py:251
+#: bank/admin.py:74 bank/models.py:348
 msgid "Reason"
 msgstr "Sababu"
 
-#: bank/admin.py:65 bank/forms.py:92 bank/models.py:252
+#: bank/admin.py:76 bank/forms.py:96 bank/models.py:349
 msgid "Details"
 msgstr "Maelezo"
 
-#: bank/admin.py:66
+#: bank/admin.py:77
 msgid "Recorded on the case and shown to the customer."
 msgstr "Huhifadhiwa kwenye kesi na kuonyeshwa kwa mteja."
 
-#: bank/admin.py:70
+#: bank/admin.py:81
 msgid "Reason for the decision"
 msgstr "Sababu ya uamuzi"
 
-#: bank/admin.py:71
+#: bank/admin.py:82
 msgid "Shown to both customers."
 msgstr "Huonyeshwa kwa wateja wote wawili."
 
-#: bank/admin.py:84
+#: bank/admin.py:95
 msgid "You do not have permission to approve transactions."
 msgstr "Huna ruhusa ya kuidhinisha miamala."
 
-#: bank/admin.py:89
+#: bank/admin.py:100
 #, python-format
 msgid "%d transaction was successfully approved."
 msgid_plural "%d transactions were successfully approved."
 msgstr[0] "Muamala %d umeidhinishwa."
 msgstr[1] "Miamala %d imeidhinishwa."
 
-#: bank/admin.py:94
+#: bank/admin.py:105
 msgid "No pending transactions were selected for approval."
 msgstr "Hakuna miamala inayosubiri iliyoichaguliwa kuidhinishwa."
 
-#: bank/admin.py:98
+#: bank/admin.py:109
 msgid "You do not have permission to reject transactions."
 msgstr "Huna ruhusa ya kukataa miamala."
 
-#: bank/admin.py:103
+#: bank/admin.py:114
 #, python-format
 msgid "%d transaction was rejected."
 msgid_plural "%d transactions were rejected."
 msgstr[0] "Muamala %d umekataliwa."
 msgstr[1] "Miamala %d imekataliwa."
 
-#: bank/admin.py:105
+#: bank/admin.py:116
 msgid "No pending transactions were selected for rejection."
 msgstr "Hakuna miamala inayosubiri iliyoichaguliwa kukataliwa."
 
-#: bank/admin.py:117 bank/models.py:336
+#: bank/admin.py:128 bank/models.py:433
 msgid "Level"
 msgstr "Kiwango"
 
-#: bank/admin.py:155 bank/models.py:226
+#: bank/admin.py:167 bank/models.py:323
 msgid "Reversed"
 msgstr "Umebatilishwa"
 
-#: bank/admin.py:158
+#: bank/admin.py:170
 msgid "Correction"
 msgstr "Marekebisho"
 
-#: bank/admin.py:168
+#: bank/admin.py:180
 msgid "Risk"
 msgstr "Hatari"
 
-#: bank/admin.py:175
+#: bank/admin.py:187
 msgid "Fraud assessment"
 msgstr "Tathmini ya ulaghai"
 
-#: bank/admin.py:191
+#: bank/admin.py:203
 msgid "Approve selected transactions"
 msgstr "Idhinisha miamala iliyochaguliwa"
 
-#: bank/admin.py:195
+#: bank/admin.py:207
 msgid "Reject selected transactions"
 msgstr "Kataa miamala iliyochaguliwa"
 
-#: bank/admin.py:199
+#: bank/admin.py:211
 msgid "Approve"
 msgstr "Idhinisha"
 
-#: bank/admin.py:209 bank/admin.py:333 bank/admin.py:338
+#: bank/admin.py:221 bank/admin.py:345 bank/admin.py:350
 msgid "Reverse"
 msgstr "Batili"
 
-#: bank/admin.py:211
+#: bank/admin.py:223
 msgid "Reverse this transaction"
 msgstr "Batili muamala huu"
 
-#: bank/admin.py:212
+#: bank/admin.py:224
 msgid ""
 "Opens a reversal case and holds the money on the account that would give it "
 "back. A transfer's recipient is asked to agree first; anything else, or a "
@@ -456,172 +405,195 @@ msgstr ""
 "itakayozirudisha. Mpokeaji wa uhamisho huulizwa akubali kwanza; mengine "
 "yote, au pingamizi, huamuliwa na mfanyakazi mwingine."
 
-#: bank/admin.py:216
+#: bank/admin.py:228
 msgid "Open case"
 msgstr "Fungua kesi"
 
-#: bank/admin.py:259
+#: bank/admin.py:271
 msgid "queue"
 msgstr "foleni"
 
-#: bank/admin.py:263
+#: bank/admin.py:275
 msgid "Needs a decision"
 msgstr "Inahitaji uamuzi"
 
-#: bank/admin.py:263
+#: bank/admin.py:275
 msgid "Past its deadline"
 msgstr "Imepita muda wake"
 
-#: bank/admin.py:289
+#: bank/admin.py:301
 msgid "Hold"
 msgstr "Uzuiaji"
 
-#: bank/admin.py:290 bank/models.py:72 bank/models.py:325 bank/models.py:444
+#: bank/admin.py:302 bank/models.py:169 bank/models.py:422 bank/models.py:544
 msgid "Recipient"
 msgstr "Mpokeaji"
 
-#: bank/admin.py:291 bank/models.py:267 fraud/admin.py:53 fraud/models.py:52
+#: bank/admin.py:303 bank/models.py:364 fraud/admin.py:53 fraud/models.py:52
 msgid "Decision"
 msgstr "Uamuzi"
 
-#: bank/admin.py:306 bank/forms.py:27 bank/models.py:80 loans/models.py:24
+#: bank/admin.py:318 bank/forms.py:29 bank/models.py:177 loans/models.py:24
 msgid "Amount"
 msgstr "Kiasi"
 
-#: bank/admin.py:310
+#: bank/admin.py:322
 msgid "Deadline"
 msgstr "Mwisho wa muda"
 
-#: bank/admin.py:319
+#: bank/admin.py:331
 msgid "overdue"
 msgstr "imechelewa"
 
-#: bank/admin.py:329
+#: bank/admin.py:341
 msgid "reversed"
 msgstr "imebatilishwa"
 
-#: bank/admin.py:329
+#: bank/admin.py:341
 msgid "declined"
 msgstr "imekataliwa"
 
-#: bank/admin.py:335
+#: bank/admin.py:347
 msgid "Rule for the reversal"
 msgstr "Amua kubatilisha"
 
-#: bank/admin.py:336
+#: bank/admin.py:348
 msgid "Takes the money back, using the hold first, and returns it."
 msgstr "Huchukua pesa, kuanzia kiasi kilichozuiliwa, na kuzirudisha."
 
-#: bank/admin.py:343 bank/admin.py:348
+#: bank/admin.py:355 bank/admin.py:360
 msgid "Decline"
 msgstr "Kataa"
 
-#: bank/admin.py:345
+#: bank/admin.py:357
 msgid "Rule against the reversal"
 msgstr "Amua kutobatilisha"
 
-#: bank/admin.py:346
+#: bank/admin.py:358
 msgid "Closes the case and releases the held money to the account holder."
 msgstr "Hufunga kesi na kuachilia pesa zilizozuiliwa kwa mwenye akaunti."
 
-#: bank/admin.py:362
+#: bank/admin.py:374
 msgid "Requests to view card details"
 msgstr "Maombi ya kuona maelezo ya kadi"
 
-#: bank/forms.py:19
+#: bank/admin.py:422
+#, python-format
+msgid ""
+"%(held)s of this balance is held for a reversal request, so it cannot go "
+"below that."
+msgstr ""
+"%(held)s za salio hili zimezuiliwa kwa ombi la ubatilishaji, kwa hivyo "
+"haliwezi kushuka chini ya hapo."
+
+#: bank/admin.py:455 bank/models.py:49
+msgid "Holders"
+msgstr "Wamiliki"
+
+#: bank/forms.py:20
 msgid "This form has expired. Reload the page and try again."
 msgstr "Fomu hii imepitwa na muda. Pakia upya ukurasa na ujaribu tena."
 
-#: bank/forms.py:29 templates/partials/modals/money_modal.html:32
+#: bank/forms.py:27 bank/models.py:93 bank/models.py:161 bank/models.py:481
+#: fraud/admin.py:45 loans/models.py:23 templates/partials/bank_card.html:47
+#: templates/partials/sidebar.html:32
+msgid "Account"
+msgstr "Akaunti"
+
+#: bank/forms.py:31 templates/partials/modals/money_modal.html:44
 msgid "0.00"
 msgstr "0.00"
 
-#: bank/forms.py:39 templates/partials/modals/money_modal.html:26
+#: bank/forms.py:43 templates/partials/modals/money_modal.html:38
 msgid "e.g. 012345678901"
 msgstr "mf. 012345678901"
 
-#: bank/forms.py:44 templates/partials/modals/money_modal.html:25
+#: bank/forms.py:48 templates/partials/modals/money_modal.html:37
 msgid "Recipient account number"
 msgstr "Nambari ya akaunti ya mpokeaji"
 
-#: bank/forms.py:45 templates/partials/modals/money_modal.html:38
+#: bank/forms.py:49 templates/partials/modals/money_modal.html:50
 msgid "Save as a beneficiary"
 msgstr "Hifadhi kama mnufaika"
 
-#: bank/forms.py:57 bank/models.py:445
+#: bank/forms.py:60 bank/models.py:42 templates/partials/summary_cards.html:20
+msgid "Account number"
+msgstr "Nambari ya akaunti"
+
+#: bank/forms.py:61 bank/models.py:545
 msgid "Nickname"
 msgstr "Jina la utani"
 
-#: bank/forms.py:58
+#: bank/forms.py:62
 msgid "e.g. Mum, Landlord"
 msgstr "mf. Mama, mwenye nyumba"
 
-#: bank/forms.py:62 bank/forms.py:63 bank/models.py:246
-#: templates/bank/transactions.html:44
+#: bank/forms.py:66 bank/forms.py:67 bank/models.py:343
+#: templates/bank/transactions.html:45
 #: templates/partials/transaction_history.html:19
 msgid "Reference"
 msgstr "Rejeleo"
 
-#: bank/forms.py:64 templates/bank/transactions.html:45
+#: bank/forms.py:68 bank/models.py:43 templates/bank/transactions.html:46
 #: templates/partials/transaction_history.html:20
 msgid "Type"
 msgstr "Aina"
 
-#: bank/forms.py:64
+#: bank/forms.py:68
 msgid "All types"
 msgstr "Aina zote"
 
-#: bank/forms.py:66
+#: bank/forms.py:70
 msgid "All statuses"
 msgstr "Hali zote"
 
-#: bank/forms.py:67
+#: bank/forms.py:71
 msgid "From"
 msgstr "Kuanzia"
 
-#: bank/forms.py:68
+#: bank/forms.py:72
 msgid "To"
 msgstr "Hadi"
 
-#: bank/forms.py:73
+#: bank/forms.py:77
 msgid "The start date must be before the end date."
 msgstr "Tarehe ya kuanza lazima iwe kabla ya tarehe ya mwisho."
 
-#: bank/forms.py:89
+#: bank/forms.py:93
 msgid "Payment"
 msgstr "Malipo"
 
-#: bank/forms.py:90
+#: bank/forms.py:94
 msgid "Choose a transfer"
 msgstr "Chagua uhamisho"
 
-#: bank/forms.py:91
+#: bank/forms.py:95
 msgid "What went wrong?"
 msgstr "Kosa lilikuwa nini?"
 
-#: bank/forms.py:94
+#: bank/forms.py:98
 msgid "e.g. I typed the account number wrong; it was meant for my landlord."
 msgstr ""
 "k.m. Niliandika nambari ya akaunti vibaya; zilikuwa za mwenye nyumba wangu."
 
-#: bank/forms.py:102 templates/bank/reversals.html:47
+#: bank/forms.py:107 templates/bank/reversals.html:48
 msgid "Return the money"
 msgstr "Rudisha pesa"
 
-#: bank/forms.py:102 templates/bank/reversals.html:48
+#: bank/forms.py:107 templates/bank/reversals.html:49
 msgid "Dispute"
 msgstr "Pinga"
 
-#: bank/forms.py:103
+#: bank/forms.py:108
 msgid "Why should you keep it?"
 msgstr "Kwa nini uzibaki nazo?"
 
-#: bank/forms.py:109 bank/services/reversals.py:240
+#: bank/forms.py:114 bank/services/reversals.py:245
 msgid "Tell the bank why you are keeping the money."
 msgstr "Ieleze benki kwa nini unabaki na pesa."
 
 #: bank/ledger.py:10 templates/partials/modals/_all_modals.html:4
-#: templates/partials/quick_actions.html:9
+#: templates/partials/quick_actions.html:10
 msgid "Deposit"
 msgstr "Amana"
 
@@ -642,380 +614,440 @@ msgid "Loan repayment"
 msgstr "Ulipo wa mkopo"
 
 #: bank/models.py:33
+msgid "Savings"
+msgstr "Akiba"
+
+#: bank/models.py:34
+msgid "Current"
+msgstr "Akaunti ya sasa"
+
+#: bank/models.py:38
+msgid "Frozen by the bank"
+msgstr "Imesimamishwa na benki"
+
+#: bank/models.py:39
+msgid "Closed"
+msgstr "Imefungwa"
+
+#: bank/models.py:44 templates/partials/summary_cards.html:6
+msgid "Balance"
+msgstr "Salio"
+
+#: bank/models.py:47
+msgid "Opened"
+msgstr "Ilifunguliwa"
+
+#: bank/models.py:54
+msgid "bank account"
+msgstr "akaunti ya benki"
+
+#: bank/models.py:55
+msgid "bank accounts"
+msgstr "akaunti za benki"
+
+#: bank/models.py:89
+msgid "Primary holder"
+msgstr "Mmiliki mkuu"
+
+#: bank/models.py:90
+msgid "Joint holder"
+msgstr "Mmiliki mwenza"
+
+#: bank/models.py:96
+msgid "Role"
+msgstr "Jukumu"
+
+#: bank/models.py:97
+msgid "Added"
+msgstr "Aliongezwa"
+
+#: bank/models.py:100
+msgid "account holder"
+msgstr "mmiliki wa akaunti"
+
+#: bank/models.py:101
+msgid "account holders"
+msgstr "wamiliki wa akaunti"
+
+#: bank/models.py:130
 msgid "Fraud screening"
 msgstr "Uchunguzi wa ulaghai"
 
-#: bank/models.py:34
+#: bank/models.py:131
 msgid "Pending approval"
 msgstr "Inasubiri kuidhinishwa"
 
-#: bank/models.py:35
+#: bank/models.py:132
 msgid "Approved"
 msgstr "Imeidhinishwa"
 
-#: bank/models.py:36 loans/models.py:17
+#: bank/models.py:133 loans/models.py:17
 msgid "Rejected"
 msgstr "Imekataliwa"
 
-#: bank/models.py:37
+#: bank/models.py:134
 msgid "Failed"
 msgstr "Imeshindwa"
 
-#: bank/models.py:53
+#: bank/models.py:150
 msgid "Transaction ID"
 msgstr "Kitambulisho cha muamala"
 
-#: bank/models.py:75
+#: bank/models.py:172
 msgid "Type of Transaction"
 msgstr "Aina ya muamala"
 
-#: bank/models.py:96
+#: bank/models.py:193
 msgid "Approved by"
 msgstr "Imeidhinishwa na"
 
-#: bank/models.py:101
+#: bank/models.py:198
 msgid "Approved at"
 msgstr "Muda wa kuidhinishwa"
 
-#: bank/models.py:110
+#: bank/models.py:207
 msgid "Reverses"
 msgstr "Unabatili"
 
-#: bank/models.py:113
+#: bank/models.py:210
 msgid "Reversal reason"
 msgstr "Sababu ya ubatilishaji"
 
-#: bank/models.py:119
+#: bank/models.py:216
 msgid "Request key"
 msgstr "Ufunguo wa ombi"
 
-#: bank/models.py:126 templates/bank/transactions.html:42
+#: bank/models.py:223 templates/bank/transactions.html:43
 #: templates/partials/transaction_history.html:17
 msgid "Date"
 msgstr "Tarehe"
 
-#: bank/models.py:130
+#: bank/models.py:227
 msgid "transaction"
 msgstr "muamala"
 
-#: bank/models.py:131
+#: bank/models.py:228
 msgid "transactions"
 msgstr "miamala"
 
-#: bank/models.py:196
+#: bank/models.py:293
 #, python-format
 msgid "A transaction cannot go from %(from_status)s to %(to_status)s."
 msgstr "Muamala hauwezi kubadilika kutoka %(from_status)s hadi %(to_status)s."
 
-#: bank/models.py:207
+#: bank/models.py:304
 msgid "A transfer needs a recipient."
 msgstr "Uhamisho unahitaji mpokeaji."
 
-#: bank/models.py:209
+#: bank/models.py:306
 #, python-format
 msgid "A %(transaction_type)s has no recipient; only transfers do."
 msgstr ""
 "%(transaction_type)s hauna mpokeaji; ni uhamisho pekee ulio na mpokeaji."
 
-#: bank/models.py:224
+#: bank/models.py:321
 msgid "Awaiting recipient"
 msgstr "Inamsubiri mpokeaji"
 
-#: bank/models.py:225
+#: bank/models.py:322
 msgid "Under bank review"
 msgstr "Inakaguliwa na benki"
 
-#: bank/models.py:227
+#: bank/models.py:324
 msgid "Declined"
 msgstr "Imekataliwa"
 
-#: bank/models.py:228 bank/models.py:381
+#: bank/models.py:325 bank/models.py:478
 msgid "Cancelled"
 msgstr "Imeghairiwa"
 
-#: bank/models.py:231
+#: bank/models.py:328
 msgid "Sent to the wrong account"
 msgstr "Zilitumwa kwa akaunti isiyo sahihi"
 
-#: bank/models.py:232
+#: bank/models.py:329
 msgid "Wrong amount sent"
 msgstr "Kiasi kisicho sahihi kilitumwa"
 
-#: bank/models.py:233
+#: bank/models.py:330
 msgid "Paid twice"
 msgstr "Ililipwa mara mbili"
 
-#: bank/models.py:234
+#: bank/models.py:331
 msgid "Fraud or scam"
 msgstr "Ulaghai au utapeli"
 
-#: bank/models.py:235
+#: bank/models.py:332
 msgid "Bank error"
 msgstr "Kosa la benki"
 
-#: bank/models.py:239
+#: bank/models.py:336
 msgid "Agreed to return it"
 msgstr "Alikubali kuzirudisha"
 
-#: bank/models.py:240
+#: bank/models.py:337
 msgid "Disputed"
 msgstr "Imepingwa"
 
-#: bank/models.py:241
+#: bank/models.py:338
 msgid "Did not respond in time"
 msgstr "Hakujibu kwa wakati"
 
-#: bank/models.py:249 fraud/admin.py:57 fraud/models.py:50 loans/models.py:66
+#: bank/models.py:346 fraud/admin.py:57 fraud/models.py:50 loans/models.py:66
 msgid "Transaction"
 msgstr "Muamala"
 
-#: bank/models.py:254
+#: bank/models.py:351
 msgid "Requested by"
 msgstr "Iliombwa na"
 
-#: bank/models.py:255
+#: bank/models.py:352
 msgid "Requested at"
 msgstr "Muda wa ombi"
 
-#: bank/models.py:257
+#: bank/models.py:354
 msgid "Funds held on"
 msgstr "Pesa zimezuiliwa kwenye"
 
-#: bank/models.py:258
+#: bank/models.py:355
 msgid "Amount held"
 msgstr "Kiasi kilichozuiliwa"
 
-#: bank/models.py:259
+#: bank/models.py:356
 msgid "Recipient must respond by"
 msgstr "Mpokeaji ajibu kabla ya"
 
-#: bank/models.py:260
+#: bank/models.py:357
 msgid "Recipient's response"
 msgstr "Jibu la mpokeaji"
 
-#: bank/models.py:261
+#: bank/models.py:358
 msgid "Recipient's explanation"
 msgstr "Maelezo ya mpokeaji"
 
-#: bank/models.py:262
+#: bank/models.py:359
 msgid "Responded at"
 msgstr "Muda wa kujibu"
 
-#: bank/models.py:263
+#: bank/models.py:360
 msgid "Bank to decide by"
 msgstr "Benki iamue kabla ya"
 
-#: bank/models.py:265 loans/models.py:35
+#: bank/models.py:362 loans/models.py:35
 msgid "Decided by"
 msgstr "Aliyeamua"
 
-#: bank/models.py:266
+#: bank/models.py:363
 msgid "Closed at"
 msgstr "Muda wa kufungwa"
 
-#: bank/models.py:269
+#: bank/models.py:366
 msgid "Reversal posted"
 msgstr "Ubatilishaji uliorekodiwa"
 
-#: bank/models.py:272
+#: bank/models.py:369
 msgid "reversal request"
 msgstr "ombi la ubatilishaji"
 
-#: bank/models.py:273
+#: bank/models.py:370
 msgid "reversal requests"
 msgstr "maombi ya ubatilishaji"
 
-#: bank/models.py:312
+#: bank/models.py:409
 msgid "Alert"
 msgstr "Tahadhari"
 
-#: bank/models.py:313 bank/models.py:350
+#: bank/models.py:410 bank/models.py:447
 msgid "Message"
 msgstr "Ujumbe"
 
-#: bank/models.py:316
+#: bank/models.py:413
 msgid "Information"
 msgstr "Taarifa"
 
-#: bank/models.py:317
+#: bank/models.py:414
 msgid "Success"
 msgstr "Imefaulu"
 
-#: bank/models.py:318
+#: bank/models.py:415
 msgid "Warning"
 msgstr "Onyo"
 
-#: bank/models.py:319
+#: bank/models.py:416
 msgid "Urgent"
 msgstr "Dharura"
 
-#: bank/models.py:330
+#: bank/models.py:427
 msgid "Kind"
 msgstr "Aina"
 
-#: bank/models.py:342
+#: bank/models.py:439
 msgid "Sender"
 msgstr "Mtumaji"
 
-#: bank/models.py:346
+#: bank/models.py:443
 msgid "Title"
 msgstr "Kichwa"
 
-#: bank/models.py:354 bank/models.py:446 events/models.py:15 fraud/models.py:21
+#: bank/models.py:451 bank/models.py:546 events/models.py:15 fraud/models.py:21
 #: fraud/models.py:60 loans/models.py:67
 msgid "Created at"
 msgstr "Muda wa kuundwa"
 
-#: bank/models.py:359
+#: bank/models.py:456
 msgid "Read at"
 msgstr "Muda wa kusomwa"
 
-#: bank/models.py:363
+#: bank/models.py:460
 msgid "notification"
 msgstr "arifa"
 
-#: bank/models.py:364
+#: bank/models.py:461
 msgid "notifications"
 msgstr "arifa"
 
-#: bank/models.py:380
+#: bank/models.py:477
 msgid "Frozen"
 msgstr "Imegandishwa"
 
-#: bank/models.py:385
+#: bank/models.py:483 templates/partials/bank_card.html:38
+msgid "Card holder"
+msgstr "Mwenye kadi"
+
+#: bank/models.py:484
 msgid "Encrypted card number"
 msgstr "Nambari ya kadi iliyosimbwa"
 
-#: bank/models.py:386
+#: bank/models.py:485
 msgid "Card number digest"
 msgstr "Muhtasari wa nambari ya kadi"
 
-#: bank/models.py:387
+#: bank/models.py:486
 msgid "Last four digits"
 msgstr "Tarakimu nne za mwisho"
 
-#: bank/models.py:388
+#: bank/models.py:487
 msgid "Expiry month"
 msgstr "Mwezi wa mwisho wa matumizi"
 
-#: bank/models.py:389
+#: bank/models.py:488
 msgid "Expiry year"
 msgstr "Mwaka wa mwisho wa matumizi"
 
-#: bank/models.py:391
+#: bank/models.py:490
 msgid "Issued at"
 msgstr "Muda wa kutolewa"
 
-#: bank/models.py:394
+#: bank/models.py:493
 msgid "card"
 msgstr "kadi"
 
-#: bank/models.py:395
+#: bank/models.py:494
 msgid "cards"
 msgstr "kadi"
 
-#: bank/models.py:423
+#: bank/models.py:523
 msgid "Card"
 msgstr "Kadi"
 
-#: bank/models.py:426
+#: bank/models.py:526
 msgid "Succeeded"
 msgstr "Imefaulu"
 
-#: bank/models.py:427
+#: bank/models.py:527
 msgid "IP address"
 msgstr "Anwani ya IP"
 
-#: bank/models.py:428
+#: bank/models.py:528
 msgid "At"
 msgstr "Wakati"
 
-#: bank/models.py:431
+#: bank/models.py:531
 msgid "card details access"
 msgstr "ufikiaji wa maelezo ya kadi"
 
-#: bank/models.py:432
+#: bank/models.py:532
 msgid "card details accesses"
 msgstr "ufikiaji wa maelezo ya kadi"
 
-#: bank/models.py:442
+#: bank/models.py:542
 msgid "Owner"
 msgstr "Mmiliki"
 
-#: bank/models.py:447
+#: bank/models.py:547
 msgid "Last used at"
 msgstr "Muda wa matumizi ya mwisho"
 
-#: bank/models.py:450
+#: bank/models.py:550
 msgid "beneficiary"
 msgstr "mnufaika"
 
-#: bank/models.py:451
+#: bank/models.py:551
 msgid "beneficiaries"
 msgstr "wanufaika"
 
-#: bank/services/approval.py:24
+#: bank/services/approval.py:23
 msgid "On hold: an account in this payment is blocked pending a fraud review."
 msgstr ""
 "Imesimamishwa: akaunti moja katika malipo haya imezuiwa ikisubiri ukaguzi wa "
 "ulaghai."
 
-#: bank/services/approval.py:40
+#: bank/services/approval.py:39
 msgid "Transaction amount is required."
 msgstr "Kiasi cha muamala kinahitajika."
 
-#: bank/services/approval.py:46
+#: bank/services/approval.py:45
 msgid "Transaction amount must be finite."
 msgstr "Kiasi cha muamala lazima kiwe nambari halali."
 
-#: bank/services/approval.py:49
+#: bank/services/approval.py:48
 msgid "Transaction amount must be greater than zero."
 msgstr "Kiasi cha muamala lazima kiwe zaidi ya sifuri."
 
-#: bank/services/approval.py:59
+#: bank/services/approval.py:58
 msgid "The account associated with this transaction no longer exists."
 msgstr "Akaunti inayohusishwa na muamala huu haipo tena."
 
-#: bank/services/approval.py:96
+#: bank/services/approval.py:95
 msgid "The transaction no longer exists."
 msgstr "Muamala huu haupo tena."
 
-#: bank/services/approval.py:99
+#: bank/services/approval.py:98
 msgid "Only pending transactions can be approved."
 msgstr "Miamala inayosubiri pekee ndiyo inaweza kuidhinishwa."
 
-#: bank/services/approval.py:103 bank/services/approval.py:183
+#: bank/services/approval.py:102 bank/services/approval.py:182
 msgid "This user is not allowed to approve transactions."
 msgstr "Mtumiaji huyu haruhusiwi kuidhinisha miamala."
 
-#: bank/services/approval.py:110
+#: bank/services/approval.py:109
 #, python-format
 msgid "Unsupported transaction type: %(transaction_type)s"
 msgstr "Aina ya muamala haitumiki: %(transaction_type)s"
 
-#: bank/services/approval.py:119
+#: bank/services/approval.py:118
 msgid "An account cannot transfer funds to itself."
 msgstr "Akaunti haiwezi kuhamisha fedha kwenda yenyewe."
 
-#: bank/services/approval.py:133
+#: bank/services/approval.py:132
 msgid "The account does not have enough funds to complete this transfer."
 msgstr "Akaunti haina fedha za kutosha kukamilisha uhamisho huu."
 
-#: bank/services/approval.py:148
+#: bank/services/approval.py:147
 msgid "The account does not have enough funds to complete this withdrawal."
 msgstr "Akaunti haina fedha za kutosha kukamilisha utoaji huu."
 
-#: bank/services/approval.py:202
+#: bank/services/approval.py:201
 msgid "This user is not allowed to reject transactions."
 msgstr "Mtumiaji huyu haruhusiwi kukataa miamala."
 
-#: bank/services/beneficiaries.py:21
+#: bank/services/beneficiaries.py:17
 msgid "No open account has this account number."
 msgstr "Hakuna akaunti iliyo wazi yenye nambari hii ya akaunti."
 
-#: bank/services/beneficiaries.py:23
-msgid "You cannot pay your own account."
-msgstr "Huwezi kulipa akaunti yako mwenyewe."
+#: bank/services/beneficiaries.py:19
+msgid "This is one of your own accounts."
+msgstr "Hii ni mojawapo ya akaunti zako."
 
 #: bank/services/beneficiaries.py:33
 msgid "This account is already one of your beneficiaries."
@@ -1045,59 +1077,59 @@ msgstr ""
 "Fomu hii tayari ilitumika kwa ombi tofauti. Pakia upya ukurasa na ujaribu "
 "tena."
 
-#: bank/services/onboarding.py:66
+#: bank/services/onboarding.py:73
 #, python-format
 msgid "%(username)s's application has already been decided."
 msgstr "Ombi la %(username)s tayari limeamuliwa."
 
-#: bank/services/reversals.py:61
+#: bank/services/reversals.py:64
 #, python-format
 msgid "Keep it to %(max)d characters."
 msgstr "Usizidi herufi %(max)d."
 
-#: bank/services/reversals.py:67
+#: bank/services/reversals.py:70
 msgid "Only approved transactions can be reversed."
 msgstr "Miamala iliyoidhinishwa pekee ndiyo inaweza kubatilishwa."
 
-#: bank/services/reversals.py:69
+#: bank/services/reversals.py:72
 msgid "A reversal cannot itself be reversed."
 msgstr "Ubatilishaji hauwezi kubatilishwa wenyewe."
 
-#: bank/services/reversals.py:72
+#: bank/services/reversals.py:75
 #, python-format
 msgid "A %(transaction_type)s is corrected from its loan, not reversed."
 msgstr ""
 "%(transaction_type)s hurekebishwa kupitia mkopo wake, si kwa kubatilishwa."
 
-#: bank/services/reversals.py:76 bank/services/reversals.py:181
+#: bank/services/reversals.py:79 bank/services/reversals.py:186
 msgid "This transaction has already been reversed."
 msgstr "Muamala huu tayari umebatilishwa."
 
-#: bank/services/reversals.py:78
+#: bank/services/reversals.py:81
 msgid "A reversal request for this transaction is already open."
 msgstr "Tayari kuna ombi la ubatilishaji la muamala huu."
 
-#: bank/services/reversals.py:100
+#: bank/services/reversals.py:106
 msgid "Explain what happened."
 msgstr "Eleza kilichotokea."
 
-#: bank/services/reversals.py:102
+#: bank/services/reversals.py:108
 msgid "Choose a reason for the reversal."
 msgstr "Chagua sababu ya ubatilishaji."
 
-#: bank/services/reversals.py:106
+#: bank/services/reversals.py:112
 msgid "Only the bank can record a bank error."
 msgstr "Ni benki pekee inayoweza kurekodi kosa la benki."
 
-#: bank/services/reversals.py:109
+#: bank/services/reversals.py:115
 msgid "This user is not allowed to reverse transactions."
 msgstr "Mtumiaji huyu haruhusiwi kubatilisha miamala."
 
-#: bank/services/reversals.py:121
+#: bank/services/reversals.py:127
 msgid "To query a deposit or withdrawal, contact the bank."
 msgstr "Kuuliza kuhusu amana au utoaji, wasiliana na benki."
 
-#: bank/services/reversals.py:125
+#: bank/services/reversals.py:131
 #, python-format
 msgid ""
 "You already have %(count)d reversal requests open. Wait for one to be "
@@ -1106,7 +1138,7 @@ msgstr ""
 "Tayari una maombi %(count)d ya ubatilishaji yaliyo wazi. Subiri moja "
 "litatuliwe kwanza."
 
-#: bank/services/reversals.py:131
+#: bank/services/reversals.py:137
 #, python-format
 msgid ""
 "A reversal must be requested within %(days)d days of the payment. This one "
@@ -1115,45 +1147,45 @@ msgstr ""
 "Ubatilishaji lazima uombwe ndani ya siku %(days)d tangu malipo. Haya "
 "yaliidhinishwa tarehe %(date)s."
 
-#: bank/services/reversals.py:194
+#: bank/services/reversals.py:199
 #, python-format
-msgid "%(username)s has nothing left to return."
-msgstr "%(username)s hana chochote kilichobaki cha kurudisha."
+msgid "Account %(number)s has nothing left to return."
+msgstr "Akaunti %(number)s haina chochote kilichobaki cha kurudisha."
 
-#: bank/services/reversals.py:245
+#: bank/services/reversals.py:250
 msgid "Only the person who received this payment can answer."
 msgstr "Ni aliyepokea malipo haya pekee anayeweza kujibu."
 
-#: bank/services/reversals.py:247
+#: bank/services/reversals.py:252
 msgid "This request is no longer waiting for your answer."
 msgstr "Ombi hili halisubiri tena jibu lako."
 
-#: bank/services/reversals.py:260
+#: bank/services/reversals.py:265
 msgid ""
 "The time to answer has passed, so the bank is now reviewing this request."
 msgstr "Muda wa kujibu umepita, kwa hivyo benki sasa inakagua ombi hili."
 
-#: bank/services/reversals.py:269
+#: bank/services/reversals.py:274
 msgid "Only the person who asked for this reversal can withdraw it."
 msgstr "Ni aliyeomba ubatilishaji huu pekee anayeweza kuuondoa."
 
-#: bank/services/reversals.py:271
+#: bank/services/reversals.py:276
 msgid "This request is already closed."
 msgstr "Ombi hili tayari limefungwa."
 
-#: bank/services/reversals.py:283
+#: bank/services/reversals.py:288
 msgid "Record the reason for the decision."
 msgstr "Andika sababu ya uamuzi."
 
-#: bank/services/reversals.py:285
+#: bank/services/reversals.py:290
 msgid "This user is not allowed to decide reversals."
 msgstr "Mtumiaji huyu haruhusiwi kuamua ubatilishaji."
 
-#: bank/services/reversals.py:291
+#: bank/services/reversals.py:297
 msgid "Only a request under review can be decided."
 msgstr "Ni ombi linalokaguliwa pekee linaloweza kuamuliwa."
 
-#: bank/services/transactions.py:42
+#: bank/services/transactions.py:40
 msgid ""
 "Your account is restricted while we review recent activity, so withdrawals "
 "and transfers are paused. Contact support if you need help."
@@ -1162,24 +1194,20 @@ msgstr ""
 "hivyo utoaji na uhamisho umesitishwa. Wasiliana na huduma kwa wateja ikiwa "
 "unahitaji msaada."
 
-#: bank/services/transactions.py:51
-msgid ""
-"Your account is not open yet. You can transact once your application is "
-"approved."
-msgstr ""
-"Akaunti yako bado haijafunguliwa. Unaweza kufanya miamala baada ya ombi lako "
-"kuidhinishwa."
+#: bank/services/transactions.py:49
+msgid "This account is not open, so it cannot be used for payments."
+msgstr "Akaunti hii haijafunguliwa, kwa hivyo haiwezi kutumika kwa malipo."
 
-#: bank/services/transactions.py:60 loans/services.py:69
+#: bank/services/transactions.py:58 loans/services.py:68
 msgid "Enter a valid amount."
 msgstr "Weka kiasi halali."
 
-#: bank/services/transactions.py:64
+#: bank/services/transactions.py:62
 #, python-format
 msgid "The minimum amount is %(amount)s."
 msgstr "Kiasi cha chini ni %(amount)s."
 
-#: bank/services/transactions.py:68
+#: bank/services/transactions.py:66
 #, python-format
 msgid "The maximum amount is %(amount)s."
 msgstr "Kiasi cha juu ni %(amount)s."
@@ -1189,14 +1217,14 @@ msgid "Choose a recipient."
 msgstr "Chagua mpokeaji."
 
 #: bank/services/transactions.py:80
-msgid "You cannot transfer money to your own account."
-msgstr "Huwezi kuhamisha pesa kwenda kwenye akaunti yako mwenyewe."
+msgid "You cannot transfer money to the account it comes from."
+msgstr "Huwezi kuhamisha pesa kwenda kwenye akaunti inayotoa pesa hizo."
 
-#: bank/services/transactions.py:82
+#: bank/services/transactions.py:83
 msgid "This account cannot receive payments."
 msgstr "Akaunti hii haiwezi kupokea malipo."
 
-#: bank/services/transactions.py:106
+#: bank/services/transactions.py:107
 msgid ""
 "Withdrawals need an active debit card. Unfreeze your card and try again."
 msgstr ""
@@ -1217,12 +1245,17 @@ msgstr ""
 msgid "Insufficient funds. Your balance is %(balance)s."
 msgstr "Fedha hazitoshi. Salio lako ni %(balance)s."
 
-#: bank/views.py:55
+#: bank/views.py:58
 msgid "This is available once your account is open and in good standing."
 msgstr ""
 "Hii itapatikana baada ya akaunti yako kufunguliwa na kuwa katika hali nzuri."
 
-#: bank/views.py:149
+#: bank/views.py:81
+#, python-brace-format
+msgid "Showing {account}."
+msgstr "Inaonyesha {account}."
+
+#: bank/views.py:167
 #, python-brace-format
 msgid ""
 "{title} request {transaction_id} received. It is being screened and will "
@@ -1231,31 +1264,31 @@ msgstr ""
 "Tumepokea ombi la {title} lenye nambari {transaction_id}. Linachunguzwa "
 "kisha litatumwa kuidhinishwa."
 
-#: bank/views.py:157
+#: bank/views.py:175
 #, python-brace-format
 msgid "{title} could not be submitted."
 msgstr "Haikuwezekana kutuma {title}."
 
-#: bank/views.py:299
+#: bank/views.py:322
 #, python-brace-format
 msgid "Card {number} is {status}."
 msgstr "Kadi {number} {status}."
 
-#: bank/views.py:325
+#: bank/views.py:348
 #, python-brace-format
 msgid "{nickname} was added to your beneficiaries."
 msgstr "{nickname} ameongezwa kwenye wanufaika wako."
 
-#: bank/views.py:334
+#: bank/views.py:357
 msgid "Beneficiary removed."
 msgstr "Mnufaika ameondolewa."
 
-#: bank/views.py:360
+#: bank/views.py:385
 msgid "Your account must be open and in good standing to ask for a reversal."
 msgstr ""
 "Akaunti yako lazima iwe wazi na katika hali nzuri ili kuomba ubatilishaji."
 
-#: bank/views.py:369
+#: bank/views.py:394
 #, python-brace-format
 msgid ""
 "Reversal request {reference} sent. The recipient has been asked to return "
@@ -1263,57 +1296,57 @@ msgid ""
 msgstr ""
 "Ombi la ubatilishaji {reference} limetumwa. Mpokeaji ameombwa kurudisha pesa."
 
-#: bank/views.py:394
+#: bank/views.py:422
 msgid "The money has been returned."
 msgstr "Pesa zimerudishwa."
 
-#: bank/views.py:395
+#: bank/views.py:423
 msgid ""
 "Thanks. The bank will review the request; the money stays on hold until then."
 msgstr "Asante. Benki itakagua ombi; pesa zitabaki zimezuiliwa hadi hapo."
 
-#: bank/views.py:407
+#: bank/views.py:435
 msgid "Reversal request withdrawn."
 msgstr "Ombi la ubatilishaji limeondolewa."
 
-#: bank/views.py:425
+#: bank/views.py:453
 msgid "Transaction alerts"
 msgstr "Tahadhari za miamala"
 
-#: bank/views.py:425
+#: bank/views.py:453
 msgid "Get notified for every debit or credit"
 msgstr "Pokea arifa kwa kila utoaji au uwekaji wa fedha"
 
-#: bank/views.py:427
+#: bank/views.py:455
 msgid "Low balance warnings"
 msgstr "Maonyo ya salio dogo"
 
-#: bank/views.py:430
+#: bank/views.py:458
 #, python-brace-format
 msgid "Alert when balance drops below {amount}"
 msgstr "Tuma tahadhari salio linaposhuka chini ya {amount}"
 
-#: bank/views.py:434
+#: bank/views.py:462
 msgid "Marketing emails"
 msgstr "Barua pepe za matangazo"
 
-#: bank/views.py:434
+#: bank/views.py:462
 msgid "Product news, offers and surveys"
 msgstr "Habari za bidhaa, ofa na tafiti"
 
-#: bank/views.py:435
+#: bank/views.py:463
 msgid "SMS notifications"
 msgstr "Arifa za SMS"
 
-#: bank/views.py:435
+#: bank/views.py:463
 msgid "Mirror alerts to your registered phone number"
 msgstr "Tuma nakala za tahadhari kwenye nambari yako ya simu iliyosajiliwa"
 
-#: bank/views.py:437 templates/profile.html:7
+#: bank/views.py:465 templates/profile.html:7
 msgid "N/A"
 msgstr "Haipatikani"
 
-#: bank/views.py:445
+#: bank/views.py:473
 msgid "Your preferences have been saved."
 msgstr "Mapendeleo yako yamehifadhiwa."
 
@@ -1507,8 +1540,8 @@ msgstr "Kiasi ({currency})"
 msgid "e.g. 50000"
 msgstr "mf. 50000"
 
-#: loans/forms.py:16 templates/loans/loans.html:28
-#: templates/loans/loans.html:57
+#: loans/forms.py:16 templates/loans/loans.html:29
+#: templates/loans/loans.html:58
 msgid "Term"
 msgstr "Muda"
 
@@ -1517,7 +1550,7 @@ msgstr "Muda"
 msgid "{months} months"
 msgstr "miezi {months}"
 
-#: loans/forms.py:19 loans/models.py:30 templates/loans/loans.html:57
+#: loans/forms.py:19 loans/models.py:30 templates/loans/loans.html:58
 msgid "Purpose"
 msgstr "Madhumuni"
 
@@ -1529,7 +1562,7 @@ msgstr "mf. ada za shule"
 msgid "Under review"
 msgstr "Inakaguliwa"
 
-#: loans/models.py:18 loans/models.py:29 templates/loans/loans.html:30
+#: loans/models.py:18 loans/models.py:29 templates/loans/loans.html:31
 msgid "Repaid"
 msgstr "Imelipwa"
 
@@ -1541,11 +1574,11 @@ msgstr "Muda (miezi)"
 msgid "Annual interest rate"
 msgstr "Kiwango cha riba ya mwaka"
 
-#: loans/models.py:27 templates/loans/loans.html:27
+#: loans/models.py:27 templates/loans/loans.html:28
 msgid "Monthly instalment"
 msgstr "Malipo ya kila mwezi"
 
-#: loans/models.py:28 templates/loans/loans.html:29
+#: loans/models.py:28 templates/loans/loans.html:30
 msgid "Total repayable"
 msgstr "Jumla ya kulipwa"
 
@@ -1581,60 +1614,58 @@ msgstr "ulipaji wa mkopo"
 msgid "loan repayments"
 msgstr "ulipaji wa mikopo"
 
-#: loans/services.py:71
+#: loans/services.py:70
 msgid "Enter an amount greater than zero."
 msgstr "Weka kiasi kilicho zaidi ya sifuri."
 
-#: loans/services.py:80
+#: loans/services.py:79
 #, python-format
 msgid "Loans range from %(low)s to %(high)s."
 msgstr "Kiasi cha mkopo ni kuanzia %(low)s hadi %(high)s."
 
-#: loans/services.py:82
+#: loans/services.py:81
 msgid "Choose one of the available terms."
 msgstr "Chagua mojawapo ya vipindi vinavyopatikana."
 
-#: loans/services.py:84
-msgid "Your account must be open and in good standing to apply for a loan."
-msgstr "Akaunti yako lazima iwe wazi na katika hali nzuri ili kuomba mkopo."
+#: loans/services.py:83
+msgid "The account must be open and in good standing to apply for a loan."
+msgstr "Akaunti lazima iwe wazi na katika hali nzuri ili kuomba mkopo."
 
-#: loans/services.py:95
+#: loans/services.py:94
 msgid "You already have a loan under review or being repaid."
 msgstr "Tayari una mkopo unaokaguliwa au unaolipwa."
 
-#: loans/services.py:103
+#: loans/services.py:102
 #, python-format
 msgid "Loan #%(loan_id)s is %(status)s."
 msgstr "Mkopo #%(loan_id)s %(status)s."
 
-#: loans/services.py:123
+#: loans/services.py:122
 msgid "The borrower's account is not open or is blocked."
 msgstr "Akaunti ya mkopaji haijafunguliwa au imezuiwa."
 
-#: loans/services.py:162
-msgid "Your account must be open and in good standing to make repayments."
-msgstr ""
-"Akaunti yako lazima iwe wazi na katika hali nzuri ili kufanya malipo ya "
-"mkopo."
+#: loans/services.py:160
+msgid "The account must be open and in good standing to make repayments."
+msgstr "Akaunti lazima iwe wazi na katika hali nzuri ili kulipa mkopo."
 
-#: loans/services.py:165
+#: loans/services.py:163
 msgid "This loan is not being repaid."
 msgstr "Mkopo huu haulipwi."
 
-#: loans/services.py:168
+#: loans/services.py:166
 #, python-format
 msgid "The outstanding balance is %(balance)s."
 msgstr "Salio linalodaiwa ni %(balance)s."
 
-#: loans/views.py:40
+#: loans/views.py:41
 msgid "Your loan application was submitted for review."
 msgstr "Ombi lako la mkopo limetumwa kukaguliwa."
 
-#: loans/views.py:44
+#: loans/views.py:45
 msgid "Loan fully repaid. Thank you!"
 msgstr "Mkopo umelipwa kikamilifu. Asante!"
 
-#: loans/views.py:49
+#: loans/views.py:50
 #, python-brace-format
 msgid "Payment received. Outstanding: {amount}."
 msgstr "Malipo yamepokelewa. Salio linalodaiwa: {amount}."
@@ -1664,7 +1695,7 @@ msgstr ""
 #: templates/accounts/account_confirm_delete.html:33
 #: templates/accounts/password_change_form.html:49
 #: templates/partials/modals/card_details_modal.html:20
-#: templates/partials/modals/money_modal.html:46 templates/profile_form.html:65
+#: templates/partials/modals/money_modal.html:58 templates/profile_form.html:65
 msgid "Cancel"
 msgstr "Ghairi"
 
@@ -1710,7 +1741,7 @@ msgstr "Akaunti yako iliingiwa kwenye kifaa kingine. Tafadhali ingia tena."
 msgid "Username or email"
 msgstr "Jina la mtumiaji au barua pepe"
 
-#: templates/accounts/login.html:33 templates/accounts/register.html:56
+#: templates/accounts/login.html:33 templates/accounts/register.html:50
 #: templates/partials/modals/card_details_modal.html:14
 #: templates/settings.html:49
 msgid "Password"
@@ -1719,7 +1750,7 @@ msgstr "Nenosiri"
 #: templates/accounts/login.html:36
 #: templates/accounts/password_change_form.html:34
 #: templates/accounts/password_reset_confirm.html:24
-#: templates/accounts/register.html:59
+#: templates/accounts/register.html:53
 msgid "Show password"
 msgstr "Onyesha nenosiri"
 
@@ -1896,22 +1927,18 @@ msgid "e.g. 30021147"
 msgstr "mf. 30021147"
 
 #: templates/accounts/register.html:44
-msgid "Account type"
-msgstr "Aina ya akaunti"
-
-#: templates/accounts/register.html:50
 msgid "Username"
 msgstr "Jina la mtumiaji"
 
-#: templates/accounts/register.html:67
+#: templates/accounts/register.html:61
 msgid "Confirm password"
 msgstr "Thibitisha nenosiri"
 
-#: templates/accounts/register.html:74
+#: templates/accounts/register.html:68
 msgid "I agree to the Terms of Service and Privacy Policy"
 msgstr "Ninakubali Masharti ya Huduma na Sera ya Faragha"
 
-#: templates/accounts/register.html:77
+#: templates/accounts/register.html:71
 msgid "Create account"
 msgstr "Fungua akaunti"
 
@@ -1973,7 +2000,7 @@ msgstr "Ongeza mnufaika"
 
 #: templates/bank/beneficiaries.html:62
 #: templates/partials/modals/_all_modals.html:2
-#: templates/partials/quick_actions.html:5
+#: templates/partials/quick_actions.html:6
 msgid "Send money"
 msgstr "Tuma pesa"
 
@@ -2085,12 +2112,12 @@ msgstr "Ukurasa %(page)s kati ya %(pages)s"
 msgid "Next"
 msgstr "Ifuatayo"
 
-#: templates/bank/reversals.html:4 templates/bank/reversals.html:9
+#: templates/bank/reversals.html:4 templates/bank/reversals.html:10
 #: templates/partials/sidebar.html:20
 msgid "Reversals"
 msgstr "Ubatilishaji"
 
-#: templates/bank/reversals.html:10
+#: templates/bank/reversals.html:11
 msgid ""
 "Ask for money sent in error to be returned, and answer requests about money "
 "you received."
@@ -2098,81 +2125,81 @@ msgstr ""
 "Omba pesa ulizotuma kimakosa zirudishwe, na ujibu maombi kuhusu pesa "
 "ulizopokea."
 
-#: templates/bank/reversals.html:16
+#: templates/bank/reversals.html:17
 #, python-format
 msgid "A reversal request needs your answer"
 msgid_plural "%(total)s reversal requests need your answer"
 msgstr[0] "Ombi la ubatilishaji linasubiri jibu lako"
 msgstr[1] "Maombi %(total)s ya ubatilishaji yanasubiri jibu lako"
 
-#: templates/bank/reversals.html:17
+#: templates/bank/reversals.html:18
 msgid ""
 "The money is on hold until you answer. If you don't answer in time, the bank "
 "will decide."
 msgstr "Pesa zimezuiliwa hadi ujibu. Usipojibu kwa wakati, benki itaamua."
 
-#: templates/bank/reversals.html:25
+#: templates/bank/reversals.html:26
 msgid "Waiting for your answer"
 msgstr "Yanasubiri jibu lako"
 
-#: templates/bank/reversals.html:30
+#: templates/bank/reversals.html:31
 #, python-format
 msgid "%(amount)s from %(name)s"
 msgstr "%(amount)s kutoka kwa %(name)s"
 
-#: templates/bank/reversals.html:34
+#: templates/bank/reversals.html:35
 #, python-format
 msgid "Answer by %(deadline)s"
 msgstr "Jibu kabla ya %(deadline)s"
 
-#: templates/bank/reversals.html:37
+#: templates/bank/reversals.html:38
 #, python-format
 msgid "%(amount)s on hold"
 msgstr "%(amount)s zimezuiliwa"
 
-#: templates/bank/reversals.html:43
+#: templates/bank/reversals.html:44
 msgid "If you are keeping the money, tell the bank why"
 msgstr "Ukibaki na pesa, ieleze benki kwa nini"
 
-#: templates/bank/reversals.html:57
+#: templates/bank/reversals.html:58
 msgid "Cases"
 msgstr "Kesi"
 
-#: templates/bank/reversals.html:65
+#: templates/bank/reversals.html:66
 #, python-format
 msgid "%(amount)s sent to %(name)s"
 msgstr "%(amount)s zilizotumwa kwa %(name)s"
 
-#: templates/bank/reversals.html:66
+#: templates/bank/reversals.html:67
 #, python-format
 msgid "%(kind)s of %(amount)s"
 msgstr "%(kind)s ya %(amount)s"
 
-#: templates/bank/reversals.html:67
+#: templates/bank/reversals.html:68
 #, python-format
 msgid "%(amount)s received from %(name)s"
 msgstr "%(amount)s zilizopokelewa kutoka kwa %(name)s"
 
-#: templates/bank/reversals.html:70
+#: templates/bank/reversals.html:71
 msgid "Case"
 msgstr "Kesi"
 
-#: templates/bank/reversals.html:71
+#: templates/bank/reversals.html:72
 msgid "payment"
 msgstr "malipo"
 
-#: templates/bank/reversals.html:79
+#: templates/bank/reversals.html:80
 #, python-format
 msgid ""
 "%(amount)s of your balance is on hold. You have until %(deadline)s to answer."
 msgstr "%(amount)s za salio lako zimezuiliwa. Una hadi %(deadline)s kujibu."
 
-#: templates/bank/reversals.html:81
+#: templates/bank/reversals.html:82
 #, python-format
 msgid "%(amount)s on hold. The recipient has until %(deadline)s to answer."
 msgstr "%(amount)s zimezuiliwa. Mpokeaji ana hadi %(deadline)s kujibu."
 
-#: templates/bank/reversals.html:83
+#: templates/bank/reversals.html:84
 #, python-format
 msgid ""
 "%(amount)s on hold while the bank reviews this. Decision expected by "
@@ -2181,58 +2208,58 @@ msgstr ""
 "%(amount)s zimezuiliwa benki inapokagua hili. Uamuzi unatarajiwa kufikia "
 "%(deadline)s."
 
-#: templates/bank/reversals.html:85
+#: templates/bank/reversals.html:86
 #, python-format
 msgid "%(amount)s returned (ref %(ref)s)."
 msgstr "%(amount)s zimerudishwa (kumb. %(ref)s)."
 
-#: templates/bank/reversals.html:87
+#: templates/bank/reversals.html:88
 msgid "The bank decided not to reverse this payment."
 msgstr "Benki iliamua kutobatilisha malipo haya."
 
-#: templates/bank/reversals.html:89
+#: templates/bank/reversals.html:90
 msgid "Withdrawn by the sender."
 msgstr "Liliondolewa na mtumaji."
 
-#: templates/bank/reversals.html:92
+#: templates/bank/reversals.html:93
 msgid "Recipient:"
 msgstr "Mpokeaji:"
 
-#: templates/bank/reversals.html:93
+#: templates/bank/reversals.html:94
 msgid "Bank:"
 msgstr "Benki:"
 
-#: templates/bank/reversals.html:97
+#: templates/bank/reversals.html:98
 msgid "Withdraw request"
 msgstr "Ondoa ombi"
 
-#: templates/bank/reversals.html:103
+#: templates/bank/reversals.html:104
 msgid "No reversal requests yet."
 msgstr "Bado hakuna maombi ya ubatilishaji."
 
-#: templates/bank/reversals.html:110
+#: templates/bank/reversals.html:111
 msgid "Ask for a transfer back"
 msgstr "Omba uhamisho urudishwe"
 
-#: templates/bank/reversals.html:122
+#: templates/bank/reversals.html:123
 msgid "Send request"
 msgstr "Tuma ombi"
 
-#: templates/bank/reversals.html:125
+#: templates/bank/reversals.html:126
 #, python-format
 msgid "You have no transfers from the last %(days)s days that can be reversed."
 msgstr "Huna uhamisho wa siku %(days)s zilizopita unaoweza kubatilishwa."
 
-#: templates/bank/reversals.html:130
+#: templates/bank/reversals.html:131
 msgid "How reversals work"
 msgstr "Jinsi ubatilishaji unavyofanya kazi"
 
-#: templates/bank/reversals.html:132
+#: templates/bank/reversals.html:133
 #, python-format
 msgid "Ask within %(days)s days of the transfer."
 msgstr "Omba ndani ya siku %(days)s tangu uhamisho."
 
-#: templates/bank/reversals.html:133
+#: templates/bank/reversals.html:134
 msgid ""
 "The amount is held on the recipient's account straight away, so it can't be "
 "spent."
@@ -2240,12 +2267,12 @@ msgstr ""
 "Kiasi huzuiliwa kwenye akaunti ya mpokeaji mara moja, kwa hivyo hakiwezi "
 "kutumika."
 
-#: templates/bank/reversals.html:134
+#: templates/bank/reversals.html:135
 #, python-format
 msgid "The recipient has %(hours)s hours to return it or dispute it."
 msgstr "Mpokeaji ana saa %(hours)s kuzirudisha au kupinga."
 
-#: templates/bank/reversals.html:135
+#: templates/bank/reversals.html:136
 #, python-format
 msgid ""
 "If they dispute it or don't answer, the bank investigates and decides, "
@@ -2254,17 +2281,17 @@ msgstr ""
 "Akipinga au asipojibu, benki huchunguza na kuamua, kwa kawaida ndani ya siku "
 "%(days)s."
 
-#: templates/bank/reversals.html:136
+#: templates/bank/reversals.html:137
 #, python-format
 msgid "You can have up to %(count)s requests open at once."
 msgstr "Unaweza kuwa na hadi maombi %(count)s wazi kwa wakati mmoja."
 
-#: templates/bank/statements.html:4 templates/bank/statements.html:9
+#: templates/bank/statements.html:4 templates/bank/statements.html:10
 #: templates/partials/sidebar.html:29
 msgid "Statements"
 msgstr "Taarifa za akaunti"
 
-#: templates/bank/statements.html:10
+#: templates/bank/statements.html:11
 msgid ""
 "Monthly statements with opening and closing balances. Only completed "
 "transactions are included."
@@ -2272,60 +2299,60 @@ msgstr ""
 "Taarifa za kila mwezi zinazoonyesha salio la mwanzo na la mwisho. Miamala "
 "iliyokamilika pekee ndiyo imejumuishwa."
 
-#: templates/bank/statements.html:21
+#: templates/bank/statements.html:22
 msgid "Month to date"
 msgstr "Mwezi hadi sasa"
 
-#: templates/bank/statements.html:21
+#: templates/bank/statements.html:22
 msgid "Full month"
 msgstr "Mwezi mzima"
 
-#: templates/bank/statements.html:24
+#: templates/bank/statements.html:25
 msgid "Download PDF"
 msgstr "Pakua PDF"
 
-#: templates/bank/statements.html:30
+#: templates/bank/statements.html:31
 msgid "Statements are available once your account is open."
 msgstr "Taarifa zinapatikana baada ya akaunti yako kufunguliwa."
 
-#: templates/bank/transactions.html:4 templates/bank/transactions.html:10
+#: templates/bank/transactions.html:4 templates/bank/transactions.html:11
 #: templates/partials/sidebar.html:14
 msgid "Transactions"
 msgstr "Miamala"
 
-#: templates/bank/transactions.html:7
+#: templates/bank/transactions.html:8
 msgid "No transactions match these filters."
 msgstr "Hakuna miamala inayolingana na vichujio hivi."
 
-#: templates/bank/transactions.html:11
+#: templates/bank/transactions.html:12
 msgid "Everything you've sent, received, deposited and withdrawn."
 msgstr "Kila kitu ulichotuma, kupokea, kuweka na kutoa."
 
-#: templates/bank/transactions.html:23
+#: templates/bank/transactions.html:24
 msgid "Filter transactions"
 msgstr "Chuja miamala"
 
-#: templates/bank/transactions.html:31
+#: templates/bank/transactions.html:32
 msgid "Apply"
 msgstr "Tumia"
 
-#: templates/bank/transactions.html:32
+#: templates/bank/transactions.html:33
 msgid "Clear"
 msgstr "Ondoa vichujio"
 
-#: templates/bank/transactions.html:43
+#: templates/bank/transactions.html:44
 #: templates/partials/transaction_history.html:18
 msgid "Description"
 msgstr "Maelezo"
 
-#: templates/bank/transactions.html:46 templates/loans/loans.html:57
-#: templates/partials/modals/money_modal.html:31
+#: templates/bank/transactions.html:47 templates/loans/loans.html:58
+#: templates/partials/modals/money_modal.html:43
 #: templates/partials/transaction_history.html:21
 #, python-format
 msgid "Amount (%(currency)s)"
 msgstr "Kiasi (%(currency)s)"
 
-#: templates/bank/transactions.html:57
+#: templates/bank/transactions.html:58
 msgid ""
 "Exports include every transaction matching the filters, not just this page."
 msgstr ""
@@ -2337,65 +2364,65 @@ msgstr ""
 msgid "Overview"
 msgstr "Muhtasari"
 
-#: templates/loans/loans.html:4 templates/loans/loans.html:10
+#: templates/loans/loans.html:4 templates/loans/loans.html:11
 #: templates/partials/sidebar.html:26
 msgid "Loans"
 msgstr "Mikopo"
 
-#: templates/loans/loans.html:7
+#: templates/loans/loans.html:8
 msgid "After approval"
 msgstr "Hufunguliwa baada ya kuidhinishwa"
 
-#: templates/loans/loans.html:11
+#: templates/loans/loans.html:12
 #, python-format
 msgid "%(rate)s%% a year, fixed monthly instalments, no early repayment fees."
 msgstr ""
 "%(rate)s%% kwa mwaka, malipo ya kila mwezi yasiyobadilika, bila ada ya "
 "kulipa mapema."
 
-#: templates/loans/loans.html:21
+#: templates/loans/loans.html:22
 #, python-format
 msgid "Loan #%(loan_id)s · %(amount)s"
 msgstr "Mkopo #%(loan_id)s · %(amount)s"
 
-#: templates/loans/loans.html:28 templates/loans/loans.html:65
+#: templates/loans/loans.html:29 templates/loans/loans.html:66
 #, python-format
 msgid "%(months)s months"
 msgstr "miezi %(months)s"
 
-#: templates/loans/loans.html:31
+#: templates/loans/loans.html:32
 msgid "Outstanding"
 msgstr "Kiasi kinachodaiwa"
 
-#: templates/loans/loans.html:32
+#: templates/loans/loans.html:33
 msgid "Next instalment"
 msgstr "Malipo yanayofuata"
 
-#: templates/loans/loans.html:44
+#: templates/loans/loans.html:45
 msgid "Make a repayment"
 msgstr "Fanya malipo ya mkopo"
 
-#: templates/loans/loans.html:53
+#: templates/loans/loans.html:54
 msgid "Loan history"
 msgstr "Historia ya mikopo"
 
-#: templates/loans/loans.html:57
+#: templates/loans/loans.html:58
 msgid "Applied"
 msgstr "Tarehe ya ombi"
 
-#: templates/loans/loans.html:69
+#: templates/loans/loans.html:70
 msgid "You haven't applied for a loan yet."
 msgstr "Bado hujaomba mkopo."
 
-#: templates/loans/loans.html:79
+#: templates/loans/loans.html:80
 msgid "Apply for a loan"
 msgstr "Omba mkopo"
 
-#: templates/loans/loans.html:81
+#: templates/loans/loans.html:82
 msgid "You can apply again once your current loan is repaid."
 msgstr "Unaweza kuomba tena baada ya kulipa mkopo wako wa sasa."
 
-#: templates/loans/loans.html:96
+#: templates/loans/loans.html:97
 msgid "Submit application"
 msgstr "Tuma ombi"
 
@@ -2420,10 +2447,20 @@ msgstr ""
 "ubadilishe nenosiri lako."
 
 #: templates/partials/account_status_banner.html:10
+msgid "This account is frozen."
+msgstr "Akaunti hii imesimamishwa."
+
+#: templates/partials/account_status_banner.html:11
+msgid ""
+"The bank has paused payments in and out of this account. Contact support for "
+"help."
+msgstr "Benki imesimamisha malipo ya kuingia na kutoka kwenye akaunti hii. Wasiliana na huduma kwa wateja kwa usaidizi."
+
+#: templates/partials/account_status_banner.html:15
 msgid "Your application is under review."
 msgstr "Ombi lako linakaguliwa."
 
-#: templates/partials/account_status_banner.html:11
+#: templates/partials/account_status_banner.html:16
 msgid ""
 "We're verifying your details. Once approved you'll get an account number and "
 "a debit card, and you can start transacting."
@@ -2431,13 +2468,17 @@ msgstr ""
 "Tunathibitisha maelezo yako. Baada ya kuidhinishwa utapewa nambari ya "
 "akaunti na kadi ya malipo, kisha unaweza kuanza kufanya miamala."
 
-#: templates/partials/account_status_banner.html:15
+#: templates/partials/account_status_banner.html:20
 msgid "Your application was not approved."
 msgstr "Ombi lako halikuidhinishwa."
 
-#: templates/partials/account_status_banner.html:16
+#: templates/partials/account_status_banner.html:21
 msgid "Check your notifications for details, or contact support."
 msgstr "Angalia arifa zako kwa maelezo zaidi, au wasiliana na usaidizi."
+
+#: templates/partials/account_switcher.html:6
+msgid "Your accounts"
+msgstr "Akaunti zako"
 
 #: templates/partials/bank_card.html:12 templates/partials/bank_card.html:13
 #: templates/partials/modals/card_details_modal.html:8
@@ -2451,10 +2492,6 @@ msgstr "Ficha maelezo ya kadi"
 #: templates/partials/bank_card.html:30
 msgid "Copy card number"
 msgstr "Nakili nambari ya kadi"
-
-#: templates/partials/bank_card.html:38
-msgid "Card holder"
-msgstr "Mwenye kadi"
 
 #: templates/partials/bank_card.html:48
 msgid "Debit"
@@ -2514,7 +2551,7 @@ msgid "Withdraw funds"
 msgstr "Toa pesa"
 
 #: templates/partials/modals/_all_modals.html:6
-#: templates/partials/quick_actions.html:13
+#: templates/partials/quick_actions.html:14
 msgid "Withdraw"
 msgstr "Toa pesa"
 
@@ -2542,11 +2579,19 @@ msgstr ""
 msgid "Show details"
 msgstr "Onyesha maelezo"
 
-#: templates/partials/modals/money_modal.html:41
+#: templates/partials/modals/money_modal.html:25
+msgid "Into account"
+msgstr "Kwenye akaunti"
+
+#: templates/partials/modals/money_modal.html:25
+msgid "From account"
+msgstr "Kutoka akaunti"
+
+#: templates/partials/modals/money_modal.html:53
 msgid "Withdrawals are made against your active debit card."
 msgstr "Utoaji wa pesa hufanywa kwa kutumia kadi yako ya malipo inayotumika."
 
-#: templates/partials/modals/money_modal.html:43
+#: templates/partials/modals/money_modal.html:55
 msgid ""
 "Every request is screened for fraud in real time, then sent for bank "
 "approval."
@@ -2573,7 +2618,7 @@ msgid_plural "Page %(page)s of %(pages)s · %(result_count)s results"
 msgstr[0] "Ukurasa %(page)s kati ya %(pages)s · matokeo %(result_count)s"
 msgstr[1] "Ukurasa %(page)s kati ya %(pages)s · matokeo %(result_count)s"
 
-#: templates/partials/quick_actions.html:2
+#: templates/partials/quick_actions.html:3
 msgid "Quick actions"
 msgstr "Vitendo vya haraka"
 
@@ -2612,10 +2657,6 @@ msgstr "Haijatolewa"
 msgid "Account summary"
 msgstr "Muhtasari wa akaunti"
 
-#: templates/partials/summary_cards.html:6
-msgid "Total balance"
-msgstr "Jumla ya salio"
-
 #: templates/partials/summary_cards.html:9
 #, python-format
 msgid "%(amount)s on hold for a reversal"
@@ -2630,8 +2671,13 @@ msgid "No change this month"
 msgstr "Hakuna mabadiliko mwezi huu"
 
 #: templates/partials/summary_cards.html:15
+#: templates/partials/summary_cards.html:22
 msgid "Opens after approval"
 msgstr "Hufunguliwa baada ya kuidhinishwa"
+
+#: templates/partials/summary_cards.html:22
+msgid "account"
+msgstr "akaunti"
 
 #: templates/partials/summary_cards.html:26
 msgid "Awaiting approval"
@@ -2856,13 +2902,3 @@ msgstr "Ndani ya programu pekee"
 #: templates/settings.html:120
 msgid "Save preferences"
 msgstr "Hifadhi mapendeleo"
-
-#~ msgid "Copied"
-#~ msgstr "Imenakiliwa"
-
-#~ msgid "Hide"
-#~ msgstr "Ficha"
-
-#, python-brace-format
-#~ msgid "Hides in {seconds}s"
-#~ msgstr "Itafichwa baada ya sekunde {seconds}"

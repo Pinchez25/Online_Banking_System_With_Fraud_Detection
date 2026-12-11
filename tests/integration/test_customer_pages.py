@@ -4,7 +4,7 @@ from django.urls import reverse
 from bank.ledger import TransactionType as T
 from bank.models import Notification, Transaction
 from institution.services import get_institution
-from tests.factories import AccountFactory, NotificationFactory, TransactionFactory
+from tests.factories import BankAccountFactory, CustomerFactory, NotificationFactory, TransactionFactory
 
 pytestmark = pytest.mark.django_db
 SIDEBAR = ("bank:transactions", "bank:beneficiaries", "bank:reversals", "bank:cards", "loans:index", "bank:statements")
@@ -28,20 +28,20 @@ def test_fees_page_shows_the_configured_limits(customer_client):
 
 
 def test_dashboard_lists_incoming_transfers_as_credits_without_n_plus_one(client, django_assert_num_queries):
-    sender, recipient = AccountFactory(), AccountFactory()
+    sender, recipient = BankAccountFactory(), BankAccountFactory()
     TransactionFactory(account=sender, recipient=recipient, type=T.TRANSFER, amount=10, status=Transaction.Status.APPROVED)
-    client.force_login(recipient)
+    client.force_login(recipient.primary_holder())
     get_institution()
-    with django_assert_num_queries(14):
+    with django_assert_num_queries(18):
         response = client.get(reverse("bank:dashboard"))
     [row] = response.context["transactions"]
-    assert (row.direction, row.description) == ("credit", f"Transfer from {sender.get_full_name()}")
+    assert (row.direction, row.description) == ("credit", f"Transfer from {sender.primary_holder().get_full_name()}")
 
 
 class TestNotifications:
     @pytest.fixture
     def other(self):
-        return AccountFactory()
+        return CustomerFactory()
 
     def test_dashboard_shows_unread_counts_and_only_own_notifications(self, customer_client, customer, other):
         alert = NotificationFactory(recipient=customer)

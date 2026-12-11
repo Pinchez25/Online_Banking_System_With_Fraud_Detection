@@ -4,6 +4,7 @@
 {% block title %}{% translate "Transactions" %}{% endblock %}
 
 {% block content %}
+{% include "partials/account_switcher.html" %}
 {% translate "No transactions match these filters." as no_matching_transactions %}
 <header class="page-header">
     <div>

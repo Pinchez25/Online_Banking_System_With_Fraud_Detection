@@ -2,30 +2,30 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from accounts.models import Account
-from bank.models import Beneficiary
+from bank.models import BankAccount, Beneficiary
 
 
 class BeneficiaryError(Exception):
     pass
 
 
-def find_payee(account_number: str, *, payer) -> Account:
-    """The open account behind `account_number`, if `payer` may send money to it."""
-    payee = (
-        Account.objects.filter(account_number=account_number.replace(" ", ""), status=Account.Status.ACTIVE)
-        .only("id", "username", "first_name", "last_name", "account_number", "bank_balances", "is_blocked")
-        .first()
-    )
+def find_payee(account_number: str, *, owner=None) -> BankAccount:
+    """The open account behind `account_number`. A beneficiary may not be one of the `owner`'s own accounts."""
+    payee = (BankAccount.objects.open().filter(number=account_number.replace(" ", ""))
+             .only("id", "number", "type", "balance", "status").first())
     if payee is None:
         raise BeneficiaryError(_("No open account has this account number."))
-    if payee.pk == payer.pk:
-        raise BeneficiaryError(_("You cannot pay your own account."))
+    if owner is not None and payee.holdings.filter(customer_id=owner.pk).exists():
+        raise BeneficiaryError(_("This is one of your own accounts."))
     return payee
 
 
+def payee_name(account: BankAccount) -> str:
+    return account.holder_names
+
+
 def add_beneficiary(*, owner, account_number: str, nickname: str) -> Beneficiary:
-    payee = find_payee(account_number, payer=owner)
+    payee = find_payee(account_number, owner=owner)
     try:
         with transaction.atomic():
             return Beneficiary.objects.create(owner=owner, recipient=payee, nickname=nickname.strip())

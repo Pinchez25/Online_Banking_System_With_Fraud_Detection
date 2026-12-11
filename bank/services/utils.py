@@ -26,4 +26,4 @@ def insufficient_funds_message(account) -> str:
     if account.held_balance:
         return _("Insufficient funds. You can spend %(available)s; %(held)s is on hold for a reversal request.") % {
             "available": format_money(account.available_balance), "held": format_money(account.held_balance)}
-    return _("Insufficient funds. Your balance is %(balance)s.") % {"balance": format_money(account.bank_balances)}
+    return _("Insufficient funds. Your balance is %(balance)s.") % {"balance": format_money(account.balance)}

@@ -5,15 +5,15 @@ from django.core import mail
 from django.test import Client
 from django.urls import resolve, reverse
 
-from accounts.models import Account, NextOfKin
+from accounts.models import NextOfKin, User
 from loans.services import apply_for_loan
-from tests.factories import AccountFactory
+from tests.factories import CustomerFactory
 
 pytestmark = pytest.mark.django_db
 
 APPLICATION = {
     "username": "newbie", "first_name": "New", "last_name": "Customer", "email": "new@example.com",
-    "national_id": "31234567", "account_type": "savings", "user_type": "individual",
+    "national_id": "31234567",
     "password1": "S3cure-pass-phrase", "password2": "S3cure-pass-phrase",
 }
 
@@ -41,8 +41,9 @@ def test_urls_resolve_to_their_views(name, view):
 def test_sign_up_is_an_application_that_cannot_transact(client):
     response = client.post(reverse("accounts:register"), APPLICATION)
     assert response["Location"] == reverse("bank:dashboard")
-    applicant = Account.objects.get(email="new@example.com")
-    assert (applicant.status, applicant.account_number, applicant.cards.exists()) == (Account.Status.PENDING, None, False)
+    applicant = User.objects.get(email="new@example.com")
+    assert (applicant.status, applicant.bank_accounts.exists(), applicant.cards.exists()) == (
+        User.Status.PENDING, False, False)
 
     dashboard = client.get(reverse("bank:dashboard")).content.decode()
     assert "Your application is under review." in dashboard
@@ -52,7 +53,7 @@ def test_sign_up_is_an_application_that_cannot_transact(client):
 @pytest.mark.parametrize("missing", ["national_id", "first_name", "last_name"])
 def test_kyc_fields_are_required_to_apply(client, missing):
     client.post(reverse("accounts:register"), {k: v for k, v in APPLICATION.items() if k != missing})
-    assert not Account.objects.filter(email=APPLICATION["email"]).exists()
+    assert not User.objects.filter(email=APPLICATION["email"]).exists()
 
 
 def test_wrong_password_redisplays_the_form(client, customer):
@@ -97,7 +98,7 @@ def test_changing_your_password_keeps_you_signed_in(client, customer, password):
 
 
 def test_a_session_from_before_tracking_is_adopted(customer_client, customer):
-    Account.objects.filter(pk=customer.pk).update(session_key="")
+    User.objects.filter(pk=customer.pk).update(session_key="")
     assert customer_client.get(reverse("bank:dashboard")).status_code == 200
     customer.refresh_from_db()
     assert customer.session_key == customer_client.session.session_key
@@ -105,7 +106,7 @@ def test_a_session_from_before_tracking_is_adopted(customer_client, customer):
 
 @pytest.mark.parametrize("name", ["accounts:profile-detail", "accounts:profile-update"])
 def test_profile_pages_never_show_another_customer(customer_client, name):
-    other = AccountFactory()
+    other = CustomerFactory()
     assert other.email not in customer_client.get(reverse(name)).content.decode()
 
 
@@ -123,7 +124,7 @@ def test_profile_update_saves_details_and_next_of_kin(customer_client, customer)
                  f"next_of_kin-{i}-phone_number": phone, f"next_of_kin-{i}-email": email}
 
     assert customer_client.post(reverse("accounts:profile-update"), form)["Location"] == reverse("accounts:profile-detail")
-    profile = Account.objects.get(pk=customer.pk).profile
+    profile = User.objects.get(pk=customer.pk).profile
     assert profile.postal_code == "00100"
     assert list(profile.next_of_kin.values_list("full_name", flat=True)) == [k[0] for k in kin]
 
@@ -142,7 +143,7 @@ def test_deactivation_needs_the_password_and_keeps_records(customer_client, cust
     NextOfKin.objects.create(profile=customer.profile, full_name="Wanjiku", relationship="parent", phone_number="1")
     url = reverse("accounts:account-deactivate")
     assert customer_client.post(url, {"password": "wrong", "confirm": "on"}).status_code == 200
-    assert Account.objects.get(pk=customer.pk).is_active
+    assert User.objects.get(pk=customer.pk).is_active
 
     assert customer_client.post(url, {"password": password, "confirm": "on"})["Location"] == reverse("accounts:login")
     customer.refresh_from_db()
@@ -150,11 +151,11 @@ def test_deactivation_needs_the_password_and_keeps_records(customer_client, cust
     assert customer.profile.next_of_kin.count() == 1
 
 
-def test_deactivation_is_blocked_by_an_open_loan(customer_client, customer, password):
-    apply_for_loan(account=customer, principal="5000", term_months=6, purpose="x")
+def test_deactivation_is_blocked_by_an_open_loan(customer_client, customer, account, password):
+    apply_for_loan(account=account, principal="5000", term_months=6, purpose="x")
     response = customer_client.post(reverse("accounts:account-deactivate"), {"password": password, "confirm": "on"})
     assert "Repay your loan" in response.content.decode()
-    assert Account.objects.get(pk=customer.pk).is_active
+    assert User.objects.get(pk=customer.pk).is_active
 
 
 def test_password_reset_sends_a_branded_email(client, customer):

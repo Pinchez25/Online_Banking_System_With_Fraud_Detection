@@ -46,14 +46,15 @@ class Command(BaseCommand):
         style = self.style.ERROR if assessment.decision == RiskAssessment.Decision.BLOCK else self.style.WARNING
 
         self.stdout.write(style(f"\n{assessment.get_decision_display().upper()}: transfer {transfer.transaction_id}, "
-                                f"{transfer.amount:,.2f} to {transfer.recipient.username}"))
+                                f"{transfer.amount:,.2f} to account {transfer.recipient.number}"))
         self.stdout.write(f"  Risk score   {assessment.risk_score:.3f}   (block at >= 0.9)")
         self.stdout.write(f"  Model score  {ml}")
         for hit in assessment.reasons:
             self.stdout.write(f"  Rule         {hit['code']}: {hit['detail']}")
         self.stdout.write(f"  Transaction  {transfer.get_status_display()}")
-        self.stdout.write(f"  Victim       {'BLOCKED' if victim.is_blocked else 'not blocked'}")
+        self.stdout.write(f"  Victim       {'BLOCKED' if victim.has_blocked_holder() else 'not blocked'}")
         self.stdout.write(
-            f"\nSee the effect: sign in as {victim.email} / {PASSWORD} (a blocked account stays signed in, read-only), "
-            "or open Fraud > Risk assessments and Customers > Blocked accounts in /admin/."
+            f"\nSee the effect: sign in as {victim.primary_holder().email} / {PASSWORD} (a blocked customer stays signed "
+            "in, read-only), "
+            "or open Fraud > Risk assessments and Customers > Blocked customers in /admin/."
         )

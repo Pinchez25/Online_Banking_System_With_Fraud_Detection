@@ -4,6 +4,7 @@
 {% block title %}{% translate "Reversals" %}{% endblock %}
 
 {% block content %}
+{% include "partials/account_switcher.html" %}
 <header class="page-header">
     <div>
         <h1>{% translate "Reversals" %}</h1>
@@ -27,7 +28,7 @@
             <article class="case">
                 <div class="case__head">
                     <div>
-                        <p class="row-list__title">{% blocktranslate with amount=case.original.amount|money name=case.original.account.get_full_name|default:case.original.account.username %}{{ amount }} from {{ name }}{% endblocktranslate %}</p>
+                        <p class="row-list__title">{% blocktranslate with amount=case.original.amount|money name=case.original.account.holder_names %}{{ amount }} from {{ name }}{% endblocktranslate %}</p>
                         <p class="row-list__meta">
                             <span class="table__mono">{{ case.original.transaction_id }}</span> ·
                             {{ case.get_reason_display }} ·
@@ -61,10 +62,10 @@
                 <div class="case__head">
                     <div>
                         <p class="row-list__title">
-                            {% if txn.account_id == user.pk %}
-                                {% if txn.type == "T" %}{% blocktranslate with amount=txn.amount|money name=txn.recipient.get_full_name|default:txn.recipient.username %}{{ amount }} sent to {{ name }}{% endblocktranslate %}
+                            {% if txn.account_id == current_account.pk %}
+                                {% if txn.type == "T" %}{% blocktranslate with amount=txn.amount|money name=txn.recipient.holder_names %}{{ amount }} sent to {{ name }}{% endblocktranslate %}
                                 {% else %}{% blocktranslate with amount=txn.amount|money kind=txn.get_type_display %}{{ kind }} of {{ amount }}{% endblocktranslate %}{% endif %}
-                            {% else %}{% blocktranslate with amount=txn.amount|money name=txn.account.get_full_name|default:txn.account.username %}{{ amount }} received from {{ name }}{% endblocktranslate %}{% endif %}
+                            {% else %}{% blocktranslate with amount=txn.amount|money name=txn.account.holder_names %}{{ amount }} received from {{ name }}{% endblocktranslate %}{% endif %}
                         </p>
                         <p class="row-list__meta">
                             {% translate "Case" %} <span class="table__mono">{{ case.reference }}</span> ·
@@ -75,7 +76,7 @@
                     <span class="pill pill--{{ case.status }}">{{ case.get_status_display }}</span>
                 </div>
                 <p class="row-list__meta">
-                    {% if case.status == "awaiting" and txn.recipient_id == user.pk %}
+                    {% if case.status == "awaiting" and txn.recipient_id == current_account.pk %}
                         {% blocktranslate with deadline=case.respond_by|date:"j M Y, H:i" amount=case.held_amount|money %}{{ amount }} of your balance is on hold. You have until {{ deadline }} to answer.{% endblocktranslate %}
                     {% elif case.status == "awaiting" %}
                         {% blocktranslate with deadline=case.respond_by|date:"j M Y, H:i" amount=case.held_amount|money %}{{ amount }} on hold. The recipient has until {{ deadline }} to answer.{% endblocktranslate %}

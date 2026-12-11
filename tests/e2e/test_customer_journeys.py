@@ -2,10 +2,10 @@ import re
 
 from playwright.sync_api import expect
 
-from accounts.models import Account
-from bank.models import Transaction
+from accounts.models import User
+from bank.models import BankAccount, Transaction
 from bank.services.onboarding import approve_application
-from tests.factories import PASSWORD, AccountFactory, BeneficiaryFactory
+from tests.factories import PASSWORD, BankAccountFactory, BeneficiaryFactory, account_of
 
 
 def test_an_applicant_waits_for_approval_then_deposits(visit, page):
@@ -14,14 +14,13 @@ def test_an_applicant_waits_for_approval_then_deposits(visit, page):
                          "national_id": "31234567", "username": "amina", "password1": "S3cure-pass-phrase",
                          "password2": "S3cure-pass-phrase"}.items():
         page.fill(f"#id_{field}", value)
-    page.select_option("#id_account_type", "savings")
     page.check("#id_terms")
     page.click("button:has-text('Create account')")
 
     expect(page.get_by_text("Your application is under review.")).to_be_visible()
     expect(page.get_by_role("button", name="Deposit")).to_be_disabled()
 
-    approve_application(Account.objects.get(email="amina@example.com"))
+    approve_application(User.objects.get(email="amina@example.com"))
     page.reload()
     page.get_by_role("button", name="Deposit").click()
     page.locator("#depositModal input[name='amount']").fill("2500")
@@ -32,12 +31,12 @@ def test_an_applicant_waits_for_approval_then_deposits(visit, page):
 
 
 def test_send_money_to_a_saved_beneficiary_then_export_it(sign_in, customer):
-    payee = AccountFactory(first_name="Juma", last_name="Bakari")
+    payee = BankAccountFactory(holder__first_name="Juma", holder__last_name="Bakari")
     BeneficiaryFactory(owner=customer, recipient=payee, nickname="Juma")
     page = sign_in(customer)
 
     page.get_by_role("button", name="Send to Juma").click()
-    expect(page.locator("#sendMoneyModal input[name='recipient']")).to_have_value(payee.account_number)
+    expect(page.locator("#sendMoneyModal input[name='recipient']")).to_have_value(payee.number)
     page.locator("#sendMoneyModal input[name='amount']").fill("1200")
     page.locator("#sendMoneyModal button[type='submit']").click()
     expect(page.get_by_text(re.compile(r"Transfer request \w+ received"))).to_be_visible()
@@ -89,8 +88,22 @@ def test_back_after_signing_out_shows_the_login_page_not_the_account(sign_in, cu
     expect(page.locator(".sidebar")).to_have_count(0)
 
 
+def test_a_customer_with_two_accounts_switches_between_them(sign_in, customer):
+    savings = account_of(customer)
+    current = BankAccountFactory(holder=customer, type=BankAccount.Type.CURRENT, balance="7000", card=False)
+    page = sign_in(customer)
+    expect(page.locator(".topbar__profile")).to_contain_text(savings.number)
+
+    page.locator(".account-strip").get_by_role("button", name=re.compile(current.number)).click()
+    expect(page.locator(".topbar__profile")).to_contain_text(current.number)
+    expect(page.locator(".card--accent .card__figure")).to_contain_text("7,000.00")
+
+    page.get_by_role("button", name="Deposit").click()
+    expect(page.locator("#depositModal select[name='account']")).to_have_value(str(current.pk))
+
+
 def test_a_blocked_customer_can_look_but_not_send(sign_in, customer):
-    Account.objects.filter(pk=customer.pk).update(is_blocked=True)
+    User.objects.filter(pk=customer.pk).update(is_blocked=True)
     page = sign_in(customer)
 
     expect(page.get_by_text("Your account is restricted.")).to_be_visible()
@@ -109,7 +122,7 @@ def test_the_eye_shows_card_details_after_the_password_then_hides_them(settings,
     page = sign_in(customer)
     page.get_by_role("link", name="Cards").click()
     number = page.locator("[data-card-number]")
-    expect(page.locator(".bank-card").get_by_text(customer.account_number)).to_be_visible()
+    expect(page.locator(".bank-card").get_by_text(account_of(customer).number)).to_be_visible()
 
     page.get_by_role("button", name="Show card details").click()
     page.get_by_label("Password").fill("not-my-password")

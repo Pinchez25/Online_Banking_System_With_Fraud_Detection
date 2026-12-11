@@ -27,7 +27,7 @@ class RiskAssessmentAdmin(TransactionApprovalMixin, ModelAdmin):
         "model_version",
     )
     list_filter_submit = True
-    search_fields = ("transaction__transaction_id", "transaction__account__email", "transaction__account__username")
+    search_fields = ("transaction__transaction_id", "transaction__account__number", "transaction__account__holders__email")
     list_select_related = ("transaction__account", "model_version")
     readonly_fields = ("transaction", "decision", "risk_score", "ml_score", "rules_score", "model_version",
                        "reason_list", "features", "created_at")

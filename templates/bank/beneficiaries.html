@@ -21,12 +21,12 @@
                         <span class="beneficiary__avatar">{{ b.nickname|slice:":1"|upper }}</span>
                         <div class="beneficiary__info">
                             <p>{{ b.nickname }}</p>
-                            <small class="table__mono">{{ b.recipient.account_number }}</small>
+                            <small class="table__mono">{{ b.recipient.number }}</small>
                         </div>
                     </div>
                     <div class="row-list__actions">
                         <button type="button" class="btn btn--primary" data-modal-open="sendMoneyModal"
-                                data-recipient="{{ b.recipient.account_number }}">{% translate "Send" %}</button>
+                                data-recipient="{{ b.recipient.number }}">{% translate "Send" %}</button>
                         <form method="post" action="{% url 'bank:beneficiary-delete' b.pk %}">
                             {% csrf_token %}
                             <button class="btn btn--ghost" type="submit" aria-label="{% blocktranslate with nickname=b.nickname %}Remove {{ nickname }}{% endblocktranslate %}">{% translate "Remove" %}</button>

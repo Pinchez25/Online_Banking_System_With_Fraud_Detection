@@ -34,7 +34,7 @@ from .forms import (
     NextOfKinFormSet,
     ProfileUpdateForm,
 )
-from .models import Account, Profile
+from .models import Profile, User
 from .utils import get_login_agent, process_profile_image
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ class AccountRegisterView(CreateView):
     """Signs a customer up. Profile creation is handled by the post_save
     signal in signals.py, not here — see AccountsConfig.ready()."""
 
-    model = Account
+    model = User
     form_class = AccountRegistrationForm
     template_name = "accounts/register.html"
     success_url = reverse_lazy("bank:dashboard")
@@ -52,7 +52,7 @@ class AccountRegisterView(CreateView):
     def form_valid(self, form):
         response = super().form_valid(form)
         login(self.request, self.object)
-        logger.info("Account application received: %s", self.object.pk)
+        logger.info("Customer application received: %s", self.object.pk)
         messages.success(
             self.request,
             _("Application received. We'll verify your details and open your account; "
@@ -68,7 +68,7 @@ class AccountLoginView(LoginView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        logger.info("Account logged in: %s", self.request.user.pk)
+        logger.info("Customer logged in: %s", self.request.user.pk)
         get_login_agent(self.request)
         messages.success(
             self.request,
@@ -86,7 +86,7 @@ class AccountLogoutView(LogoutView):
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated:
-            logger.info("Account logged out: %s", request.user.pk)
+            logger.info("Customer logged out: %s", request.user.pk)
             messages.info(request, _("You have been logged out."))
         return super().dispatch(request, *args, **kwargs)
 
@@ -94,7 +94,7 @@ class AccountLogoutView(LogoutView):
 class AccountProfileDetailView(LoginRequiredMixin, DetailView):
     """Read-only view of the logged-in customer's account and profile, in a single query."""
 
-    model = Account
+    model = User
     template_name = "profile.html"
     context_object_name = "account"
 
@@ -110,9 +110,9 @@ class AccountProfileDetailView(LoginRequiredMixin, DetailView):
 
 
 class AccountUpdateView(LoginRequiredMixin, UpdateView):
-    """Lets a customer edit their own account fields (username, email, account/user type)."""
+    """Lets a customer edit their own sign-in details (username and email)."""
 
-    model = Account
+    model = User
     form_class = AccountUpdateForm
     template_name = "profile_form.html"
     success_url = reverse_lazy("accounts:profile-detail")
@@ -122,7 +122,7 @@ class AccountUpdateView(LoginRequiredMixin, UpdateView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        logger.info("Account %s updated fields: %s", self.object.pk, form.changed_data)
+        logger.info("Customer %s updated fields: %s", self.object.pk, form.changed_data)
         messages.success(self.request, _("Your account details have been updated."))
         return response
 
@@ -189,7 +189,7 @@ class AccountDeactivateView(LoginRequiredMixin, FormView):
     def form_valid(self, form):
         account = self.request.user
         account.deactivate()
-        logger.warning("Account deactivated: %s", account.pk)
+        logger.warning("Customer deactivated: %s", account.pk)
         logout(self.request)
         messages.info(self.request, _("Your account has been deactivated."))
         return super().form_valid(form)

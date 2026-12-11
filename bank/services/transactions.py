@@ -12,10 +12,8 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from accounts.models import Account
 from bank.ledger import OUTGOING_TYPES, TransactionType
-from bank.models import Transaction
-from bank.services.beneficiaries import mark_used
+from bank.models import BankAccount, Transaction
 from bank.services.cards import has_usable_card
 from bank.services.idempotency import RequestKeyReused, earlier_request
 from bank.services.utils import insufficient_funds_message
@@ -48,7 +46,7 @@ class AccountBlockedError(TransactionRequestError):
 class AccountNotOpenError(TransactionRequestError):
     def __init__(self):
         super().__init__(
-            _("Your account is not open yet. You can transact once your application is approved."),
+            _("This account is not open, so it cannot be used for payments."),
             field=None,
         )
 
@@ -70,23 +68,26 @@ def validate_amount(txn_type: str, amount) -> Decimal:
     return amount
 
 
-def request_transaction(*, account, txn_type: str, amount, recipient: Account | None = None,
+def request_transaction(*, account: BankAccount, txn_type: str, amount, recipient: BankAccount | None = None,
                         request_key=None) -> Transaction:
+    """`account` is the bank account the money comes from (or goes into, for a deposit); the caller
+    has already checked that the customer holds it."""
     amount = validate_amount(txn_type, amount)
     if txn_type == TRANSFER:
         if recipient is None:
             raise TransactionRequestError(_("Choose a recipient."), field="recipient")
         if recipient.pk == account.pk:
-            raise TransactionRequestError(_("You cannot transfer money to your own account."), field="recipient")
-        if recipient.status != Account.Status.ACTIVE or recipient.is_blocked:
+            raise TransactionRequestError(_("You cannot transfer money to the account it comes from."),
+                                          field="recipient")
+        if recipient.status != BankAccount.Status.ACTIVE or recipient.has_blocked_holder():
             raise TransactionRequestError(_("This account cannot receive payments."), field="recipient")
     else:
         recipient = None
 
     with transaction.atomic():
         sender = (
-            Account.objects.select_for_update()
-            .only("id", "status", "bank_balances", "held_balance", "is_blocked")
+            BankAccount.objects.select_for_update()
+            .only("id", "status", "balance", "held_balance")
             .get(pk=account.pk)
         )
         try:
@@ -97,9 +98,9 @@ def request_transaction(*, account, txn_type: str, amount, recipient: Account | 
         if earlier:
             logger.info("Repeated request %s returns transaction %s", request_key, earlier.transaction_id)
             return earlier
-        if sender.is_blocked and txn_type in OUTGOING_TYPES:
+        if txn_type in OUTGOING_TYPES and sender.has_blocked_holder():
             raise AccountBlockedError()
-        if sender.status != Account.Status.ACTIVE:
+        if sender.status != BankAccount.Status.ACTIVE:
             raise AccountNotOpenError()
         if txn_type == WITHDRAWAL and not has_usable_card(sender.pk):
             raise TransactionRequestError(
@@ -123,14 +124,12 @@ def request_transaction(*, account, txn_type: str, amount, recipient: Account | 
             type=txn_type,
             amount=float(amount),
             account_id=str(sender.pk),
-            sender_balance=float(sender.bank_balances),
+            sender_balance=float(sender.balance),
             occurred_at=timezone.localtime(txn.date).isoformat() if settings.USE_TZ else txn.date.isoformat(),
             recipient_id=str(recipient.pk) if recipient else None,
-            recipient_balance=float(recipient.bank_balances) if recipient else None,
+            recipient_balance=float(recipient.balance) if recipient else None,
         )
         outbox.enqueue(topics.TRANSACTION_REQUESTED, key=sender.pk, payload=event.to_payload())
-        if recipient:
-            mark_used(owner_id=sender.pk, recipient_id=recipient.pk)
 
     logger.info("Transaction %s (%s) submitted for screening by account %s", txn.transaction_id, txn_type, sender.pk)
     return txn

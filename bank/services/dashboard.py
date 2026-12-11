@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from accounts.models import Account
 from bank.models import Beneficiary, Card
 from bank.services.history import TransactionRow, to_row, transactions_for
 from bank.services.statements import month_summary
@@ -11,8 +10,8 @@ SEND_AGAIN_LIMIT = 5
 SPENDING_COLOURS = ("#2563eb", "#f59e0b", "#10b981")
 
 
-def recent_transactions(user, limit=RECENT_TRANSACTIONS) -> list[TransactionRow]:
-    return [to_row(txn, user.pk) for txn in transactions_for(user.pk)[:limit]]
+def recent_transactions(account, limit=RECENT_TRANSACTIONS) -> list[TransactionRow]:
+    return [to_row(txn, account.pk) for txn in transactions_for(account.pk)[:limit]]
 
 
 def _spending(summary) -> dict:
@@ -27,18 +26,18 @@ def _spending(summary) -> dict:
     }
 
 
-def dashboard_context(user) -> dict:
-    is_open = user.status == Account.Status.ACTIVE
-    summary = month_summary(user) if is_open else None
-    loan = open_loan(user.pk) if is_open else None
+def dashboard_context(user, account) -> dict:
+    """The dashboard for `user`, with figures for their current bank `account` (None before one opens)."""
+    summary = month_summary(account) if account else None
+    loan = open_loan(account.pk) if account else None
     return {
-        "account_open": is_open,
         "summary": summary,
         "loan": loan,
         "loan_due": next_due_date(loan) if loan else None,
-        "transactions": recent_transactions(user),
-        "cards": Card.objects.filter(account_id=user.pk).exclude(status=Card.Status.CANCELLED).select_related("account")[:2],
+        "transactions": recent_transactions(account) if account else [],
+        "cards": Card.objects.filter(holder_id=user.pk).exclude(status=Card.Status.CANCELLED)
+                 .select_related("account", "holder")[:2],
         "beneficiaries": Beneficiary.objects.filter(owner_id=user.pk).select_related("recipient")
-                         .only("nickname", "recipient__account_number")[:SEND_AGAIN_LIMIT],
+                         .only("nickname", "recipient__number")[:SEND_AGAIN_LIMIT],
         "spending": _spending(summary) if summary else None,
     }

@@ -10,9 +10,9 @@ from decimal import Decimal
 
 from django.test.utils import override_settings
 
-from accounts.models import Account
+from accounts.models import User
 from bank.ledger import TransactionType as T
-from bank.models import Transaction
+from bank.models import BankAccount, Transaction
 from bank.services.onboarding import approve_application
 from bank.services.transactions import request_transaction
 from Online_Banking_System.celery import app as celery_app
@@ -22,12 +22,15 @@ class PipelineTimeout(RuntimeError):
     pass
 
 
-def open_account(username: str, *, balance="0", password: str | None = None, **fields) -> Account:
-    account = Account.objects.create_user(
-        username=username, email=f"{username}@example.com", password=password or uuid.uuid4().hex,
-        bank_balances=Decimal(balance), **fields,
+def open_account(username: str, *, balance="0", password: str | None = None, **fields) -> BankAccount:
+    """A new, approved customer and their first bank account, holding `balance`."""
+    customer = User.objects.create_user(
+        username=username, email=f"{username}@example.com", password=password or uuid.uuid4().hex, **fields,
     )
-    return approve_application(account)
+    account = approve_application(customer)
+    account.balance = Decimal(balance)
+    account.save(update_fields=["balance"])
+    return account
 
 
 def await_screening(transactions: Iterable[Transaction], timeout: float) -> float:
@@ -53,26 +56,26 @@ def run_in_process():
         celery_app.conf.task_always_eager, celery_app.conf.task_eager_propagates = previous
 
 
-def account_takeover(victim: Account, mule: Account, *, timeout: float) -> Transaction:
+def account_takeover(victim: BankAccount, mule: BankAccount, *, timeout: float) -> Transaction:
     """The victim's entire balance goes to a new, empty account: PaySim's signature fraud,
     which the trained model scores as fraud."""
-    transfer = request_transaction(account=victim, txn_type=T.TRANSFER, amount=victim.bank_balances, recipient=mule)
+    transfer = request_transaction(account=victim, txn_type=T.TRANSFER, amount=victim.balance, recipient=mule)
     await_screening([transfer], timeout)
     return transfer
 
 
-def mule_cash_out(victim: Account, mule: Account, *, timeout: float) -> Transaction:
+def mule_cash_out(victim: BankAccount, mule: BankAccount, *, timeout: float) -> Transaction:
     """A mule network caught by behavioural rules alone: the mule collects many payments, the
     victim receives funds, makes a burst of small withdrawals, then sends nearly everything to
     the mule. Fires velocity, account drain, pass-through, new-payee and mule fan-in together."""
     fan_in = [request_transaction(account=mule, txn_type=T.DEPOSIT, amount="1000") for _ in range(10)]
     await_screening(fan_in, timeout)
 
-    inflow = [request_transaction(account=victim, txn_type=T.DEPOSIT, amount=victim.bank_balances)]
+    inflow = [request_transaction(account=victim, txn_type=T.DEPOSIT, amount=victim.balance)]
     burst = [request_transaction(account=victim, txn_type=T.WITHDRAWAL, amount="100") for _ in range(5)]
     await_screening(inflow + burst, timeout)
 
-    transfer = request_transaction(account=victim, txn_type=T.TRANSFER, amount=victim.bank_balances * Decimal("0.98"),
+    transfer = request_transaction(account=victim, txn_type=T.TRANSFER, amount=victim.balance * Decimal("0.98"),
                                    recipient=mule)
     await_screening([transfer], timeout)
     return transfer

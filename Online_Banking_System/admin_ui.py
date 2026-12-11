@@ -12,8 +12,8 @@ from django.db.models.functions import TruncDate
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import Account, Profile
-from bank.models import HELD_BY_BLOCK, Beneficiary, Card, Notification, Transaction
+from accounts.models import Profile, User
+from bank.models import BankAccount, Beneficiary, Card, Notification, Transaction, held_by_block
 from events.models import OutboxEvent
 from fraud.models import FraudModelVersion, RiskAssessment
 from institution.services import format_money, institution_name
@@ -38,16 +38,16 @@ def _compute_badge_counts() -> dict[str, int]:
     transactions = Transaction.objects.aggregate(
         awaiting=Count("pk", filter=Q(status=PENDING)),
         in_review=Count("pk", filter=Q(status=PENDING, risk_assessment__decision=RiskAssessment.Decision.REVIEW)),
-        held=Count("pk", filter=Q(HELD_BY_BLOCK, status=PENDING)),
+        held=Count("pk", filter=Q(held_by_block(), status=PENDING)),
     )
-    accounts = Account.objects.aggregate(
+    customers = User.objects.aggregate(
         blocked=Count("pk", filter=Q(is_blocked=True)),
-        applications=Count("pk", filter=Q(status=Account.Status.PENDING, is_staff=False)),
+        applications=Count("pk", filter=Q(status=User.Status.PENDING, is_staff=False)),
     )
     transactions["awaiting"] -= transactions["held"]
     return {
         **transactions,
-        **accounts,
+        **customers,
         "loan_applications": Loan.objects.filter(status=Loan.Status.APPLIED).count(),
         "unpublished": OutboxEvent.objects.filter(published_at__isnull=True).count(),
     }
@@ -110,6 +110,7 @@ def navigation(request) -> list[dict]:
             item("Approval queue", "pending_actions", Transaction, badge="awaiting_badge", **APPROVAL_QUEUE),
             item("On hold", "front_hand", Transaction, badge="held_badge", badge_variant="danger", held="yes"),
             item("All transactions", "receipt_long", Transaction),
+            item("Bank accounts", "account_balance", BankAccount),
             item("Cards", "credit_card", Card),
             item("Beneficiaries", "contacts", Beneficiary),
             item("Notifications", "notifications", Notification),
@@ -126,10 +127,10 @@ def navigation(request) -> list[dict]:
             item("Model versions", "model_training", FraudModelVersion),
         ]),
         ("Customers", [
-            item("Account applications", "how_to_reg", Account, badge="applications_badge", badge_variant="warning",
-                 status__exact=Account.Status.PENDING, is_staff__exact=0),
-            item("Accounts", "person", Account),
-            item("Blocked accounts", "block", Account, badge="blocked_badge", badge_variant="danger", is_blocked__exact=1),
+            item("Customer applications", "how_to_reg", User, badge="applications_badge", badge_variant="warning",
+                 status__exact=User.Status.PENDING, is_staff__exact=0),
+            item("Customers", "person", User),
+            item("Blocked customers", "block", User, badge="blocked_badge", badge_variant="danger", is_blocked__exact=1),
             item("Profiles", "badge", Profile),
             item("Groups", "group", Group),
         ]),
@@ -160,7 +161,7 @@ def _kpis(today_start) -> list[dict]:
         {"title": "Manual review", "value": counts["in_review"],
          "href": _changelist(RiskAssessment, decision__exact="review", transaction__status__exact=PENDING),
          "footer": "Flagged by behavioural rules or the model"},
-        {"title": "Blocked accounts", "value": counts["blocked"], "href": _changelist(Account, is_blocked__exact=1),
+        {"title": "Blocked customers", "value": counts["blocked"], "href": _changelist(User, is_blocked__exact=1),
          "footer": f"{today['blocked']} transactions blocked today ({block_rate:.1%})"},
         {"title": "Approved volume today", "value": f"{format_money(today['volume'] or 0)}",
          "href": _changelist(Transaction, status__exact=Transaction.Status.APPROVED),
@@ -194,7 +195,7 @@ def _review_queue() -> dict:
         RiskAssessment.objects.filter(OPEN_REVIEW)
         .select_related("transaction__account")
         .only("risk_score", "reasons", "created_at", "transaction__transaction_id", "transaction__type",
-              "transaction__amount", "transaction__account__username")
+              "transaction__amount", "transaction__account__number")
         .order_by("-risk_score")[:REVIEW_QUEUE_SIZE]
     )
     return {
@@ -202,7 +203,7 @@ def _review_queue() -> dict:
         "rows": [
             [
                 a.transaction.transaction_id,
-                a.transaction.account.username,
+                a.transaction.account.number,
                 f"{a.transaction.amount:,.2f}",
                 f"{a.risk_score:.2f}",
                 ", ".join(hit["code"].replace("_", " ") for hit in a.reasons) or "model score",

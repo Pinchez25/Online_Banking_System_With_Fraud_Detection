@@ -3,9 +3,9 @@ from django.db import connection
 from django.test import Client
 from django.urls import reverse
 
-from accounts.models import Account
+from accounts.models import User
 from bank.models import Card, CardDetailsAccess, Notification
-from tests.factories import AccountFactory
+from tests.factories import BankAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -63,7 +63,7 @@ def test_attempts_are_limited_per_hour(settings, reveal):
 
 @pytest.mark.parametrize("change", [
     lambda customer, card: Card.objects.filter(pk=card.pk).update(status=Card.Status.FROZEN),
-    lambda customer, card: Account.objects.filter(pk=customer.pk).update(is_blocked=True),
+    lambda customer, card: User.objects.filter(pk=customer.pk).update(is_blocked=True),
 ])
 def test_frozen_cards_and_restricted_accounts_show_nothing(reveal, customer, card, change):
     change(customer, card)
@@ -73,7 +73,7 @@ def test_frozen_cards_and_restricted_accounts_show_nothing(reveal, customer, car
 
 
 def test_another_customers_card_is_not_found(reveal):
-    assert reveal(target=AccountFactory().cards.get()).status_code == 404
+    assert reveal(target=BankAccountFactory().cards.get()).status_code == 404
 
 
 def test_details_need_a_signed_in_post(customer_client, card):

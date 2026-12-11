@@ -1,0 +1,21 @@
+{% comment %}
+The customer's bank accounts; choosing one makes it the account every page works on.
+{% endcomment %}
+{% load i18n money %}
+{% if bank_accounts|length > 1 %}
+<section class="account-strip" aria-label="{% translate 'Your accounts' %}">
+    {% for account in bank_accounts %}
+        <form method="post" action="{% url 'bank:switch-account' %}">
+            {% csrf_token %}
+            <input type="hidden" name="account" value="{{ account.pk }}">
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="account-strip__item{% if account.pk == current_account.pk %} account-strip__item--current{% endif %}"
+                    {% if account.pk == current_account.pk %}aria-current="true"{% endif %}>
+                <span class="account-strip__type">{{ account.get_type_display }}{% if account.status != "active" %} · {{ account.get_status_display }}{% endif %}</span>
+                <span class="account-strip__number">{{ account.number }}</span>
+                <span class="account-strip__balance">{{ account.balance|money }}</span>
+            </button>
+        </form>
+    {% endfor %}
+</section>
+{% endif %}

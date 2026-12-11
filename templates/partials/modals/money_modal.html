@@ -2,7 +2,7 @@
 Usage: {% include "partials/modals/money_modal.html" with kind="send" modal_id="sendMoneyModal" title="Send money" icon="send" cta="Send money" %}
 kind is one of: send, deposit, withdraw
 {% endcomment %}
-{% load i18n request_keys %}
+{% load i18n money request_keys %}
 <div class="modal" id="{{ modal_id }}" role="dialog" aria-modal="true" aria-labelledby="{{ modal_id }}Title" hidden>
     <div class="modal__panel">
         <div class="modal__head">
@@ -20,6 +20,18 @@ kind is one of: send, deposit, withdraw
         {% endif %}
             {% csrf_token %}
             {% request_key_field %}
+            {% if bank_accounts|length > 1 %}
+                <label class="field">
+                    <span>{% if kind == "deposit" %}{% translate "Into account" %}{% else %}{% translate "From account" %}{% endif %}</span>
+                    <select name="account">
+                        {% for account in bank_accounts %}{% if account.status == "active" %}
+                            <option value="{{ account.pk }}"{% if account.pk == current_account.pk %} selected{% endif %}>{{ account }} · {{ account.available_balance|money }}</option>
+                        {% endif %}{% endfor %}
+                    </select>
+                </label>
+            {% else %}
+                <input type="hidden" name="account" value="{{ current_account.pk }}">
+            {% endif %}
             {% if kind == "send" %}
                 <label class="field">
                     <span>{% translate "Recipient account number" %}</span>

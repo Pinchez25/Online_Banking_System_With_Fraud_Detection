@@ -1,8 +1,7 @@
 import pytest
 from django.core.management import CommandError, call_command
 
-from accounts.models import Account
-from bank.models import Notification, Transaction
+from bank.models import BankAccount, Notification, Transaction
 from fraud.models import RiskAssessment
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -25,9 +24,10 @@ def test_a_mule_cash_out_is_blocked_by_behavioural_rules_alone(capsys):
     assert transfer.risk_assessment.decision == RiskAssessment.Decision.BLOCK
     assert transfer.risk_assessment.ml_score is None
     assert rules == {"velocity_burst", "account_drain", "new_payee_large_amount", "pass_through", "mule_fan_in"}
-    assert transfer.status == Transaction.Status.REJECTED and transfer.account.is_blocked
-    assert Notification.objects.filter(recipient=transfer.account, level="danger").exists()
-    assert "BLOCK" in output and transfer.account.email in output
+    victim = transfer.account.primary_holder()
+    assert transfer.status == Transaction.Status.REJECTED and victim.is_blocked
+    assert Notification.objects.filter(recipient=victim, level="danger").exists()
+    assert "BLOCK" in output and victim.email in output
 
 
 def test_an_account_takeover_is_blocked_by_the_model(capsys, active_model):
@@ -37,7 +37,7 @@ def test_an_account_takeover_is_blocked_by_the_model(capsys, active_model):
 
     assert (transfer.risk_assessment.decision, transfer.risk_assessment.model_version) == (
         RiskAssessment.Decision.BLOCK, version)
-    assert transfer.amount == Account.objects.get(pk=transfer.account_id).bank_balances
+    assert transfer.amount == BankAccount.objects.get(pk=transfer.account_id).balance
     assert f"0.950 ({version.version})" in output
 
 

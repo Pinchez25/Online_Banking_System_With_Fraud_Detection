@@ -4,8 +4,9 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from bank.ledger import TransactionType
-from bank.models import ReversalRequest, Transaction
-from bank.services.beneficiaries import BeneficiaryError, find_payee
+from bank.models import BankAccount, ReversalRequest, Transaction
+from bank.services.bank_accounts import accounts_of
+from bank.services.beneficiaries import BeneficiaryError, find_payee, payee_name
 from bank.services.reversals import reversible_transfers
 from institution.services import format_money
 
@@ -23,15 +24,18 @@ class RequestKeyForm(forms.Form):
 class TransactionForm(RequestKeyForm):
     """Shape-only validation; business limits live in bank.services.transactions."""
 
+    account = forms.ModelChoiceField(queryset=BankAccount.objects.none(), label=_("Account"), empty_label=None)
     amount = forms.DecimalField(
         label=_("Amount"),
         max_digits=12, decimal_places=2, min_value=0.01,
         widget=forms.NumberInput(attrs={"placeholder": _("0.00"), "step": "0.01"}),
     )
 
-    def __init__(self, *args, account, **kwargs):
-        self.account = account
+    def __init__(self, *args, user, current=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["account"].queryset = accounts_of(user).open()
+        if current is not None:
+            self.fields["account"].initial = current.pk
 
 
 class AccountNumberField(forms.CharField):
@@ -43,11 +47,11 @@ class AccountNumberField(forms.CharField):
 class SendMoneyForm(TransactionForm):
     recipient = AccountNumberField(label=_("Recipient account number"))
     save_beneficiary = forms.BooleanField(label=_("Save as a beneficiary"), required=False)
-    field_order = ["recipient", "amount", "save_beneficiary"]
+    field_order = ["account", "recipient", "amount", "save_beneficiary"]
 
     def clean_recipient(self):
         try:
-            return find_payee(self.cleaned_data["recipient"], payer=self.account)
+            return find_payee(self.cleaned_data["recipient"])
         except BeneficiaryError as error:
             raise forms.ValidationError(str(error)) from None
 
@@ -81,8 +85,8 @@ class HistoryFilterForm(forms.Form):
 
 class TransferChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, txn):
-        recipient = txn.recipient.get_full_name() or txn.recipient.username
-        return f"{txn.transaction_id} · {format_money(txn.amount)} to {recipient} · {txn.approved_at:%d %b %Y}"
+        return (f"{txn.transaction_id} · {format_money(txn.amount)} to {payee_name(txn.recipient)} · "
+                f"{txn.approved_at:%d %b %Y}")
 
 
 class ReversalRequestForm(forms.Form):
@@ -95,7 +99,8 @@ class ReversalRequestForm(forms.Form):
 
     def __init__(self, *args, account, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["original"].queryset = reversible_transfers(account.pk)
+        if account is not None:
+            self.fields["original"].queryset = reversible_transfers(account.pk)
 
 
 class ReversalResponseForm(forms.Form):

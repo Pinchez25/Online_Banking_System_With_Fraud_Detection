@@ -5,7 +5,7 @@ import pytest
 from django.core.cache import cache
 
 from fraud import handlers, profiles
-from tests.factories import PASSWORD, AccountFactory
+from tests.factories import PASSWORD, CustomerFactory, account_of
 
 LAYERS = ("unit", "integration", "e2e")
 
@@ -39,12 +39,17 @@ def clear_cache():
 
 @pytest.fixture
 def customer(db):
-    return AccountFactory(bank_balances="1000")
+    return CustomerFactory(account__balance="1000")
+
+
+@pytest.fixture
+def account(customer):
+    return account_of(customer)
 
 
 @pytest.fixture
 def staff(db):
-    return AccountFactory(staff=True)
+    return CustomerFactory(staff=True)
 
 
 @pytest.fixture

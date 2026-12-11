@@ -62,12 +62,12 @@ def _net_effect(queryset, account_id) -> Decimal:
 
 def balance_at(account, moment: datetime) -> Decimal:
     later = _approved(account.pk).filter(approved_at__gt=moment)
-    return account.bank_balances - _net_effect(later, account.pk)
+    return account.balance - _net_effect(later, account.pk)
 
 
 def statement_months(account) -> list[tuple[int, int]]:
     """Months from account opening to now, newest first."""
-    start = (account.opened_at or account.date_joined).date()
+    start = account.opened_at.date()
     today = timezone.now().date()
     months, (year, month) = [], (today.year, today.month)
     while (year, month) >= (start.year, start.month):
@@ -120,7 +120,7 @@ def month_summary(account) -> MonthSummary:
         account_id=account.pk, status__in=[Transaction.Status.SCREENING, Transaction.Status.PENDING],
     ).aggregate(count=Count("pk"), total=Coalesce(Sum("amount"), ledger.ZERO))
 
-    opening = account.bank_balances - month["net"]
+    opening = account.balance - month["net"]
     spending = [(TransactionType(code).label, month[code])
                 for code in (TransactionType.WITHDRAWAL, TransactionType.TRANSFER, TransactionType.LOAN_REPAYMENT)]
     return MonthSummary(

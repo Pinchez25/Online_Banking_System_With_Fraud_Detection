@@ -3,23 +3,23 @@
 {% translate "Not provided" as not_provided_label %}
 <section class="cards" aria-label="{% translate 'Account summary' %}">
     <article class="card card--accent">
-        <p class="card__label">{% translate "Total balance" %}</p>
-        <p class="card__figure">{{ user.bank_balances|money }}</p>
-        {% if user.held_balance %}
-            <p class="card__sub"><a href="{% url 'bank:reversals' %}">{% blocktranslate with amount=user.held_balance|money %}{{ amount }} on hold for a reversal{% endblocktranslate %}</a></p>
+        <p class="card__label">{% translate "Balance" %}</p>
+        <p class="card__figure">{{ current_account.balance|default:0|money }}</p>
+        {% if current_account.held_balance %}
+            <p class="card__sub"><a href="{% url 'bank:reversals' %}">{% blocktranslate with amount=current_account.held_balance|money %}{{ amount }} on hold for a reversal{% endblocktranslate %}</a></p>
         {% elif summary.change_percent is not None %}
             <p class="card__sub {% if summary.change_percent >= 0 %}card__sub--up{% else %}card__sub--down{% endif %}">
                 {% if summary.change_percent >= 0 %}▲{% else %}▼{% endif %} {{ summary.change_percent|floatformat:1 }}% {% translate "this month" %}
             </p>
         {% else %}
-            <p class="card__sub">{% if account_open %}{% translate "No change this month" %}{% else %}{% translate "Opens after approval" %}{% endif %}</p>
+            <p class="card__sub">{% if current_account %}{% translate "No change this month" %}{% else %}{% translate "Opens after approval" %}{% endif %}</p>
         {% endif %}
     </article>
 
     <article class="card">
         <p class="card__label">{% translate "Account number" %}</p>
-        <p class="card__figure card__figure--mono">{{ user.account_number|default:pending_label }}</p>
-        <p class="card__sub">{{ user.get_account_type_display }} {% translate "account" %}</p>
+        <p class="card__figure card__figure--mono">{{ current_account.number|default:pending_label }}</p>
+        <p class="card__sub">{% if current_account %}{{ current_account.get_type_display }} {% translate "account" %}{% else %}{% translate "Opens after approval" %}{% endif %}</p>
     </article>
 
     <article class="card">
@@ -41,7 +41,7 @@
     <article class="card">
         <p class="card__label">{% translate "National ID" %}</p>
         <p class="card__figure card__figure--mono">{{ user.national_id|default:not_provided_label }}</p>
-        {% if account_open %}<p class="card__sub card__sub--verified">✓ {% translate "Verified" %}</p>
+        {% if user.status == "active" %}<p class="card__sub card__sub--verified">✓ {% translate "Verified" %}</p>
         {% else %}<p class="card__sub">{% translate "Verification pending" %}</p>{% endif %}
     </article>
 </section>

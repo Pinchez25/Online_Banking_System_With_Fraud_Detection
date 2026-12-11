@@ -6,7 +6,7 @@ from django.db import transaction
 
 from bank.consumers import NotificationConsumer
 from bank.models import Notification
-from tests.factories import AccountFactory, NotificationFactory
+from tests.factories import CustomerFactory, NotificationFactory
 from tests.websocket import WebsocketClient
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -31,7 +31,7 @@ def mark_read(notification_id):
 
 
 def test_notifications_reach_only_their_recipient():
-    recipient, other = AccountFactory(), AccountFactory()
+    recipient, other = CustomerFactory(), CustomerFactory()
 
     async def scenario():
         mine, theirs = socket_for(recipient), socket_for(other)

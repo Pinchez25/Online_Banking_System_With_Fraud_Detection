@@ -1726,3 +1726,40 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .prose h2 { font-size: 16px; margin: 20px 0 6px; }
 .prose h2:first-child { margin-top: 0; }
 .prose p { margin: 0; color: var(--ink-soft); line-height: 1.6; }
+
+.account-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.account-strip form { margin: 0; }
+
+.account-strip__item {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.account-strip__item:hover { border-color: var(--primary); }
+.account-strip__item:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.account-strip__item--current {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.account-strip__type { font-size: 12px; color: var(--muted); }
+.account-strip__number { font-family: var(--font-mono); font-size: 13px; }
+.account-strip__balance { font-family: var(--font-mono); font-size: 16px; font-weight: 600; }
