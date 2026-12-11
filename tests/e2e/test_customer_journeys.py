@@ -7,6 +7,7 @@ from bank.models import BankAccount, Transaction
 from bank.services.account_requests import respond_to_invitation
 from bank.services.onboarding import approve_kyc
 from tests.factories import PASSWORD, BankAccountFactory, BeneficiaryFactory, CustomerFactory, account_of
+from tests.uploads import documents
 
 
 def test_an_applicant_verifies_waits_for_approval_then_deposits(visit, page):
@@ -25,6 +26,9 @@ def test_an_applicant_verifies_waits_for_approval_then_deposits(visit, page):
         page.fill(f"#id_{field}", value)
     page.select_option("#id_source_of_funds", "salary")
     page.select_option("#id_monthly_income", "50k_100k")
+    for field, upload in documents().items():
+        page.set_input_files(f"#id_{field}", files=[{"name": upload.name, "mimeType": upload.content_type,
+                                                     "buffer": upload.read()}])
     page.get_by_label("Current").check()
     page.check("#id_declaration")
     page.get_by_role("button", name="Submit for verification").click()
@@ -32,7 +36,9 @@ def test_an_applicant_verifies_waits_for_approval_then_deposits(visit, page):
     expect(page.get_by_text("We're checking your details.")).to_be_visible()
     expect(page.get_by_role("button", name="Deposit")).to_be_disabled()
 
-    account = approve_kyc(User.objects.get(email="amina@example.com").kyc)
+    kyc = User.objects.get(email="amina@example.com").kyc
+    assert kyc.id_front and kyc.id_back and kyc.selfie
+    account = approve_kyc(kyc)
     assert account.type == BankAccount.Type.CURRENT
     page.reload()
     page.get_by_role("button", name="Deposit").click()

@@ -69,7 +69,7 @@ class Command(BaseCommand):
     def ensure(user: SeedUser) -> bool:
         if User.objects.filter(username=user.username).exists():
             return False
-        profile = {"first_name": user.first_name, "last_name": user.last_name, "password": PASSWORD,
+        profile = {"first_name": user.first_name, "last_name": user.last_name, "password": PASSWORD, "documents": True,
                    "kyc": {"id_number": user.id_number, "kra_pin": f"A{user.id_number}0Z"}}
         if not user.open:
             simulation.sign_up(user.username, **profile)

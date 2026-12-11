@@ -43,6 +43,8 @@ INSTALLED_APPS = [
     'fraud.apps.FraudConfig',
     'loans.apps.LoansConfig',
     'institution.apps.InstitutionConfig',
+    # Last, so it sees every model: deletes a stored file once nothing points at it any more.
+    'django_cleanup.apps.CleanupConfig',
 ]
 
 
@@ -248,17 +250,50 @@ UNFOLD = {
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+
+
+def object_storages(*, endpoint_url: str, access_key: str, secret_key: str) -> dict:
+    """The upload stores: private S3 buckets (RustFS in development) whose files are reached only
+    through signed URLs that expire."""
+    def bucket(name: str, url_seconds: str) -> dict:
+        return {"BACKEND": "storages.backends.s3.S3Storage", "OPTIONS": {
+            "bucket_name": name,
+            "endpoint_url": endpoint_url,
+            "access_key": access_key,
+            "secret_key": secret_key,
+            "region_name": os.getenv("S3_REGION", "us-east-1"),
+            "addressing_style": "path",
+            "signature_version": "s3v4",
+            "default_acl": None,
+            "querystring_auth": True,
+            "querystring_expire": int(url_seconds),
+            "file_overwrite": False,
+            "object_parameters": {"CacheControl": "private, no-store"},
+        }}
+
+    return {
+        "default": bucket(os.getenv("S3_MEDIA_BUCKET", "bank-media"), os.getenv("S3_MEDIA_URL_SECONDS", "900")),
+        "kyc": bucket(os.getenv("S3_KYC_BUCKET", "bank-kyc"), os.getenv("S3_KYC_URL_SECONDS", "120")),
+    }
+
+
+# Uploads (profile photos, KYC documents) live in object storage. Static files stay with WhiteNoise,
+# which serves them from the app with far-future cache headers, so they need no bucket.
 STORAGES = {
-    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    **object_storages(endpoint_url=os.getenv("S3_ENDPOINT_URL", "http://127.0.0.1:9000"),
+                      access_key=os.getenv("S3_ACCESS_KEY_ID", ""), secret_key=os.getenv("S3_SECRET_ACCESS_KEY", "")),
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
+UPLOADS = {
+    "MAX_BYTES": int(os.getenv("UPLOAD_MAX_BYTES", str(5 * 1024 * 1024))),
+}
+DATA_UPLOAD_MAX_MEMORY_SIZE = UPLOADS["MAX_BYTES"] * 4
 WHITENOISE_USE_FINDERS = False
 WHITENOISE_AUTOREFRESH = False
 STATICFILES_DIRS = [
     BASE_DIR / 'static'
 ]
-MEDIA_ROOT = BASE_DIR / 'media'
-MEDIA_URL = 'media/'
 GRAPH_MODELS = {
     'all_applications': True,
     'graph_models': True,

@@ -14,7 +14,11 @@ EMAIL_PORT = int(os.getenv("EMAIL_PORT", "1025"))
 EMAIL_USE_TLS = False
 EMAIL_USE_SSL = False
 STORAGES = {
-    **base.STORAGES,
+    **base.object_storages(
+        endpoint_url=os.getenv("S3_ENDPOINT_URL", "http://127.0.0.1:9000"),
+        access_key=os.getenv("S3_ACCESS_KEY_ID") or os.getenv("RUSTFS_ACCESS_KEY", "rustfs-dev"),
+        secret_key=os.getenv("S3_SECRET_ACCESS_KEY") or os.getenv("RUSTFS_SECRET_KEY", "rustfs-dev-secret"),
+    ),
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
 WHITENOISE_USE_FINDERS = True

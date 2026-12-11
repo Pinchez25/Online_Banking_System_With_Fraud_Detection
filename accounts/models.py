@@ -7,7 +7,9 @@ from django.core.validators import RegexValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django_cleanup import cleanup
 
+from accounts.uploads import kyc_document_path, kyc_storage, profile_photo_path
 from bank.products import AccountType
 
 
@@ -66,13 +68,7 @@ class Profile(models.Model):
     )
     first_name = models.CharField(_("First Name"), max_length=50, blank=True, default="")
     last_name = models.CharField(_("Last Name"), max_length=50, blank=True, default="")
-    profile_image = models.ImageField(
-        _("Image"),
-        null=True,
-        blank=True,
-        upload_to="profile_images",
-        default="default.png",
-    )
+    profile_image = models.FileField(_("Photo"), blank=True, upload_to=profile_photo_path)
     phone_number = models.CharField(_("Phone Number"), max_length=50, null=True, blank=True)
     address = models.CharField(_("Address"), max_length=50, null=True, blank=True)
     city = models.CharField(_("City"), max_length=50, null=True, blank=True)
@@ -135,9 +131,11 @@ def validate_adult(born: date) -> None:
         raise ValidationError(_("You must be at least %(age)d years old to open an account.") % {"age": ADULT_AGE})
 
 
+@cleanup.ignore
 class KYC(models.Model):
     """What a customer tells the bank about themselves before it opens an account (know your customer),
-    and the bank's review of it. Contact details live on the Profile."""
+    and the bank's review of it. Contact details live on the Profile. Its documents are never deleted
+    automatically, not even when replaced: identity records are kept for as long as the law requires."""
 
     class Status(models.TextChoices):
         SUBMITTED = "submitted", _("Under review")
@@ -182,6 +180,9 @@ class KYC(models.Model):
     employer = models.CharField(_("Employer or business"), max_length=100, blank=True)
     source_of_funds = models.CharField(_("Main source of funds"), max_length=12, choices=SourceOfFunds.choices)
     monthly_income = models.CharField(_("Monthly income"), max_length=10, choices=Income.choices)
+    id_front = models.FileField(_("ID document, front"), upload_to=kyc_document_path, storage=kyc_storage, blank=True)
+    id_back = models.FileField(_("ID document, back"), upload_to=kyc_document_path, storage=kyc_storage, blank=True)
+    selfie = models.FileField(_("Photo holding the ID"), upload_to=kyc_document_path, storage=kyc_storage, blank=True)
     is_pep = models.BooleanField(_("Politically exposed person"), default=False, help_text=_(
         "Holds, or recently held, a prominent public office, or is a close family member or associate of someone "
         "who does."))

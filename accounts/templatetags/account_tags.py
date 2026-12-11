@@ -23,4 +23,5 @@ def topbar_user_data(context):
         "full_name": " ".join(name_parts) or username,
         "initials": "".join(name[0].upper() for name in name_parts) or username[:1].upper() or "?",
         "tier": _("Staff") if user.is_staff else _("Customer"),
+        "photo": profile.profile_image.url if profile and profile.profile_image else "",
     }

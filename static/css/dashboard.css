@@ -1796,3 +1796,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .card-request__text h2 { font-size: 15px; }
 .card-request__form .field { flex: 1 1 220px; }
 .card-tile__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.avatar-photo { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.topbar__avatar:has(.avatar-photo), .profile-head__avatar:has(.avatar-photo) { overflow: hidden; padding: 0; }
+.field input[type="file"] { padding: 8px; background: var(--paper); }

@@ -21,6 +21,7 @@ for customers to:
 - Apache Kafka (KRaft) with a transactional outbox
 - Celery (outbox relay, model-training DAG)
 - Django Channels, served by Gunicorn with Uvicorn workers; WhiteNoise for static files
+- RustFS (S3-compatible object storage) through django-storages for uploads
 - Infisical (self-hosted local secrets manager)
 - HTML, CSS, JavaScript
 - scikit-learn (HistGradientBoosting), pandas, PyArrow; trained on PaySim
@@ -31,8 +32,8 @@ for customers to:
   (savings or current), each with its own number, balance, cards and history. An account can have more than
   one holder. Pages and money forms work on the account the customer picks from their accounts strip.
 - Know your customer (KYC): after signing up, a customer submits their ID document, date of birth, KRA PIN,
-  address, occupation, source of funds, income band and politically-exposed status, and picks a savings or
-  current account. Staff approve it with a risk rating (opening that account), ask
+  address, occupation, source of funds, income band and politically-exposed status, uploads their ID
+  document and a photo of themselves holding it, and picks a savings or current account. Staff approve it with a risk rating (opening that account), ask
   for changes, or reject it. Only open accounts can transact; the bank can freeze or close an account.
 - More accounts: verified customers open further personal accounts themselves, up to
   `BANK_ACCOUNTS_MAX_PER_CUSTOMER` (default 5). A joint account needs the invited customer to agree, then a
@@ -57,7 +58,7 @@ for customers to:
 - Back office on Django Unfold (`/admin/`): operations dashboard, approval and manual-review queues with one-click
   approve/reject, model version activation
 - Email-based authentication and password reset support
-- Docker Compose stack: PostgreSQL, Redis, Kafka, Kafka UI and Mailpit
+- Docker Compose stack: PostgreSQL, Redis, Kafka, Kafka UI, Mailpit and RustFS
 
 ## Architecture
 
@@ -174,7 +175,8 @@ infisical secrets set --env=dev \
   EVENT_BUS=kafka KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:9094 \
   BANK_NAME="Demo Bank" BANK_LEGAL_NOTICE="Registered in Kenya." BANK_SUPPORT_EMAIL=support@example.com \
   BANK_SUPPORT_PHONE="+254 20 000 0000" BANK_CURRENCY=KES TIME_ZONE=Africa/Nairobi \
-  ALLOW_SELF_APPROVAL=false
+  ALLOW_SELF_APPROVAL=false \
+  RUSTFS_ACCESS_KEY="bank-$(openssl rand -hex 8)" RUSTFS_SECRET_KEY="$(openssl rand -hex 20)"
 ```
 
 `EVENT_BUS=inline` runs event handlers in-process without Kafka. `BANK_*` values seed the back-office bank
@@ -255,7 +257,7 @@ lowest score with at least 97% precision. Metrics are reported on an untouched, 
 With development settings selected, starting the web server (`gunicorn` or `honcho start`) migrates the database and
 seeds five customers: four verified, with open accounts, balances, a virtual card and beneficiaries (Amina also has
 a current account), and Zawadi, whose KYC waits for review. Juma has invited Wanjiku to a joint account,
-which waits for a staff decision. Run `uv run bank_manage seed_dev_data` to seed manually; it is idempotent. Every
+which waits for a staff decision. Every KYC record carries sample documents. Run `uv run bank_manage seed_dev_data` to seed manually; it is idempotent. Every
 seeded user's password is `Passw0rd!dev` (e.g. `amina@example.com`).
 
 To watch a fraudulent transaction get blocked, run a scenario through the real screening pipeline:
@@ -367,6 +369,45 @@ A posted transaction is never edited. It is undone by a linked reversal, and the
 If the money was spent before the case opened, the reversal recovers what is in the account, and both parties are
 told about the shortfall.
 
+## File Uploads and Object Storage
+
+Uploads go to S3-compatible object storage through
+[django-storages](https://django-storages.readthedocs.io/en/latest/backends/amazon-S3.html). In
+development that is [RustFS](https://docs.rustfs.com/installation/docker/), the `rustfs` service in
+`docker-compose.yml`: the S3 API is on `127.0.0.1:9000` and the web console on
+`http://127.0.0.1:9001`. Static files are not stored there: WhiteNoise serves them from the app with
+long-lived cache headers, which needs no bucket and no extra round trip.
+
+| Bucket | Storage alias | Holds | Signed URLs last |
+| ------ | ------------- | ----- | ---------------- |
+| `bank-media` | `default` | Profile photos | `S3_MEDIA_URL_SECONDS` (default 900) |
+| `bank-kyc` | `kyc` | KYC ID documents and selfies (versioned, so replaced files are kept) | `S3_KYC_URL_SECONDS` (default 120) |
+
+- Both buckets are private. RustFS creates them at start-up from `docker/rustfs/bootstrap/` and blocks
+  every form of public access, so files are reached only through signed URLs that expire.
+- Every uploaded image is decoded and re-encoded, which strips metadata such as location and refuses
+  files that only claim to be images. Profile photos are shrunk to 300 px; documents to 2400 px.
+  PDFs are accepted for ID documents. Uploads are capped at `UPLOAD_MAX_BYTES` (default 5 MB).
+- Stored names are random (`kyc/<customer id>/<random>.jpg`), so they reveal nothing about the file.
+- [django-cleanup](https://github.com/un1t/django-cleanup) deletes a stored file once nothing points at it:
+  when it is replaced or cleared, or its row is deleted. It acts only after the transaction commits, so a
+  rolled-back save keeps the file. KYC documents are exempt (`@cleanup.ignore`): identity records are kept
+  for as long as the law requires, including documents a customer later replaced.
+- Compose and the development settings share the RustFS credentials `RUSTFS_ACCESS_KEY` and
+  `RUSTFS_SECRET_KEY` from Infisical. Without them, both fall back to development-only defaults
+  (`rustfs-dev` / `rustfs-dev-secret`), and RustFS listens only on localhost.
+- Seeding uploads sample KYC documents, so RustFS must be running before the web server starts.
+
+Inspect the buckets with the MinIO client (`mc`); RustFS speaks the same S3 API:
+
+```bash
+infisical secrets-manager run --env=dev -- sh -c \
+  'mc alias set bank http://127.0.0.1:9000 "${RUSTFS_ACCESS_KEY:-rustfs-dev}" "${RUSTFS_SECRET_KEY:-rustfs-dev-secret}"'
+mc ls bank                        # bank-kyc, bank-media
+mc ls --recursive bank/bank-kyc   # uploaded documents
+mc anonymous get bank/bank-kyc    # private
+```
+
 ## Environment Notes
 
 - The app uses `EMAIL_HOST` and `EMAIL_PORT` for password reset messages and notifications.
@@ -378,10 +419,13 @@ told about the shortfall.
 ## Production Considerations
 
 Production processes must use `DJANGO_SETTINGS_MODULE=Online_Banking_System.settings.prod`. That profile requires
-`SECRET_KEY`, `CARD_ENCRYPTION_KEY`, `ALLOWED_HOSTS`, `EMAIL_HOST` and `EMAIL_PORT`, enables secure cookies, HTTPS redirects, and HSTS, and uses
+`SECRET_KEY`, `CARD_ENCRYPTION_KEY`, `ALLOWED_HOSTS`, `EMAIL_HOST`, `EMAIL_PORT`, `S3_ENDPOINT_URL`,
+`S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, enables secure cookies, HTTPS redirects, and HSTS, and uses
 Django's SMTP backend. The TLS proxy must replace `X-Forwarded-Proto` with the external request scheme. Set
 `CSRF_TRUSTED_ORIGINS`, database SSL, Redis, Kafka, and mail provider values for the deployment. Keep `CARD_ENCRYPTION_KEY` in the secret store and never change it without re-encrypting
-stored cards: card numbers cannot be read without it. Keep `USE_TZ`
+stored cards: card numbers cannot be read without it. Create the `bank-media` and `bank-kyc` buckets
+(or set `S3_MEDIA_BUCKET` and `S3_KYC_BUCKET`) with public access blocked; the S3 endpoint must be
+reachable from customers' browsers, because signed URLs point at it. Keep `USE_TZ`
 consistent across environments; changing it for an existing database requires a timestamp data review.
 
 ## License

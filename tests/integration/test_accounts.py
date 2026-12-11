@@ -2,12 +2,17 @@ from unittest.mock import patch
 
 import pytest
 from django.core import mail
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import transaction
 from django.test import Client
 from django.urls import resolve, reverse
+from PIL import Image
 
-from accounts.models import NextOfKin, User
+from accounts.models import NextOfKin, Profile, User
 from loans.services import apply_for_loan
 from tests.factories import CustomerFactory
+from tests.uploads import jpeg
 
 pytestmark = pytest.mark.django_db
 
@@ -128,6 +133,70 @@ def test_profile_update_saves_details_and_next_of_kin(customer_client, customer)
 
     page = customer_client.get(reverse("accounts:profile-detail")).content.decode()
     assert "Amina Wanjiru" in page and "Hi, Amina" in page
+
+
+def profile_form(**extra):
+    return {"first_name": "Amina", "last_name": "Wanjiru", "next_of_kin-TOTAL_FORMS": "0",
+            "next_of_kin-INITIAL_FORMS": "0", "next_of_kin-MIN_NUM_FORMS": "0", "next_of_kin-MAX_NUM_FORMS": "1000",
+            **extra}
+
+
+def upload_photo(client, upload, *, commit):
+    with commit(execute=True):
+        client.post(reverse("accounts:profile-update"), profile_form(profile_image=upload))
+
+
+def test_a_profile_photo_is_shrunk_and_shown(customer_client, customer, django_capture_on_commit_callbacks):
+    upload_photo(customer_client, jpeg(gps=True), commit=django_capture_on_commit_callbacks)
+    photo = Profile.objects.get(user=customer).profile_image
+    assert photo.name.startswith(f"profiles/{customer.pk}/")
+    with Image.open(photo) as image:
+        assert max(image.size) == 300 and not image.getexif()
+    assert f'<img src="{photo.url}"' in customer_client.get(reverse("bank:dashboard")).content.decode()
+
+
+def test_replacing_or_clearing_a_photo_deletes_the_old_file(customer_client, customer,
+                                                           django_capture_on_commit_callbacks):
+    upload_photo(customer_client, jpeg(), commit=django_capture_on_commit_callbacks)
+    first = Profile.objects.get(user=customer).profile_image
+    upload_photo(customer_client, jpeg("new.jpg"), commit=django_capture_on_commit_callbacks)
+    second = Profile.objects.get(user=customer).profile_image
+    assert second.name != first.name and second.storage.exists(second.name)
+    assert not first.storage.exists(first.name)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        customer_client.post(reverse("accounts:profile-update"), profile_form(**{"profile_image-clear": "on"}))
+    assert not Profile.objects.get(user=customer).profile_image
+    assert not second.storage.exists(second.name)
+
+
+def test_deleting_a_profile_deletes_its_photo(customer, django_capture_on_commit_callbacks):
+    profile = customer.profile
+    profile.profile_image = ContentFile(jpeg().read(), name="me.jpg")
+    profile.save()
+    name, storage = profile.profile_image.name, profile.profile_image.storage
+    with django_capture_on_commit_callbacks(execute=True):
+        profile.delete()
+    assert not storage.exists(name)
+
+
+def test_a_rolled_back_change_keeps_the_photo(customer):
+    profile = customer.profile
+    profile.profile_image = ContentFile(jpeg().read(), name="me.jpg")
+    profile.save()
+    name, storage = profile.profile_image.name, profile.profile_image.storage
+    with pytest.raises(RuntimeError), transaction.atomic():
+        profile.profile_image = ContentFile(jpeg().read(), name="new.jpg")
+        profile.save()
+        raise RuntimeError
+    assert storage.exists(name)
+
+
+def test_a_profile_photo_must_be_an_image(customer_client, customer):
+    fake = SimpleUploadedFile("me.png", b"<html></html>", content_type="image/png")
+    response = customer_client.post(reverse("accounts:profile-update"), profile_form(profile_image=fake))
+    assert response.status_code == 200 and response.context["form"].errors["profile_image"]
+    assert not Profile.objects.get(user=customer).profile_image
 
 
 def test_account_and_profile_names_stay_in_sync(customer):
