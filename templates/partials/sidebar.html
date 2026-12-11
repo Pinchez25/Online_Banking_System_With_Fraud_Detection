@@ -10,6 +10,9 @@
         <a href="{% url 'bank:dashboard' %}" class="sidebar__link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}">
             <span class="sidebar__icon" data-icon="grid"></span> {% translate "Overview" %}
         </a>
+        <a href="{% url 'bank:accounts' %}" class="sidebar__link{% if request.resolver_match.namespace == 'bank' and request.resolver_match.url_name == 'accounts' %} is-active{% endif %}">
+            <span class="sidebar__icon" data-icon="bill"></span> {% translate "Accounts" %}
+        </a>
         <a href="{% url 'bank:transactions' %}" class="sidebar__link{% if request.resolver_match.namespace == 'bank' and request.resolver_match.url_name == 'transactions' %} is-active{% endif %}">
             <span class="sidebar__icon" data-icon="swap"></span> {% translate "Transactions" %}
         </a>

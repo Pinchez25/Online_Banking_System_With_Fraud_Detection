@@ -4,8 +4,9 @@ from playwright.sync_api import expect
 
 from accounts.models import User
 from bank.models import BankAccount, Transaction
+from bank.services.account_requests import respond_to_invitation
 from bank.services.onboarding import approve_kyc
-from tests.factories import PASSWORD, BankAccountFactory, BeneficiaryFactory, account_of
+from tests.factories import PASSWORD, BankAccountFactory, BeneficiaryFactory, CustomerFactory, account_of
 
 
 def test_an_applicant_verifies_waits_for_approval_then_deposits(visit, page):
@@ -112,6 +113,28 @@ def test_a_customer_with_two_accounts_switches_between_them(sign_in, customer):
 
     page.get_by_role("button", name="Deposit").click()
     expect(page.locator("#depositModal select[name='account']")).to_have_value(str(current.pk))
+
+
+def test_customers_open_a_savings_account_and_answer_a_joint_invitation(sign_in, customer):
+    page = sign_in(customer)
+    page.get_by_role("link", name="Accounts", exact=True).click()
+    page.get_by_label("Current").check()
+    page.get_by_role("button", name="Open account").click()
+    current = BankAccount.objects.held_by(customer).get(type=BankAccount.Type.CURRENT)
+    expect(page.get_by_text(f"Account {current.number} is open.")).to_be_visible()
+    expect(page.locator(".topbar__profile")).to_contain_text(current.number)
+
+    partner = CustomerFactory(first_name="Juma", last_name="Bakari")
+    page.get_by_label("Share it with another customer").check()
+    page.get_by_label("Co-holder's email").fill(partner.email)
+    page.get_by_role("button", name="Open account").click()
+    expect(page.get_by_text("Invitation sent.")).to_be_visible()
+    expect(page.locator(".row-list__item", has_text="Juma Bakari")).to_contain_text("Waiting for the co-holder")
+
+    request = customer.account_requests.get(co_holder=partner)
+    respond_to_invitation(request, partner, accept=True)
+    page.reload()
+    expect(page.locator(".row-list__item", has_text="Juma Bakari")).to_contain_text("Under bank review")
 
 
 def test_a_blocked_customer_can_look_but_not_send(sign_in, customer):

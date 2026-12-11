@@ -108,6 +108,65 @@ class AccountHolder(models.Model):
         return f"{self.customer} · {self.account}"
 
 
+class AccountRequest(models.Model):
+    """A verified customer asking for another account. A personal account opens at once; a joint
+    account waits for the co-holder to agree, then for the bank."""
+
+    class Status(models.TextChoices):
+        AWAITING_CO_HOLDER = "awaiting", _("Waiting for the co-holder")
+        UNDER_REVIEW = "review", _("Under bank review")
+        OPENED = "opened", _("Opened")
+        DECLINED = "declined", _("Declined by the co-holder")
+        REJECTED = "rejected", _("Not approved by the bank")
+        CANCELLED = "cancelled", _("Cancelled")
+
+    OPEN_STATUSES = (Status.AWAITING_CO_HOLDER, Status.UNDER_REVIEW)
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                     related_name="account_requests", verbose_name=_("Requested by"))
+    type = models.CharField(_("Type"), max_length=10, choices=AccountType.choices)
+    co_holder = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                  related_name="joint_invitations", verbose_name=_("Co-holder"))
+    status = models.CharField(_("Status"), max_length=10, choices=Status.choices)
+    requested_at = models.DateTimeField(_("Requested"), auto_now_add=True)
+    responded_at = models.DateTimeField(_("Co-holder answered"), null=True, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                   related_name="+", verbose_name=_("Decided by"))
+    decided_at = models.DateTimeField(_("Decided"), null=True, blank=True)
+    decision_note = models.CharField(_("Decision"), max_length=500, blank=True)
+    account = models.OneToOneField(BankAccount, on_delete=models.PROTECT, null=True, blank=True,
+                                   related_name="request", verbose_name=_("Account opened"))
+
+    class Meta:
+        verbose_name = _("account request")
+        verbose_name_plural = _("account requests")
+        ordering = ["-requested_at"]
+        indexes = [models.Index(fields=["status", "requested_at"], name="acctreq_status_idx")]
+        constraints = [
+            models.CheckConstraint(condition=Q(status="opened", account__isnull=False)
+                                   | (~Q(status="opened") & Q(account__isnull=True)),
+                                   name="acctreq_account_iff_opened"),
+            models.CheckConstraint(condition=Q(co_holder__isnull=True) | ~Q(co_holder=models.F("requested_by")),
+                                   name="acctreq_co_holder_not_self"),
+            models.CheckConstraint(condition=Q(co_holder__isnull=False) | Q(status__in=["opened", "cancelled"]),
+                                   name="acctreq_personal_opens_at_once"),
+            models.UniqueConstraint(fields=["requested_by", "co_holder"], condition=Q(status__in=["awaiting", "review"]),
+                                    name="acctreq_one_open_per_pair"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_type_display()} · {self.requested_by}" + (f" & {self.co_holder}" if self.co_holder_id else "")
+
+    @property
+    def is_joint(self) -> bool:
+        return self.co_holder_id is not None
+
+    @property
+    def is_open(self) -> bool:
+        return self.status in self.OPEN_STATUSES
+
+
 def _blocked_holder(account_field: str) -> Exists:
     return Exists(AccountHolder.objects.filter(account=OuterRef(account_field), customer__is_blocked=True))
 

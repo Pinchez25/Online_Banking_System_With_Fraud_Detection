@@ -113,3 +113,19 @@ class ReversalResponseForm(forms.Form):
         if cleaned.get("decision") == "dispute" and not (cleaned.get("note") or "").strip():
             self.add_error("note", _("Tell the bank why you are keeping the money."))
         return cleaned
+
+
+class AccountRequestForm(forms.Form):
+    type = forms.ChoiceField(label=_("Account type"), choices=BankAccount.Type.choices,
+                             widget=forms.RadioSelect, initial=BankAccount.Type.SAVINGS)
+    joint = forms.BooleanField(label=_("Share it with another customer (joint account)"), required=False)
+    co_holder_email = forms.EmailField(label=_("Co-holder's email"), required=False, help_text=_(
+        "They must already bank with us and be verified. They'll be asked to agree, then we review it."))
+
+    def clean(self):
+        data = super().clean()
+        if data.get("joint") and not data.get("co_holder_email"):
+            self.add_error("co_holder_email", _("Enter the email of the customer who will share the account."))
+        if not data.get("joint"):
+            data["co_holder_email"] = ""
+        return data

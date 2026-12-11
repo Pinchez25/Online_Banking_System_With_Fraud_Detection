@@ -22,6 +22,7 @@ from institution.services import format_money
 
 from . import ledger
 from .forms import (
+    AccountRequestForm,
     BeneficiaryForm,
     HistoryFilterForm,
     ReversalRequestForm,
@@ -29,9 +30,10 @@ from .forms import (
     SendMoneyForm,
     TransactionForm,
 )
-from .models import Beneficiary, Card, Notification, ReversalRequest, Transaction
+from .models import AccountRequest, Beneficiary, Card, Notification, ReversalRequest, Transaction
 from .services import documents, history
-from .services.bank_accounts import current_account, select_account
+from .services.account_requests import AccountRequestError, cancel_request, request_account, respond_to_invitation
+from .services.bank_accounts import current_account, request_accounts, select_account
 from .services.beneficiaries import BeneficiaryError, add_beneficiary, mark_used, payee_name, remove_beneficiary
 from .services.cards import CardDetailsError, reveal_card_details, set_card_state
 from .services.dashboard import dashboard_context
@@ -71,6 +73,65 @@ class HomeView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         return {**super().get_context_data(**kwargs),
                 **dashboard_context(self.request.user, current_account(self.request))}
+
+
+class BankAccountsView(LoginRequiredMixin, FormView):
+    """The customer's accounts, a form to open another, and joint-account requests and invitations."""
+
+    form_class = AccountRequestForm
+    template_name = "bank/accounts.html"
+    success_url = reverse_lazy("bank:accounts")
+
+    def get_context_data(self, **kwargs):
+        user = self.request.user
+        requests = AccountRequest.objects.select_related("requested_by", "co_holder", "account")
+        return {
+            **super().get_context_data(**kwargs),
+            "accounts": request_accounts(self.request),
+            "invitations": requests.filter(co_holder=user, status=AccountRequest.Status.AWAITING_CO_HOLDER),
+            "requests": requests.filter(requested_by=user).exclude(co_holder=None)[:10],
+        }
+
+    def form_valid(self, form):
+        data = form.cleaned_data
+        try:
+            outcome = request_account(self.request.user, data["type"], co_holder_email=data["co_holder_email"])
+        except AccountRequestError as error:
+            form.add_error(None, str(error))
+            return self.form_invalid(form)
+        if outcome.account_id:
+            select_account(self.request, outcome.account_id)
+            messages.success(self.request, format_lazy(_("Account {number} is open."), number=outcome.account.number))
+        else:
+            messages.success(self.request, _("Invitation sent. Once they agree, we'll review the joint account."))
+        return super().form_valid(form)
+
+
+def _account_request_action(request, pk, act, done):
+    account_request = get_object_or_404(AccountRequest, pk=pk)
+    try:
+        act(account_request)
+    except AccountRequestError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, done)
+    return redirect("bank:accounts")
+
+
+@login_required
+@require_POST
+def respond_to_account_invitation(request, pk):
+    accept = request.POST.get("answer") == "accept"
+    return _account_request_action(
+        request, pk, lambda r: respond_to_invitation(r, request.user, accept=accept),
+        _("You agreed. We'll review the joint account and let you both know.") if accept
+        else _("Invitation declined."))
+
+
+@login_required
+@require_POST
+def cancel_account_request(request, pk):
+    return _account_request_action(request, pk, lambda r: cancel_request(r, request.user), _("Request cancelled."))
 
 
 @login_required

@@ -328,3 +328,15 @@ function wireLoanQuote() {
     form.addEventListener('input', render);
     render();
 }
+
+// Opening an account: the co-holder's email only applies to a joint account.
+for (const form of document.querySelectorAll('[data-account-request]')) {
+    const joint = form.elements.joint;
+    const email = form.querySelector('[data-co-holder]');
+    const sync = () => {
+        email.hidden = !joint.checked;
+        form.elements.co_holder_email.required = joint.checked;
+    };
+    joint.addEventListener('change', sync);
+    sync();
+}

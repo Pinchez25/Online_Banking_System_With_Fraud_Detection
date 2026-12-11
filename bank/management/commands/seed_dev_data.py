@@ -10,6 +10,7 @@ from accounts.models import User
 from bank import simulation
 from bank.ledger import TransactionType
 from bank.models import BankAccount, Beneficiary, Transaction
+from bank.services.account_requests import request_account, respond_to_invitation
 from bank.services.onboarding import open_bank_account
 
 PASSWORD = "Passw0rd!dev"
@@ -34,11 +35,12 @@ USERS = (
     SeedUser("zawadi", "Zawadi", "Achieng", "30100005", open=False),
 )
 BENEFICIARIES = (("amina", "juma"), ("amina", "wanjiku"), ("juma", "amina"))
+JOINT_REQUEST = ("juma", "wanjiku")
 
 
 class Command(BaseCommand):
     help = ("Seed development data: five customers (one waiting for KYC review, one with a second account) with "
-            "balances and beneficiaries. Idempotent.")
+            "balances and beneficiaries, and a joint account request waiting for the bank. Idempotent.")
 
     def add_arguments(self, parser):
         parser.add_argument("--force", action="store_true", help="Seed even when DEBUG is off.")
@@ -53,6 +55,10 @@ class Command(BaseCommand):
                 Beneficiary.objects.get_or_create(owner=customers[owner],
                                                   recipient=BankAccount.objects.held_by(customers[payee]).first(),
                                                   defaults={"nickname": customers[payee].first_name})
+            if created:
+                requester, co_holder = (customers[name] for name in JOINT_REQUEST)
+                respond_to_invitation(request_account(requester, BankAccount.Type.SAVINGS,
+                                                      co_holder_email=co_holder.email), co_holder, accept=True)
         if created:
             self.stdout.write(self.style.SUCCESS(f"Seeded {', '.join(created)} (password: {PASSWORD})."))
         else:

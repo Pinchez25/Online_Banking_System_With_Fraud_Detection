@@ -6,6 +6,10 @@ app_name = "bank"
 urlpatterns = [
     path("", views.HomeView.as_view(), name="dashboard"),
     path("accounts/switch/", views.switch_account, name="switch-account"),
+    path("bank-accounts/", views.BankAccountsView.as_view(), name="accounts"),
+    path("bank-accounts/requests/<uuid:pk>/respond/", views.respond_to_account_invitation,
+         name="account-request-respond"),
+    path("bank-accounts/requests/<uuid:pk>/cancel/", views.cancel_account_request, name="account-request-cancel"),
     path("deposit/", views.DepositMoneyView.as_view(), name="deposit-money"),
     path("withdraw/", views.WithdrawMoneyView.as_view(), name="withdraw-money"),
     path("send/", views.SendMoneyView.as_view(), name="send-money"),
