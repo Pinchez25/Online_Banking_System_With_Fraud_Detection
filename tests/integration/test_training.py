@@ -54,7 +54,7 @@ def test_training_registers_and_promotes_a_model(dataset):
 def test_a_weaker_challenger_is_registered_but_not_promoted(dataset):
     pipeline.run_inline("champion", candidates=["hgb"])
     FraudModelVersion.objects.filter(version="champion").update(
-        metrics={"test": {"pr_auc": 1.01}})  # above any achievable PR-AUC
+        metrics={"test": {"pr_auc": 1.01}})
     summary = pipeline.run_inline("challenger", candidates=["logreg_balanced"])
 
     assert not summary["promoted"]

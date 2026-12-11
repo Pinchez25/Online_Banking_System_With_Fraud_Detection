@@ -230,7 +230,7 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
     def get_form(self, request, obj=None, **kwargs):
         form = super().get_form(request, obj, **kwargs)
         status = form.base_fields.get("status")
-        if obj is not None and status is not None:  # offer only the moves the status graph allows
+        if obj is not None and status is not None:
             reachable = {obj.status, *obj.allowed_next_statuses()}
             status.choices = [(value, label) for value, label in Transaction.Status.choices if value in reachable]
         return form
@@ -364,7 +364,7 @@ class CardAdmin(ModelAdmin):
     exclude = ("number",)
 
     def has_add_permission(self, request):
-        return False  # cards are issued when an account application is approved
+        return False
 
     @display(description=_("Status"), ordering="status", label=CARD_COLOURS)
     def status_badge(self, obj):

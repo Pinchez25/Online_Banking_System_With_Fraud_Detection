@@ -17,8 +17,8 @@ from fraud.training.offline import build_history_signals
 
 RANDOM_STATE = 42
 LABEL = "is_fraud"
-BLOCK_MIN_PRECISION = 0.97  # block only where the model is almost never wrong
-REVIEW_BETA = 2.0  # review threshold maximises F2: recall matters more than analyst time
+BLOCK_MIN_PRECISION = 0.97
+REVIEW_BETA = 2.0
 
 
 def _hgb(**kwargs):
@@ -83,7 +83,7 @@ def ranking_metrics(y, proba) -> dict:
 
 def choose_thresholds(y, proba) -> tuple[float, float]:
     precision, recall, thresholds = precision_recall_curve(y, proba)
-    precision, recall = precision[:-1], recall[:-1]  # align with thresholds
+    precision, recall = precision[:-1], recall[:-1]
     beta2 = REVIEW_BETA**2
     f_beta = (1 + beta2) * precision * recall / np.maximum(beta2 * precision + recall, 1e-12)
     review = float(thresholds[np.argmax(f_beta)])

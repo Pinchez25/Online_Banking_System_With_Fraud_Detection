@@ -25,7 +25,7 @@ class TransactionRow:
     type: str
     description: str
     amount: Decimal
-    direction: str  # ledger.CREDIT | ledger.DEBIT
+    direction: str
     status: str
     status_display: str
 

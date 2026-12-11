@@ -56,11 +56,10 @@ def score_transaction(payload: dict) -> None:
                 model_version=assessment.model.version if assessment.model else None,
             )
             outbox.enqueue(topics.FRAUD_DECISION, key=event.account_id, payload=decision.to_payload())
-    except IntegrityError:  # concurrent redelivery won the race
+    except IntegrityError:
         logger.info("Transaction %s scored concurrently; skipping", event.reference)
         return
 
-    # Blocked activity must not become part of the customer's "normal" baseline.
     if assessment.decision != FraudDecision.BLOCK:
         engine.store.record(event, engine.timestamp(event))
 

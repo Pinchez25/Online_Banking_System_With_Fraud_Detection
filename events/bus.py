@@ -39,7 +39,7 @@ class KafkaBus:
     def __init__(self, bootstrap_servers: str):
         self._producer = Producer({
             "bootstrap.servers": bootstrap_servers,
-            "enable.idempotence": True,  # implies acks=all, no duplicates on retry
+            "enable.idempotence": True,
             "compression.type": "zstd",
             "linger.ms": 5,
         })

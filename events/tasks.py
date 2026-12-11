@@ -8,7 +8,7 @@ from events.bus import PublishError
 from events.models import OutboxEvent
 
 RELAY_BATCH = 200
-PUBLISH_RETRIES = 8  # backoff 1, 2, 4 ... 30s: rides out a broker restart without waiting for beat
+PUBLISH_RETRIES = 8
 LOCK_RETRIES = 1
 
 

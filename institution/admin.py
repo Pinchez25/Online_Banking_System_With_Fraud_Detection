@@ -18,5 +18,4 @@ class InstitutionAdmin(ModelAdmin):
         return False
 
     def changelist_view(self, request, extra_context=None):
-        # There is exactly one profile: go straight to editing it.
         return redirect(reverse("admin:institution_institution_change", args=[get_institution().pk]))

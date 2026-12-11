@@ -5,7 +5,6 @@ from playwright.sync_api import Page
 
 from tests.factories import PASSWORD, AccountFactory
 
-# Playwright's sync API runs an event loop in the test thread, where the tests also use the ORM.
 os.environ.setdefault("DJANGO_ALLOW_ASYNC_UNSAFE", "true")
 
 MOBILE_DEVICES = ("Pixel 7", "iPhone 13")

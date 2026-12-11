@@ -34,9 +34,6 @@ def _changelist(model, **filters) -> str:
     return f"{url}?{'&'.join(f'{k}={v}' for k, v in filters.items())}" if filters else url
 
 
-# --- badges -------------------------------------------------------------------------------------
-# Every admin page renders every badge, so the counts are computed together and cached briefly.
-
 def _compute_badge_counts() -> dict[str, int]:
     transactions = Transaction.objects.aggregate(
         awaiting=Count("pk", filter=Q(status=PENDING)),
@@ -47,7 +44,7 @@ def _compute_badge_counts() -> dict[str, int]:
         blocked=Count("pk", filter=Q(is_blocked=True)),
         applications=Count("pk", filter=Q(status=Account.Status.PENDING, is_staff=False)),
     )
-    transactions["awaiting"] -= transactions["held"]  # held payments wait under On hold, not in the queue
+    transactions["awaiting"] -= transactions["held"]
     return {
         **transactions,
         **accounts,
@@ -91,8 +88,6 @@ def applications_badge(request):
 def loan_applications_badge(request):
     return _badge("loan_applications")
 
-
-# --- chrome -------------------------------------------------------------------------------------
 
 def environment(request):
     return ["Development", "warning"] if settings.DEBUG else ["Production", "danger"]
@@ -149,7 +144,6 @@ def navigation(request) -> list[dict]:
     ]
 
 
-# --- dashboard ----------------------------------------------------------------------------------
 
 def _kpis(today_start) -> list[dict]:
     counts = badge_counts()

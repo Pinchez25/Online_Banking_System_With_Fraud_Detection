@@ -20,7 +20,7 @@ from fraud.training.dataset import cached_events
 
 logger = logging.getLogger(__name__)
 
-PROMOTION_TOLERANCE = 0.002  # challenger may be this much worse on PR-AUC and still win (ties/noise)
+PROMOTION_TOLERANCE = 0.002
 
 
 def new_run_id() -> str:
@@ -89,7 +89,7 @@ def select_and_register(results: list[dict], run_id: str) -> dict:
     x_valid, y_valid = trainer.xy(valid)
     review_at, block_at = trainer.choose_thresholds(y_valid, model.predict_proba(x_valid)[:, 1])
 
-    x_test, y_test = trainer.xy(test)  # untouched until now
+    x_test, y_test = trainer.xy(test)
     test_proba = model.predict_proba(x_test)[:, 1]
     metrics = {
         "candidates": {r["name"]: r["valid"] for r in results},

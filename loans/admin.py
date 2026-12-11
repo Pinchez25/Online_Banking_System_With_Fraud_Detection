@@ -48,7 +48,7 @@ class LoanAdmin(ModelAdmin):
     actions_detail = ["approve", "reject"]
 
     def has_add_permission(self, request):
-        return False  # customers apply from the Loans page
+        return False
 
     @display(description=_("Status"), ordering="status", label=STATUS_COLOURS)
     def status_badge(self, obj):

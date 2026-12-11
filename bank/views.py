@@ -105,7 +105,6 @@ def mark_all_notifications_read(request):
     return redirect("bank:notification-centre")
 
 
-# --- money movements ------------------------------------------------------------------------------
 
 class TransactionRequestView(LoginRequiredMixin, FormView):
     """One view for every money movement; subclasses only declare what differs."""
@@ -142,7 +141,7 @@ class TransactionRequestView(LoginRequiredMixin, FormView):
                 add_beneficiary(owner=self.request.user, account_number=recipient.account_number,
                                 nickname=recipient.get_full_name() or recipient.username)
             except BeneficiaryError:
-                pass  # already saved
+                pass
             mark_used(owner_id=self.request.user.pk, recipient_id=recipient.pk)
         messages.success(
             self.request,
@@ -172,7 +171,6 @@ class SendMoneyView(TransactionRequestView):
     form_class = SendMoneyForm
 
 
-# --- history, exports and statements ----------------------------------------------------------------
 
 def _filtered_history(request):
     form = HistoryFilterForm(request.GET or None)
@@ -267,7 +265,6 @@ class StatementDownloadView(LoginRequiredMixin, View):
         return response
 
 
-# --- cards and beneficiaries --------------------------------------------------------------------------
 
 class CardListView(OpenAccountRequiredMixin, ListView):
     template_name = "bank/cards.html"

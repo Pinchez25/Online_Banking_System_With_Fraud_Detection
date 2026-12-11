@@ -17,7 +17,6 @@ class StatusTransitionError(ValueError):
     pass
 
 
-# A pending payment waits while the account paying it, or a transfer's recipient, is blocked.
 HELD_BY_BLOCK = Q(account__is_blocked=True, type__in=OUTGOING_TYPES) | Q(recipient__is_blocked=True)
 
 
@@ -36,7 +35,6 @@ class Transaction(models.Model):
         REJECTED = "rejected", _("Rejected")
         FAILED = "failed", _("Failed")
 
-    # Status only moves forward: screened, then decided. Final states are final.
     TRANSITIONS = {
         Status.SCREENING: frozenset({Status.PENDING, Status.REJECTED, Status.FAILED}),
         Status.PENDING: frozenset({Status.APPROVED, Status.REJECTED, Status.FAILED}),
@@ -140,7 +138,6 @@ class Transaction(models.Model):
                 fields=["recipient", "-date"],
                 name="txn_recipient_date_idx",
             ),
-            # Approval queue: only the small set of open transactions is indexed.
             models.Index(
                 fields=["-date"],
                 condition=Q(status__in=["screening", "pending"]),
@@ -152,7 +149,6 @@ class Transaction(models.Model):
                 condition=Q(amount__gt=0),
                 name="txn_amount_positive",
             ),
-            # A transfer has a recipient; nothing else does.
             models.CheckConstraint(
                 condition=Q(type=TransactionType.TRANSFER, recipient__isnull=False)
                 | (~Q(type=TransactionType.TRANSFER) & Q(recipient__isnull=True)),
@@ -185,7 +181,7 @@ class Transaction(models.Model):
     @classmethod
     def from_db(cls, db, field_names, values, **kwargs):
         instance = super().from_db(db, field_names, values, **kwargs)
-        instance._persisted_status = instance.__dict__.get("status")  # None when the field was deferred
+        instance._persisted_status = instance.__dict__.get("status")
         return instance
 
     def allowed_next_statuses(self) -> frozenset:

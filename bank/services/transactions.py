@@ -84,8 +84,6 @@ def request_transaction(*, account, txn_type: str, amount, recipient: Account | 
         recipient = None
 
     with transaction.atomic():
-        # Lock only the sender: no balances change here, but this serialises a
-        # customer's concurrent requests against the same balance snapshot.
         sender = (
             Account.objects.select_for_update()
             .only("id", "status", "bank_balances", "held_balance", "is_blocked")
@@ -130,7 +128,6 @@ def request_transaction(*, account, txn_type: str, amount, recipient: Account | 
             recipient_id=str(recipient.pk) if recipient else None,
             recipient_balance=float(recipient.bank_balances) if recipient else None,
         )
-        # Keyed by sender so one customer's events stay ordered on one partition.
         outbox.enqueue(topics.TRANSACTION_REQUESTED, key=sender.pk, payload=event.to_payload())
         if recipient:
             mark_used(owner_id=sender.pk, recipient_id=recipient.pk)

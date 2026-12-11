@@ -22,5 +22,5 @@ def enqueue(topic: str, *, key, payload: dict) -> OutboxEvent:
 def _trigger_relay():
     try:
         relay_outbox.delay()
-    except Exception:  # broker down: the periodic sweep will pick it up
+    except Exception:
         logger.warning("Could not trigger outbox relay; beat sweep will retry", exc_info=True)

@@ -8,5 +8,4 @@ class EventsConfig(AppConfig):
     verbose_name = "Event streaming"
 
     def ready(self):
-        # Every installed app's `handlers` module registers its event subscriptions.
         autodiscover_modules("handlers")

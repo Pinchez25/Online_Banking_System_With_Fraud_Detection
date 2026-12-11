@@ -1,7 +1,6 @@
 import os
 from pathlib import Path
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 from dotenv import load_dotenv
@@ -17,11 +16,6 @@ CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORI
 
 AUTH_USER_MODEL = 'accounts.Account'
 
-# ---------------------------------------------------------------------------
-# Bank identity. The name and contact details live in the Institution model
-# (editable in the back office); these values seed it on first use. Currency
-# and time zone are fixed per deployment: amounts are stored without a currency.
-# ---------------------------------------------------------------------------
 INSTITUTION_DEFAULTS = {
     "name": os.getenv("BANK_NAME", "Demo Bank"),
     "legal_notice": os.getenv("BANK_LEGAL_NOTICE", ""),
@@ -35,7 +29,7 @@ LOGIN_REDIRECT_URL = reverse_lazy('bank:dashboard')
 
 INSTALLED_APPS = [
     "channels",
-    "unfold",  # must precede django.contrib.admin to override its templates
+    "unfold",
     "unfold.contrib.filters",
     "django.contrib.admin",
     "django.contrib.auth",
@@ -78,11 +72,9 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "Online_Banking_System.urls"
 
-# Sliding 5-minute inactivity timeout: each request re-saves the session,
-# pushing its expiry forward.
 SESSION_IDLE_TIMEOUT_SECONDS = 300
-SESSION_ABSOLUTE_TIMEOUT_SECONDS = 8 * 60 * 60  # re-authenticate at least once per working day
-SESSION_TIMEOUT_WARNING_SECONDS = 60  # the page warns this long before the idle timeout
+SESSION_ABSOLUTE_TIMEOUT_SECONDS = 8 * 60 * 60
+SESSION_TIMEOUT_WARNING_SECONDS = 60
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
@@ -113,7 +105,6 @@ TEMPLATES = [
     },
 ]
 
-# (min, max) amount per transaction type.
 TRANSACTION_LIMITS = {
     "D": (10, 1_000_000),
     "W": (10, 1_000_000),
@@ -140,15 +131,11 @@ CHANNEL_LAYERS = {
         "CONFIG": {
             "hosts": [{
                 "address": os.getenv("CHANNEL_REDIS_URL", "redis://127.0.0.1:6380/1"),
-                # Must exceed channels_redis' 5s blocking pop, or every idle receive times out.
                 "socket_timeout": 30,
             }],
         },
     },
 }
-
-# Database
-# https://docs.djangoproject.com/en/4.1/ref/settings/#databases
 
 DATABASES = {
     "default": {
@@ -163,9 +150,6 @@ DATABASES = {
     }
 }
 
-# ---------------------------------------------------------------------------
-# Celery: outbox relay, profile maintenance and the model-training DAG.
-# ---------------------------------------------------------------------------
 CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://127.0.0.1:6380/2")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://127.0.0.1:6380/3")
 CELERY_TASK_SERIALIZER = "json"
@@ -176,16 +160,11 @@ CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_ROUTES = {"fraud.tasks.training.*": {"queue": "ml"}}
 CELERY_BEAT_SCHEDULE = {
-    # Safety net: on_commit triggers the relay immediately; this sweep catches
-    # anything left behind when the broker or Kafka was briefly unavailable.
     "relay-outbox": {"task": "events.tasks.relay_outbox", "schedule": 10.0},
     "purge-published-outbox": {"task": "events.tasks.purge_published_outbox", "schedule": 3600.0},
     "escalate-unanswered-reversals": {"task": "bank.tasks.escalate_unanswered_reversals", "schedule": 300.0},
 }
 
-# ---------------------------------------------------------------------------
-# Reversal policy
-# ---------------------------------------------------------------------------
 REVERSALS = {
     "CUSTOMER_WINDOW_DAYS": int(os.getenv("REVERSAL_CUSTOMER_WINDOW_DAYS", "14")),
     "BANK_WINDOW_DAYS": int(os.getenv("REVERSAL_BANK_WINDOW_DAYS", "90")),
@@ -194,31 +173,20 @@ REVERSALS = {
     "MAX_OPEN_PER_CUSTOMER": int(os.getenv("REVERSAL_MAX_OPEN_PER_CUSTOMER", "3")),
 }
 
-# ---------------------------------------------------------------------------
-# Event bus. "kafka" for the real pipeline; "inline" dispatches handlers
-# in-process after commit (tests, or running without a broker).
-# ---------------------------------------------------------------------------
 EVENT_BUS = os.getenv("EVENT_BUS", "kafka")
 KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "127.0.0.1:9094")
 KAFKA_TOPIC_PARTITIONS = int(os.getenv("KAFKA_TOPIC_PARTITIONS", "3"))
 KAFKA_CONSUMER_MAX_RETRIES = 3
 
-# ---------------------------------------------------------------------------
-# Fraud engine
-# ---------------------------------------------------------------------------
 FRAUD = {
     "PROFILE_REDIS_URL": os.getenv("FRAUD_PROFILE_REDIS_URL", "redis://127.0.0.1:6380/4"),
     "DATASET_PATH": BASE_DIR / "ml" / "data" / "paysim.csv",
     "ARTIFACTS_DIR": BASE_DIR / "ml" / "artifacts",
-    # Final risk score bands -> decision. ML thresholds come from the trained bundle.
     "REVIEW_THRESHOLD": 0.5,
     "BLOCK_THRESHOLD": 0.9,
     "MODEL_CACHE_SECONDS": 60,
     "ALERT_EMAIL": os.getenv("FRAUD_ALERT_EMAIL", ""),
 }
-
-# Password validation
-# https://docs.djangoproject.com/en/4.1/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -231,9 +199,6 @@ AUTH_PASSWORD_VALIDATORS = [
 AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
 ]
-# Internationalization
-# https://docs.djangoproject.com/en/4.1/topics/i18n/
-
 LANGUAGE_CODE = "en-GB"
 LANGUAGES = [
     ("en-gb", _("English")),
@@ -272,9 +237,6 @@ UNFOLD = {
     },
 }
 
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/4.1/howto/static-files/
-
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STORAGES = {
@@ -288,18 +250,12 @@ STATICFILES_DIRS = [
 ]
 MEDIA_ROOT = BASE_DIR / 'media'
 MEDIA_URL = 'media/'
-# Default primary key field type
-# https://docs.djangoproject.com/en/4.1/ref/settings/#default-auto-field
-
 GRAPH_MODELS = {
     'all_applications': True,
     'graph_models': True,
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-# Logging Configuration
-# https://docs.djangoproject.com/en/4.1/topics/logging/
 
 LOGGING = {
     "version": 1,

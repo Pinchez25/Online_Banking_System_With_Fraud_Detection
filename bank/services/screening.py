@@ -51,7 +51,7 @@ def apply_decision(decision: FraudDecision) -> bool:
 def _block(txn: Transaction, decision: FraudDecision) -> None:
     txn.status = Transaction.Status.REJECTED
     txn.save(update_fields=["status"])
-    Account.objects.filter(pk=txn.account_id).update(is_blocked=True)  # one UPDATE, no fetch
+    Account.objects.filter(pk=txn.account_id).update(is_blocked=True)
     create_alert(
         recipient_id=txn.account_id,
         title=f"{txn.get_type_display()} blocked",

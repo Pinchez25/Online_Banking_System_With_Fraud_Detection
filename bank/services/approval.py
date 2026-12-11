@@ -27,7 +27,7 @@ class TransactionOnHoldError(ValueError):
 @dataclass(frozen=True, slots=True)
 class BatchApprovalResult:
     approved_count: int
-    errors: list[tuple[str, str]] = field(default_factory=list)  # (reference, reason)
+    errors: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def error_count(self) -> int:

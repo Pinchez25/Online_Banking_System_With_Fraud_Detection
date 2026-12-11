@@ -31,7 +31,7 @@ def test_dashboard_lists_incoming_transfers_as_credits_without_n_plus_one(client
     sender, recipient = AccountFactory(), AccountFactory()
     TransactionFactory(account=sender, recipient=recipient, type=T.TRANSFER, amount=10, status=Transaction.Status.APPROVED)
     client.force_login(recipient)
-    get_institution()  # seeded on first use, then served from the cache
+    get_institution()
     with django_assert_num_queries(14):
         response = client.get(reverse("bank:dashboard"))
     [row] = response.context["transactions"]

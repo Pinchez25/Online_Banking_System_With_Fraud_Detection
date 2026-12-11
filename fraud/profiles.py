@@ -129,7 +129,7 @@ class ProfileStore:
     @staticmethod
     def _push_window(pipe, key: str, member: str, ts: float) -> None:
         pipe.zadd(key, {member: ts})
-        pipe.zremrangebyscore(key, "-inf", ts - DAY_SECONDS)  # keep only the 24h window
+        pipe.zremrangebyscore(key, "-inf", ts - DAY_SECONDS)
 
     def flush(self) -> None:
         for key in self.r.scan_iter("fp:*", count=1000):

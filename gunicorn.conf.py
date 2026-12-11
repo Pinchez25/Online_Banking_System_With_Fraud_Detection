@@ -23,7 +23,6 @@ timeout = int(os.getenv("GUNICORN_TIMEOUT", 60))
 graceful_timeout = 30
 keepalive = 5
 
-# Recycle workers in production to cap slow memory growth; restarts would only get in the way in development.
 max_requests = 0 if debug else 1000
 max_requests_jitter = 0 if debug else 100
 

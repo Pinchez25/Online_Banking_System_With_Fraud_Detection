@@ -33,7 +33,7 @@ def ensure_topics(names, *, partitions: int | None = None) -> None:
         try:
             future.result()
             logger.info("Created topic %s", name)
-        except Exception as error:  # raced with another process creating it
+        except Exception as error:
             if "TOPIC_ALREADY_EXISTS" not in str(error):
                 raise
 
@@ -96,7 +96,7 @@ class GroupConsumer:
 
     def _run_with_retries(self, handler, message, payload) -> None:
         for attempt in range(1, self.max_retries + 1):
-            close_old_connections()  # long-lived process: drop dead/stale DB connections
+            close_old_connections()
             try:
                 handler(payload)
                 return
