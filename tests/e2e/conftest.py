@@ -1,4 +1,5 @@
 import os
+from urllib.parse import urlparse
 
 import pytest
 from playwright.sync_api import Page
@@ -25,7 +26,7 @@ def sign_in(visit, page):
         target.fill("#id_username", account.email)
         target.fill("#id_password", PASSWORD)
         target.locator("form button[type='submit']").first.click()
-        target.wait_for_load_state()
+        target.wait_for_url(lambda url: urlparse(url).path != urlparse(path).path)
         return target
     return login
 

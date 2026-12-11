@@ -1,14 +1,38 @@
-document.addEventListener('DOMContentLoaded', () => {
+let sessionTimeoutCleanup = () => {};
+let realtimeNotificationsCleanup = () => {};
+let popoverInteractionsInitialized = false;
+let modalInteractionsInitialized = false;
+let ajaxFormsInitialized = false;
+let notificationViewInteractionsInitialized = false;
+let loadedPage = pageKey(location.href);
+
+function pageKey(href) {
+    const url = new URL(href, location.href);
+    return url.pathname + url.search;
+}
+
+function initializeDashboard() {
     wireIcons();
     wireSidebar();
     wirePopovers();
     wireModals();
+    wireAjaxForms();
+    wireNotificationViews();
     wireSessionTimeout();
     wireLoanQuote();
     wireMockForms();
     wireMessages();
     wirePasswordToggles();
     wireRealtimeNotifications();
+    wireAccountRequests();
+    wireNextOfKin();
+}
+
+document.addEventListener('DOMContentLoaded', initializeDashboard, {once: true});
+document.addEventListener('ajax:page-loaded', initializeDashboard);
+window.addEventListener('ajax:page-replacing', () => {
+    sessionTimeoutCleanup();
+    realtimeNotificationsCleanup();
 });
 
 // Fill every `<span class="icon" data-icon="name">` with its sprite symbol.
@@ -42,15 +66,17 @@ function wireSidebar() {
 }
 
 function wirePopovers() {
-    const popovers = document.querySelectorAll('[data-popover]');
+    if (popoverInteractionsInitialized) return;
 
     document.addEventListener('click', (event) => {
-        popovers.forEach((popover) => {
-            const trigger = popover.querySelector('[data-popover-trigger]');
-            const isClickInside = popover.contains(event.target);
-            if (trigger === event.target || trigger?.contains(event.target)) {
+        const target = event.target instanceof Element ? event.target : null;
+        const trigger = target?.closest('[data-popover-trigger]');
+        const selectedPopover = trigger?.closest('[data-popover]');
+        document.querySelectorAll('[data-popover]').forEach((popover) => {
+            const isClickInside = popover.contains(target);
+            if (popover === selectedPopover) {
                 const willOpen = !popover.classList.contains('is-open');
-                popovers.forEach((p) => p.classList.remove('is-open'));
+                document.querySelectorAll('[data-popover]').forEach((p) => p.classList.remove('is-open'));
                 popover.classList.toggle('is-open', willOpen);
                 trigger.setAttribute('aria-expanded', String(willOpen));
             } else if (!isClickInside) {
@@ -60,48 +86,206 @@ function wirePopovers() {
     });
 
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') popovers.forEach((p) => p.classList.remove('is-open'));
+        if (event.key === 'Escape') document.querySelectorAll('[data-popover]').forEach((p) => p.classList.remove('is-open'));
     });
+    popoverInteractionsInitialized = true;
 }
 
 function wireModals() {
-    const openModal = (modal) => {
-        modal.hidden = false;
-        modal.querySelector('input, select, button')?.focus();
-    };
-    const closeModal = (modal) => {
-        modal.hidden = true;
-    };
+    if (modalInteractionsInitialized) return;
 
-    document.querySelectorAll('[data-modal-open]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const modal = document.getElementById(btn.getAttribute('data-modal-open'));
+    document.addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const openButton = target?.closest('[data-modal-open]');
+        if (openButton) {
+            const modal = document.getElementById(openButton.getAttribute('data-modal-open'));
             if (!modal) return;
             // Beneficiary "send" buttons pre-fill the recipient.
             const recipient = modal.querySelector('[data-recipient-input]');
-            if (recipient) recipient.value = btn.dataset.recipient || '';
-            openModal(modal);
-            if (btn.dataset.recipient) modal.querySelector('input[name="amount"]')?.focus();
-        });
-    });
+            if (recipient) recipient.value = openButton.dataset.recipient || '';
+            modal.hidden = false;
+            modal.querySelector('input, select, button')?.focus();
+            if (openButton.dataset.recipient) modal.querySelector('input[name="amount"]')?.focus();
+            return;
+        }
 
-    // The session-timeout dialog must not be dismissible without a decision.
-    const dismissible = document.querySelectorAll('.modal:not([data-session-timeout])');
-    dismissible.forEach((modal) => {
-        modal.addEventListener('click', (event) => {
-            if (event.target === modal) closeModal(modal);
-        });
-        modal.querySelectorAll('[data-modal-close]').forEach((btn) => {
-            btn.addEventListener('click', () => closeModal(modal));
-        });
+        const closeButton = target?.closest('[data-modal-close]');
+        if (closeButton) {
+            closeButton.closest('.modal').hidden = true;
+            return;
+        }
+
+        // The session-timeout dialog must not be dismissible without a decision.
+        const modal = target?.closest('.modal:not([data-session-timeout])');
+        if (modal && target === modal) modal.hidden = true;
     });
 
     document.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
-        dismissible.forEach((modal) => {
-            modal.hidden = true;
-        });
+        if (event.key === 'Escape') {
+            document.querySelectorAll('.modal:not([data-session-timeout])').forEach((modal) => {
+                modal.hidden = true;
+            });
+        }
     });
+    modalInteractionsInitialized = true;
+}
+
+function wireAjaxForms() {
+    if (ajaxFormsInitialized) return;
+
+    document.addEventListener('submit', async (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || event.defaultPrevented) return;
+
+        // Forms that do something permanent ask first.
+        const message = form.dataset.confirm;
+        if (message && !window.confirm(message)) {
+            event.preventDefault();
+            return;
+        }
+        if (form.matches('[data-card-details-form]')) return;
+
+        // Read attributes rather than form.action and friends: a field named "action" shadows those.
+        const submitter = event.submitter;
+        const attribute = (name) => submitter?.getAttribute(`form${name}`) || form.getAttribute(name) || '';
+        const target = attribute('target');
+        if (target && target !== '_self') return;
+        const method = attribute('method').toUpperCase() === 'POST' ? 'POST' : 'GET';
+        const url = new URL(attribute('action') || location.href, location.href);
+        if (url.origin !== location.origin) return;
+
+        event.preventDefault();
+        // Read the fields before disabling the buttons: a disabled submitter drops its name and value.
+        const data = submitter ? new FormData(form, submitter) : new FormData(form);
+        const controls = [...form.querySelectorAll('button[type="submit"], input[type="submit"]')];
+        const previousDisabledState = controls.map((control) => control.disabled);
+        controls.forEach((control) => {
+            control.disabled = true;
+        });
+        form.setAttribute('aria-busy', 'true');
+
+        try {
+            const options = {
+                method,
+                credentials: 'same-origin',
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+            };
+            if (method === 'GET') {
+                url.search = new URLSearchParams(
+                    [...data].map(([key, value]) => [key, typeof value === 'string' ? value : value.name]),
+                ).toString();
+            } else {
+                options.body = data;
+            }
+
+            const response = await fetch(url, options);
+            if (!await replaceAjaxPage(response, true)) showAjaxFormError(form);
+        } catch {
+            showAjaxFormError(form);
+        } finally {
+            if (form.isConnected) {
+                form.removeAttribute('aria-busy');
+                controls.forEach((control, index) => {
+                    control.disabled = previousDisabledState[index];
+                });
+            }
+        }
+    });
+
+    window.addEventListener('popstate', () => {
+        if (pageKey(location.href) !== loadedPage) loadAjaxPage(location.href);
+    });
+    ajaxFormsInitialized = true;
+}
+
+function wireNotificationViews() {
+    if (notificationViewInteractionsInitialized) return;
+
+    document.addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const view = target?.closest('[data-notification-view]');
+        if (!view) return;
+        view.closest('[data-notification-id], .notification-centre__item')
+            ?.querySelector('form')?.requestSubmit();
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const view = event.target instanceof Element ? event.target.closest('[data-notification-view]') : null;
+        if (!view) return;
+        event.preventDefault();
+        view.closest('[data-notification-id], .notification-centre__item')
+            ?.querySelector('form')?.requestSubmit();
+    });
+    notificationViewInteractionsInitialized = true;
+}
+
+async function replaceAjaxPage(response, addHistory) {
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('text/html')) return false;
+
+    const html = await response.text();
+    const nextDocument = new DOMParser().parseFromString(html, 'text/html');
+    if (!nextDocument.body || !nextDocument.title) throw new Error('The server returned an invalid page.');
+
+    const nextUrl = new URL(response.url, location.href);
+    if (nextUrl.origin !== location.origin) {
+        location.assign(nextUrl.href);
+        return true;
+    }
+
+    window.dispatchEvent(new Event('ajax:page-replacing'));
+    if (nextUrl.href !== location.href) {
+        if (addHistory) window.history.pushState({}, '', nextUrl.href);
+        else window.history.replaceState({}, '', nextUrl.href);
+    }
+    loadedPage = pageKey(nextUrl.href);
+    document.title = nextDocument.title;
+    document.documentElement.lang = nextDocument.documentElement.lang;
+    syncStylesheets(nextDocument);
+    for (const {name} of [...document.body.attributes]) document.body.removeAttribute(name);
+    for (const {name, value} of nextDocument.body.attributes) document.body.setAttribute(name, value);
+    document.body.replaceChildren(...Array.from(nextDocument.body.childNodes, (node) => document.importNode(node, true)));
+    document.dispatchEvent(new Event('ajax:page-loaded'));
+    const anchor = nextUrl.hash && document.getElementById(decodeURIComponent(nextUrl.hash.slice(1)));
+    if (anchor) anchor.scrollIntoView();
+    else window.scrollTo(0, 0);
+    document.querySelector('[autofocus]')?.focus();
+    return true;
+}
+
+// The signed-in and signed-out layouts load their stylesheets in different orders.
+function syncStylesheets(nextDocument) {
+    const hrefs = (root) => [...root.querySelectorAll('link[rel="stylesheet"]')].map((link) => link.href);
+    if (hrefs(document.head).join() === hrefs(nextDocument.head).join()) return;
+    document.head.querySelectorAll('link[rel="stylesheet"]').forEach((link) => link.remove());
+    nextDocument.head.querySelectorAll('link[rel="stylesheet"]').forEach((link) => {
+        document.head.append(document.importNode(link, true));
+    });
+}
+
+async function loadAjaxPage(url) {
+    try {
+        const response = await fetch(url, {
+            credentials: 'same-origin',
+            headers: {'X-Requested-With': 'XMLHttpRequest'},
+        });
+        if (!await replaceAjaxPage(response, false)) window.location.assign(url);
+    } catch {
+        window.location.assign(url);
+    }
+}
+
+function showAjaxFormError(form) {
+    let message = form.querySelector('[data-ajax-error]');
+    if (!message) {
+        message = document.createElement('p');
+        message.dataset.ajaxError = '';
+        message.className = 'message message--error';
+        message.setAttribute('role', 'alert');
+        form.prepend(message);
+    }
+    message.textContent = document.body.dataset.formError;
 }
 
 // Keep the existing client-side interaction, but allow real form submissions to proceed normally.
@@ -123,15 +307,22 @@ function wireMessages() {
 }
 
 function wireRealtimeNotifications() {
+    realtimeNotificationsCleanup();
+    realtimeNotificationsCleanup = () => {};
+
     const topbar = document.querySelector('[data-notification-socket]');
     if (!topbar || !('WebSocket' in window)) return;
 
     const socketPath = topbar.dataset.notificationSocket;
     const socketUrl = `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${socketPath}`;
     let reconnectDelay = 1000;
+    let active = true;
+    let socket;
+    let reconnectTimer;
 
     const connect = () => {
-        const socket = new WebSocket(socketUrl);
+        if (!active) return;
+        socket = new WebSocket(socketUrl);
 
         socket.addEventListener('open', () => {
             reconnectDelay = 1000;
@@ -149,7 +340,7 @@ function wireRealtimeNotifications() {
                     const list = document.querySelector(`[data-notification-list="${kind}"]`);
                     if (!list) return;
                     list.replaceChildren();
-                    items.forEach((notification) => list.append(createNotificationItem(notification)));
+                    items.forEach((notification) => list.append(createNotificationItem(notification, topbar)));
                     if (!items.length) list.append(createEmptyNotificationItem(kind));
                     updateNotificationCount(kind, payload.counts?.[kind] || 0);
                 });
@@ -158,23 +349,29 @@ function wireRealtimeNotifications() {
                 const list = document.querySelector(`[data-notification-list="${notification.kind}"]`);
                 if (list && !list.querySelector(`[data-notification-id="${CSS.escape(notification.id)}"]`)) {
                     list.querySelector('.popover__empty')?.remove();
-                    list.prepend(createNotificationItem(notification));
+                    list.prepend(createNotificationItem(notification, topbar));
                     while (list.children.length > 5) list.lastElementChild.remove();
                 }
                 updateNotificationCount(notification.kind, payload.unread_count || 0);
             }
         });
         socket.addEventListener('close', () => {
-            window.setTimeout(connect, reconnectDelay);
+            if (!active) return;
+            reconnectTimer = window.setTimeout(connect, reconnectDelay);
             reconnectDelay = Math.min(reconnectDelay * 2, 30000);
         });
         socket.addEventListener('error', () => socket.close());
     };
 
+    realtimeNotificationsCleanup = () => {
+        active = false;
+        window.clearTimeout(reconnectTimer);
+        socket?.close();
+    };
     connect();
 }
 
-function createNotificationItem(notification) {
+function createNotificationItem(notification, topbar) {
     const item = document.createElement('li');
     const levels = ['info', 'success', 'warning', 'danger'];
     item.className = `popover__item${notification.kind === 'alert' && levels.includes(notification.level) ? ` popover__item--${notification.level}` : ''}`;
@@ -199,7 +396,26 @@ function createNotificationItem(notification) {
     meta.className = 'popover__meta';
     meta.textContent = `${notification.body} · Just now`;
     content.append(title, meta);
+    content.dataset.notificationView = '';
+    content.setAttribute('role', 'button');
+    content.tabIndex = 0;
+    content.setAttribute('aria-label', topbar.dataset.viewLabel.replace('__title__', notification.title));
     item.append(content);
+
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = topbar.dataset.notificationReadUrl.replace(/\/0\/read\/$/, `/${encodeURIComponent(notification.id)}/read/`);
+    const csrf = document.createElement('input');
+    csrf.type = 'hidden';
+    csrf.name = 'csrfmiddlewaretoken';
+    csrf.value = getCookie('csrftoken');
+    const button = document.createElement('button');
+    button.type = 'submit';
+    button.className = 'popover__item-action';
+    button.setAttribute('aria-label', `${topbar.dataset.markReadLabel}: ${notification.title}`);
+    button.textContent = topbar.dataset.markReadLabel;
+    form.append(csrf, button);
+    item.append(form);
     return item;
 }
 
@@ -237,6 +453,9 @@ function getCookie(name) {
 // Mirrors the server's sliding idle timeout: warns before it expires and lets the
 // user extend it. Tabs share the last-activity time so one active tab keeps all alive.
 function wireSessionTimeout() {
+    sessionTimeoutCleanup();
+    sessionTimeoutCleanup = () => {};
+
     const dialog = document.querySelector('[data-session-timeout]');
     if (!dialog) return;
 
@@ -246,6 +465,7 @@ function wireSessionTimeout() {
     const storageKey = 'sessionLastActivity';
     let lastActivity = Date.now();
     let tick;
+    const controller = new AbortController();
 
     const remember = (time) => {
         lastActivity = time;
@@ -290,17 +510,21 @@ function wireSessionTimeout() {
         } else {
             signOut();
         }
-    });
+    }, {signal: controller.signal});
 
     window.addEventListener('storage', (event) => {
         if (event.key === storageKey && event.newValue) {
             lastActivity = Number(event.newValue);
             update();
         }
-    });
+    }, {signal: controller.signal});
 
     remember(Date.now());
     tick = setInterval(update, 1000);
+    sessionTimeoutCleanup = () => {
+        clearInterval(tick);
+        controller.abort();
+    };
 }
 
 // Live monthly-instalment preview on the loan application form.
@@ -330,19 +554,30 @@ function wireLoanQuote() {
 }
 
 // Opening an account: the co-holder's email only applies to a joint account.
-for (const form of document.querySelectorAll('[data-account-request]')) {
-    const joint = form.elements.joint;
-    const email = form.querySelector('[data-co-holder]');
-    const sync = () => {
-        email.hidden = !joint.checked;
-        form.elements.co_holder_email.required = joint.checked;
-    };
-    joint.addEventListener('change', sync);
-    sync();
+function wireAccountRequests() {
+    for (const form of document.querySelectorAll('[data-account-request]')) {
+        const joint = form.elements.joint;
+        const email = form.querySelector('[data-co-holder]');
+        const sync = () => {
+            email.hidden = !joint.checked;
+            form.elements.co_holder_email.required = joint.checked;
+        };
+        joint.addEventListener('change', sync);
+        sync();
+    }
 }
 
-// Forms that do something permanent ask first.
-document.addEventListener('submit', (event) => {
-    const message = event.target.dataset?.confirm;
-    if (message && !window.confirm(message)) event.preventDefault();
-});
+function wireNextOfKin() {
+    const addButton = document.getElementById('add-next-of-kin');
+    if (!addButton) return;
+    const forms = document.getElementById('next-of-kin-forms');
+    const totalForms = document.getElementById('id_next_of_kin-TOTAL_FORMS');
+    const emptyForm = document.getElementById('next-of-kin-empty-form');
+    if (!forms || !totalForms || !emptyForm) return;
+
+    addButton.addEventListener('click', () => {
+        const formIndex = Number(totalForms.value);
+        forms.insertAdjacentHTML('beforeend', emptyForm.innerHTML.replaceAll('__prefix__', formIndex));
+        totalForms.value = formIndex + 1;
+    });
+}

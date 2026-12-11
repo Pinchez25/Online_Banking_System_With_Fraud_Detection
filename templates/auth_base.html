@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="{% static 'css/auth.css' %}">
     <link rel="stylesheet" href="{% static 'css/messages.css' %}">
 </head>
-<body class="auth-body">
+<body class="auth-body" data-form-error="{% translate "We couldn't send that. Check your connection and try again." %}">
 {% include "partials/icons.html" %}
 
 <div class="auth">
@@ -38,6 +38,7 @@
 </div>
 
 <script src="{% static 'js/dashboard.js' %}" defer></script>
+<script src="{% static 'js/cards.js' %}" defer></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

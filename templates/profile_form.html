@@ -67,19 +67,3 @@
         </form>
     </section>
 {% endblock %}
-
-{% block extra_js %}
-    {% if is_profile_form %}
-    <script>
-        const kinForms = document.getElementById("next-of-kin-forms");
-        const totalForms = document.getElementById("id_next_of_kin-TOTAL_FORMS");
-        const emptyKinForm = document.getElementById("next-of-kin-empty-form");
-
-        document.getElementById("add-next-of-kin").addEventListener("click", () => {
-            const formIndex = Number(totalForms.value);
-            kinForms.insertAdjacentHTML("beforeend", emptyKinForm.innerHTML.replaceAll("__prefix__", formIndex));
-            totalForms.value = formIndex + 1;
-        });
-    </script>
-    {% endif %}
-{% endblock %}

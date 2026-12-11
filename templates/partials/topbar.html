@@ -1,6 +1,9 @@
 {% load i18n static account_tags %}
 {% topbar_user_data as user_data %}
-<header class="topbar" data-notification-socket="/ws/notifications/">
+<header class="topbar" data-notification-socket="/ws/notifications/"
+        data-notification-read-url="{% url 'bank:notification-read' 0 %}"
+        data-mark-read-label="{% translate 'Mark read' %}"
+        data-view-label="{% blocktranslate with title='__title__' %}View {{ title }}{% endblocktranslate %}">
     <button class="topbar__burger" id="sidebarToggle" aria-label="{% translate 'Toggle menu' %}" aria-controls="sidebar" aria-expanded="false">
         <span></span><span></span><span></span>
     </button>
@@ -30,7 +33,8 @@
                     {% for alert in alerts %}
                     <li class="popover__item popover__item--{{ alert.level }}" data-notification-id="{{ alert.pk }}">
                         <span class="popover__dot"></span>
-                        <div>
+                        <div data-notification-view role="button" tabindex="0"
+                             aria-label="{% blocktranslate with title=alert.title %}View {{ title }}{% endblocktranslate %}">
                             <p class="popover__title">{{ alert.title }}</p>
                             <p class="popover__meta">{{ alert.body|truncatechars:90 }} · {% blocktranslate with elapsed_time=alert.created_at|timesince %}{{ elapsed_time }} ago{% endblocktranslate %}</p>
                         </div>
@@ -65,7 +69,8 @@
                     {% for msg in messages_list %}
                     <li class="popover__item" data-notification-id="{{ msg.pk }}">
                         <span class="popover__avatar">{{ msg.sender_name|slice:":1" }}</span>
-                        <div>
+                        <div data-notification-view role="button" tabindex="0"
+                             aria-label="{% blocktranslate with title=msg.title %}View {{ title }}{% endblocktranslate %}">
                             <p class="popover__title">{{ msg.title }}</p>
                             <p class="popover__meta">{{ msg.sender_name }} · {{ msg.body|truncatechars:65 }} · {% blocktranslate with elapsed_time=msg.created_at|timesince %}{{ elapsed_time }} ago{% endblocktranslate %}</p>
                         </div>

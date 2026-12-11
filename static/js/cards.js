@@ -1,5 +1,8 @@
 // The eye on a card shows its full details after the customer re-enters their password, then hides them again.
-(() => {
+let cardDetailsCleanup = () => {};
+
+function initializeCardDetails() {
+    cardDetailsCleanup();
     const modal = document.querySelector('[data-card-details]');
     if (!modal) return;
 
@@ -9,6 +12,7 @@
     const visibleSeconds = Number(modal.dataset.visibleSeconds);
     let pending = null;
     const shown = new Map();
+    const controller = new AbortController();
 
     const setIcon = (element, name) => {
         element.dataset.icon = name;
@@ -71,7 +75,7 @@
             const tile = toggle.closest('[data-card-tile]');
             if (shown.has(tile)) hide(tile);
             else askForPassword(toggle);
-        });
+        }, {signal: controller.signal});
     });
 
     form.addEventListener('submit', async (event) => {
@@ -102,7 +106,7 @@
         } finally {
             submit.disabled = false;
         }
-    });
+    }, {signal: controller.signal});
 
     document.querySelectorAll('[data-card-copy]').forEach((copy) => {
         copy.addEventListener('click', async () => {
@@ -113,11 +117,20 @@
             setIcon(icon, 'check');
             announce('copiedLabel');
             setTimeout(() => setIcon(icon, 'copy'), 1500);
-        });
+        }, {signal: controller.signal});
     });
 
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) hideAll();
-    });
+    }, {signal: controller.signal});
     window.addEventListener('pagehide', hideAll);
-})();
+    cardDetailsCleanup = () => {
+        hideAll();
+        controller.abort();
+        window.removeEventListener('pagehide', hideAll);
+    };
+}
+
+document.addEventListener('DOMContentLoaded', initializeCardDetails, {once: true});
+document.addEventListener('ajax:page-loaded', initializeCardDetails);
+window.addEventListener('ajax:page-replacing', () => cardDetailsCleanup());
