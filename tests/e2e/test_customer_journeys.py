@@ -5,7 +5,7 @@ from playwright.sync_api import expect
 from accounts.models import Account
 from bank.models import Transaction
 from bank.services.onboarding import approve_application
-from tests.factories import AccountFactory, BeneficiaryFactory
+from tests.factories import PASSWORD, AccountFactory, BeneficiaryFactory
 
 
 def test_an_applicant_waits_for_approval_then_deposits(visit, page):
@@ -100,3 +100,31 @@ def test_a_blocked_customer_can_look_but_not_send(sign_in, customer):
     page.get_by_role("link", name="Transactions").click()
     expect(page).to_have_url(re.compile(r"/transactions/"))
     expect(page.get_by_text("Your account is restricted.")).to_be_visible()
+
+
+def test_card_details_show_after_the_password_then_hide_again(settings, sign_in, customer):
+    settings.CARD_DETAILS = {**settings.CARD_DETAILS, "VISIBLE_SECONDS": 3}
+    card = customer.cards.get()
+    full = " ".join(card.decrypt_number()[i:i + 4] for i in range(0, 16, 4))
+    page = sign_in(customer)
+    page.get_by_role("link", name="Cards").click()
+    number = page.locator("[data-card-number]")
+
+    page.get_by_role("button", name="Show card details").click()
+    page.get_by_label("Password").fill("not-my-password")
+    page.get_by_role("button", name="Show details").click()
+    expect(page.get_by_text("That password is incorrect.")).to_be_visible()
+    expect(number).to_have_text(card.masked_number)
+
+    page.get_by_label("Password").fill(PASSWORD)
+    page.get_by_role("button", name="Show details").click()
+    expect(number).to_have_text(full)
+    expect(page.get_by_text(re.compile(r"Hides in \ds"))).to_be_visible()
+    expect(number).to_have_text(card.masked_number, timeout=6000)
+
+    page.get_by_role("button", name="Show card details").click()
+    page.get_by_label("Password").fill(PASSWORD)
+    page.get_by_role("button", name="Show details").click()
+    expect(number).to_have_text(full)
+    page.get_by_role("button", name="Hide").click()
+    expect(number).to_have_text(card.masked_number)
