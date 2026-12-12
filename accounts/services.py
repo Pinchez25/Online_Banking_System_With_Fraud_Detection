@@ -1,7 +1,16 @@
 """Changes to customers and their profiles that views and the admin share."""
 from django.db import transaction
+from django.utils.translation import gettext_lazy as _
 
 from .models import Profile
+
+PHONE_TAKEN = _("This phone number belongs to another customer.")
+
+
+def phone_in_use(phone_number, *, by_other_than) -> bool:
+    """Whether a customer other than `by_other_than` already has `phone_number`."""
+    return bool(phone_number) and (Profile.objects.filter(phone_number=phone_number)
+                                   .exclude(user_id=by_other_than.pk).exists())
 
 
 def update_profile(form, next_of_kin) -> Profile:

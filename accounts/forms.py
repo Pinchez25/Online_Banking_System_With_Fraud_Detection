@@ -3,11 +3,16 @@ from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.core.exceptions import ValidationError
 from django.forms import inlineformset_factory
 from django.utils.translation import gettext_lazy as _
+from phonenumber_field.formfields import PhoneNumberField
 
 from loans.services import has_open_loan
 
 from .models import KYC, NextOfKin, Profile, User
+from .services import PHONE_TAKEN, phone_in_use
 from .uploads import DOCUMENT_ACCEPT, DOCUMENT_MAX_SIDE, IMAGE_ACCEPT, clean_document, clean_image
+
+PHONE_INVALID = _("Enter a phone number such as +254712345678.")
+PHONE_ATTRS = {"type": "tel", "autocomplete": "tel", "placeholder": "+254712345678"}
 
 
 class AccountRegistrationForm(UserCreationForm):
@@ -30,8 +35,8 @@ class KYCForm(forms.ModelForm):
 
     CONTACT_FIELDS = ("phone_number", "address", "city", "postal_code")
 
-    phone_number = forms.RegexField(label=_("Phone number"), regex=r"^\+?\d{9,15}$", max_length=16,
-                                    error_messages={"invalid": _("Enter a phone number such as +254712345678.")})
+    phone_number = PhoneNumberField(label=_("Phone number"), widget=forms.TextInput(PHONE_ATTRS),
+                                    error_messages={"invalid": PHONE_INVALID})
     address = forms.CharField(label=_("Residential address"), max_length=50)
     city = forms.CharField(label=_("Town or city"), max_length=50)
     postal_code = forms.CharField(label=_("Postal code"), max_length=50, required=False)
@@ -57,6 +62,7 @@ class KYCForm(forms.ModelForm):
 
     def __init__(self, *args, profile=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.profile = profile
         if profile is not None and not self.is_bound:
             for name in self.CONTACT_FIELDS:
                 self.initial.setdefault(name, getattr(profile, name) or "")
@@ -86,6 +92,12 @@ class KYCForm(forms.ModelForm):
                 and not self.instance.id_back and "id_back" not in self.errors):
             self.add_error("id_back", ValidationError(_("Upload the back of the document."), code="required"))
         return data
+
+    def clean_phone_number(self):
+        phone = self.cleaned_data["phone_number"]
+        if self.profile is not None and phone_in_use(phone, by_other_than=self.profile.user):
+            raise ValidationError(PHONE_TAKEN, code="unique")
+        return phone
 
     def clean_id_number(self):
         return self.cleaned_data["id_number"].replace(" ", "").upper()
@@ -136,12 +148,16 @@ class ProfileUpdateForm(forms.ModelForm):
             "postal_code",
         )
         labels = {"postal_code": _("Postal code")}
+        widgets = {"phone_number": forms.TextInput(PHONE_ATTRS)}
+        error_messages = {"phone_number": {"invalid": PHONE_INVALID}}
 
 
 class NextOfKinForm(forms.ModelForm):
     class Meta:
         model = NextOfKin
         fields = ("full_name", "relationship", "phone_number", "email")
+        widgets = {"phone_number": forms.TextInput(PHONE_ATTRS)}
+        error_messages = {"phone_number": {"invalid": PHONE_INVALID}}
 
 
 NextOfKinFormSet = inlineformset_factory(

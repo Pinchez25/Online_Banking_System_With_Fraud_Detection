@@ -118,6 +118,28 @@ def test_profile_shows_the_signed_in_customer(customer_client, customer):
     assert customer.email in customer_client.get(reverse("accounts:profile-detail")).content.decode()
 
 
+def kin_form(phone, **details):
+    form = {"first_name": "Amina", "last_name": "Wanjiru", "address": "Kilimani", "city": "Nairobi",
+            "next_of_kin-TOTAL_FORMS": "1", "next_of_kin-INITIAL_FORMS": "0", "next_of_kin-MIN_NUM_FORMS": "0",
+            "next_of_kin-MAX_NUM_FORMS": "1000", "next_of_kin-0-full_name": "Wanjiku Mwangi",
+            "next_of_kin-0-relationship": "parent", "next_of_kin-0-phone_number": phone}
+    return form | details
+
+
+def test_a_profile_cannot_take_another_customers_phone_number(customer_client, customer):
+    Profile.objects.filter(user=CustomerFactory()).update(phone_number="+254700000009")
+    response = customer_client.post(reverse("accounts:profile-update"),
+                                    kin_form("+254711000000", phone_number="0700 000 009"))
+    assert response.context["form"].errors["phone_number"] == ["This phone number belongs to another customer."]
+
+
+def test_next_of_kin_phone_numbers_must_be_real_numbers(customer_client, customer):
+    response = customer_client.post(reverse("accounts:profile-update"), kin_form("call me"))
+    assert response.context["next_of_kin_formset"].errors[0]["phone_number"] == [
+        "Enter a phone number such as +254712345678."]
+    assert not customer.profile.next_of_kin.exists()
+
+
 def test_profile_update_saves_details_and_next_of_kin(customer_client, customer):
     kin = [("Wanjiku Mwangi", "parent", "+254700000001", ""), ("Kamau Mwangi", "sibling", "+254700000002", "k@example.com")]
     form = {"first_name": "Amina", "last_name": "Wanjiru", "phone_number": "+254700000001", "address": "Kilimani",

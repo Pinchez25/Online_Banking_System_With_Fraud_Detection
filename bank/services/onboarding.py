@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 
 from accounts.models import KYC, Profile, User
 from accounts.policies import ensure_not_own
+from accounts.services import PHONE_TAKEN, phone_in_use
 from accounts.validators import luhn_checksum_ok
 from bank.models import AccountHolder, BankAccount, Card, Notification
 from bank.services import card_vault
@@ -79,6 +80,8 @@ def submit_kyc(user: User, *, details: dict, contact: dict) -> KYC:
                 KYC.Status.APPROVED: _("Your details are already verified."),
                 KYC.Status.REJECTED: _("Your application was not approved. Contact support for help."),
             }[kyc.status])
+        if phone_in_use(contact.get("phone_number"), by_other_than=user):
+            raise KYCError(str(PHONE_TAKEN))
         kyc = kyc or KYC(user=user)
         for field, value in details.items():
             setattr(kyc, field, value)

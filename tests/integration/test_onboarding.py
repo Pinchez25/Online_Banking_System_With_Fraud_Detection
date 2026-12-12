@@ -6,12 +6,19 @@ from django.core.files.storage import storages
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from accounts.models import KYC, User
+from accounts.models import KYC, Profile, User
 from accounts.validators import luhn_checksum_ok
 from bank.models import AccountHolder, BankAccount, Beneficiary, Card, Notification
 from bank.services.beneficiaries import BeneficiaryError, add_beneficiary
 from bank.services.cards import CardRequestError, request_card
-from bank.services.onboarding import KYCError, approve_kyc, open_bank_account, reject_kyc, request_kyc_changes
+from bank.services.onboarding import (
+    KYCError,
+    approve_kyc,
+    open_bank_account,
+    reject_kyc,
+    request_kyc_changes,
+    submit_kyc,
+)
 from tests.factories import BankAccountFactory, BeneficiaryFactory, CustomerFactory, KYCFactory
 from tests.uploads import documents, jpeg
 
@@ -58,6 +65,22 @@ class TestKYCForm:
         client.force_login(CustomerFactory(unverified=True))
         response = client.post(reverse("accounts:kyc"), {**KYC_FORM, **documents()})
         assert "already exists" in str(response.context["form"].errors)
+
+    def test_a_phone_number_belongs_to_one_customer_however_it_is_written(self, client):
+        Profile.objects.filter(user=CustomerFactory()).update(phone_number="+254712345678")
+        applicant = CustomerFactory(unverified=True)
+        client.force_login(applicant)
+        response = client.post(reverse("accounts:kyc"), {**KYC_FORM, **documents(), "phone_number": "0712 345 678"})
+        assert response.context["form"].errors["phone_number"] == ["This phone number belongs to another customer."]
+        with pytest.raises(KYCError, match="another customer"):
+            submit_kyc(applicant, details={}, contact={"phone_number": "+254712345678"})
+
+    def test_phone_numbers_are_stored_in_one_format(self, client):
+        applicant = CustomerFactory(unverified=True)
+        client.force_login(applicant)
+        client.post(reverse("accounts:kyc"), {**KYC_FORM, **documents(), "phone_number": "0712 345 678"})
+        applicant.profile.refresh_from_db()
+        assert applicant.profile.phone_number.as_e164 == "+254712345678"
 
     def test_submitted_details_are_shown_not_editable(self, client):
         kyc = submitted()

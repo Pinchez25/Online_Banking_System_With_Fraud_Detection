@@ -1,6 +1,7 @@
 from django.core.cache import cache
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+from phonenumber_field.modelfields import PhoneNumberField
 
 
 class Institution(models.Model):
@@ -13,7 +14,7 @@ class Institution(models.Model):
     legal_notice = models.CharField(_("Legal notice"), max_length=160, blank=True,
                                     help_text=_('Shown in footers, e.g. "Registered in Kenya."'))
     support_email = models.EmailField(_("Support email"))
-    support_phone = models.CharField(_("Support phone"), max_length=40)
+    support_phone = PhoneNumberField(_("Support phone"))
 
     class Meta:
         verbose_name = _("bank profile")

@@ -12,7 +12,7 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture(autouse=True)
 def acme(settings):
     settings.INSTITUTION_DEFAULTS = {"name": "Acme Bank", "legal_notice": "Licensed somewhere.",
-                                     "support_email": "help@acme.test", "support_phone": "+1 555 0100"}
+                                     "support_email": "help@acme.test", "support_phone": "+254 20 000 0000"}
     settings.BANK_CURRENCY = "USD"
 
 

@@ -8,6 +8,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_cleanup import cleanup
+from phonenumber_field.modelfields import PhoneNumberField
 
 from accounts.uploads import kyc_document_path, kyc_storage, profile_photo_path
 from bank.products import AccountType
@@ -69,7 +70,8 @@ class Profile(models.Model):
     first_name = models.CharField(_("First Name"), max_length=50, blank=True, default="")
     last_name = models.CharField(_("Last Name"), max_length=50, blank=True, default="")
     profile_image = models.FileField(_("Photo"), blank=True, upload_to=profile_photo_path)
-    phone_number = models.CharField(_("Phone Number"), max_length=50, null=True, blank=True)
+    phone_number = PhoneNumberField(_("Phone Number"), null=True, blank=True, unique=True, error_messages={
+        "unique": _("This phone number belongs to another customer.")})
     address = models.CharField(_("Address"), max_length=50, null=True, blank=True)
     city = models.CharField(_("City"), max_length=50, null=True, blank=True)
     postal_code = models.CharField(_("Postal Code"), max_length=50, null=True, blank=True)
@@ -107,7 +109,7 @@ class NextOfKin(models.Model):
     )
     full_name = models.CharField(_("Full Name"), max_length=100)
     relationship = models.CharField(_("Relationship"), max_length=20, choices=RELATIONSHIP_CHOICES)
-    phone_number = models.CharField(_("Phone Number"), max_length=50)
+    phone_number = PhoneNumberField(_("Phone Number"))
     email = models.EmailField(_("Email"), blank=True)
     created = models.DateTimeField(_("Created"), auto_now_add=True)
     updated = models.DateTimeField(_("Updated"), auto_now=True)

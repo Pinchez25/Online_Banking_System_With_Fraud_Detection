@@ -20,7 +20,7 @@ INSTITUTION_DEFAULTS = {
     "name": os.getenv("BANK_NAME", "Demo Bank"),
     "legal_notice": os.getenv("BANK_LEGAL_NOTICE", ""),
     "support_email": os.getenv("BANK_SUPPORT_EMAIL", "support@example.com"),
-    "support_phone": os.getenv("BANK_SUPPORT_PHONE", "+000 000 000"),
+    "support_phone": os.getenv("BANK_SUPPORT_PHONE", "+254 20 000 0000"),
 }
 BANK_CURRENCY = os.getenv("BANK_CURRENCY", "KES")
 TIME_ZONE = os.getenv("TIME_ZONE", "Africa/Nairobi")
@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "phonenumber_field",
     'events.apps.EventsConfig',
     'bank.apps.BankConfig',
     'accounts.apps.AccountsConfig',
@@ -211,6 +212,11 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
 ]
 LANGUAGE_CODE = "en-GB"
+
+# Phone numbers are validated with the phonenumbers library and stored as E.164 (+254712345678), so
+# one number written two ways (0712 345 678, +254712345678) is still one number.
+PHONENUMBER_DEFAULT_REGION = os.getenv("PHONENUMBER_DEFAULT_REGION", "KE")
+PHONENUMBER_DEFAULT_FORMAT = "INTERNATIONAL"
 LANGUAGES = [
     ("en-gb", _("English")),
     ("sw", _("Kiswahili")),
