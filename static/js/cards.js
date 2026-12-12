@@ -1,7 +1,6 @@
-// The eye on a card shows its full details after the customer re-enters their password, then hides them again.
 let cardDetailsCleanup = () => {};
 
-function initializeCardDetails() {
+function initialiseCardDetails() {
     cardDetailsCleanup();
     const modal = document.querySelector('[data-card-details]');
     if (!modal) return;
@@ -10,9 +9,13 @@ function initializeCardDetails() {
     const error = modal.querySelector('[data-card-details-error]');
     const status = document.querySelector('[data-card-status]');
     const visibleSeconds = Number(modal.dataset.visibleSeconds);
-    let pending = null;
     const shown = new Map();
     const controller = new AbortController();
+    const {signal} = controller;
+    let pending = null;
+
+    const listen = (target, type, handler) => target.addEventListener(type, handler, {signal});
+    const tileOf = (element) => element.closest('[data-card-tile]');
 
     const setIcon = (element, name) => {
         element.dataset.icon = name;
@@ -23,13 +26,21 @@ function initializeCardDetails() {
         if (status) status.textContent = status.dataset[label];
     };
 
-    const setToggle = (tile, revealed) => {
+    const showError = (message) => {
+        error.textContent = message;
+        error.hidden = false;
+    };
+
+    const setRevealed = (tile, revealed) => {
         const toggle = tile.querySelector('[data-card-toggle]');
         const label = revealed ? toggle.dataset.labelHide : toggle.dataset.labelShow;
         toggle.setAttribute('aria-pressed', String(revealed));
         toggle.setAttribute('aria-label', label);
         toggle.title = label;
         setIcon(toggle.querySelector('[data-icon]'), revealed ? 'eye-off' : 'eye');
+        tile.querySelector('[data-card-copy]').hidden = !revealed;
+        tile.querySelector('[data-card-timer]').hidden = !revealed;
+        tile.classList.toggle('bank-card--revealed', revealed);
     };
 
     const hide = (tile) => {
@@ -39,98 +50,98 @@ function initializeCardDetails() {
         shown.delete(tile);
         const number = tile.querySelector('[data-card-number]');
         number.textContent = number.dataset.masked;
-        tile.querySelector('[data-card-copy]').hidden = true;
-        tile.querySelector('[data-card-timer]').hidden = true;
-        tile.classList.remove('bank-card--revealed');
-        setToggle(tile, false);
+        setRevealed(tile, false);
         announce('hiddenLabel');
     };
 
     const hideAll = () => [...shown.keys()].forEach(hide);
 
-    const show = (tile, details) => {
-        tile.querySelector('[data-card-number]').textContent = details.number;
-        tile.querySelector('[data-card-copy]').hidden = false;
+    const show = (tile, {number}) => {
+        tile.querySelector('[data-card-number]').textContent = number;
+        setRevealed(tile, true);
         const timer = tile.querySelector('[data-card-timer]');
-        timer.hidden = false;
         timer.style.animation = 'none';
         void timer.offsetWidth;
         timer.style.animation = `bank-card-timer ${visibleSeconds}s linear forwards`;
-        tile.classList.add('bank-card--revealed');
-        setToggle(tile, true);
-        shown.set(tile, {number: details.number.replace(/\s/g, ''), timer: setTimeout(() => hide(tile), visibleSeconds * 1000)});
+        shown.set(tile, {
+            number: number.replace(/\s/g, ''),
+            timer: setTimeout(() => hide(tile), visibleSeconds * 1000),
+        });
         announce('shownLabel');
     };
 
     const askForPassword = (toggle) => {
-        pending = {url: toggle.dataset.cardDetailsUrl, tile: toggle.closest('[data-card-tile]'), toggle};
+        pending = {url: toggle.dataset.cardDetailsUrl, tile: tileOf(toggle), toggle};
         form.reset();
         error.hidden = true;
         modal.hidden = false;
         form.querySelector('input[name="password"]').focus();
     };
 
+    const isStale = (request) => signal.aborted || request !== pending || modal.hidden;
+
     document.querySelectorAll('[data-card-toggle]').forEach((toggle) => {
-        toggle.addEventListener('click', () => {
-            const tile = toggle.closest('[data-card-tile]');
+        listen(toggle, 'click', () => {
+            const tile = tileOf(toggle);
             if (shown.has(tile)) hide(tile);
             else askForPassword(toggle);
-        }, {signal: controller.signal});
+        });
     });
 
-    form.addEventListener('submit', async (event) => {
+    listen(form, 'submit', async (event) => {
         event.preventDefault();
-        if (!pending) return;
+        const request = pending;
+        if (!request) return;
         const submit = form.querySelector('[type="submit"]');
         submit.disabled = true;
         try {
-            const response = await fetch(pending.url, {
+            const response = await fetch(request.url, {
                 method: 'POST',
                 body: new FormData(form),
                 credentials: 'same-origin',
                 headers: {'X-Requested-With': 'fetch'},
+                signal,
             });
             const body = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                error.textContent = body.error || modal.dataset.failureLabel;
-                error.hidden = false;
+            if (isStale(request)) return;
+            if (!response.ok || !body.number) {
+                showError(body.error || modal.dataset.failureLabel);
                 return;
             }
             form.reset();
             modal.hidden = true;
-            show(pending.tile, body);
-            pending.toggle.focus();
+            show(request.tile, body);
+            request.toggle.focus();
         } catch {
-            error.textContent = modal.dataset.failureLabel;
-            error.hidden = false;
+            if (!isStale(request)) showError(modal.dataset.failureLabel);
         } finally {
             submit.disabled = false;
         }
-    }, {signal: controller.signal});
+    });
 
     document.querySelectorAll('[data-card-copy]').forEach((copy) => {
-        copy.addEventListener('click', async () => {
-            const state = shown.get(copy.closest('[data-card-tile]'));
+        listen(copy, 'click', async () => {
+            const state = shown.get(tileOf(copy));
             if (!state) return;
             await navigator.clipboard.writeText(state.number);
             const icon = copy.querySelector('[data-icon]');
             setIcon(icon, 'check');
             announce('copiedLabel');
             setTimeout(() => setIcon(icon, 'copy'), 1500);
-        }, {signal: controller.signal});
+        });
     });
 
-    document.addEventListener('visibilitychange', () => {
+    listen(document, 'visibilitychange', () => {
         if (document.hidden) hideAll();
-    }, {signal: controller.signal});
-    window.addEventListener('pagehide', hideAll);
+    });
+    listen(window, 'pagehide', hideAll);
+
     cardDetailsCleanup = () => {
         hideAll();
         controller.abort();
-        window.removeEventListener('pagehide', hideAll);
     };
 }
 
-document.addEventListener('DOMContentLoaded', initializeCardDetails, {once: true});
-document.addEventListener('ajax:page-loaded', initializeCardDetails);
+document.addEventListener('DOMContentLoaded', initialiseCardDetails, {once: true});
+document.addEventListener('ajax:page-loaded', initialiseCardDetails);
 window.addEventListener('ajax:page-replacing', () => cardDetailsCleanup());
