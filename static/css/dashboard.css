@@ -149,6 +149,37 @@ button {
 .sidebar__nav {
     flex: 1;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    /* The bar sits in the sidebar's padding, so the links keep their full width. */
+    margin-right: -10px;
+    padding-right: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(217, 222, 212, 0.14) transparent;
+}
+
+.sidebar__nav:hover,
+.sidebar__nav:focus-within {
+    scrollbar-color: rgba(217, 222, 212, 0.32) transparent;
+}
+
+/* Browsers without scrollbar-color (Safari). */
+.sidebar__nav::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sidebar__nav::-webkit-scrollbar-track,
+.sidebar__nav::-webkit-scrollbar-button {
+    display: none;
+    background: transparent;
+}
+
+.sidebar__nav::-webkit-scrollbar-thumb {
+    background: rgba(217, 222, 212, 0.14);
+    border-radius: 999px;
+}
+
+.sidebar__nav:hover::-webkit-scrollbar-thumb {
+    background: rgba(217, 222, 212, 0.32);
 }
 
 .sidebar__group {
@@ -941,6 +972,44 @@ button {
     display: inline-flex;
     align-items: center;
     gap: 7px;
+}
+
+/* A button whose request is under way: a spinner in the button's own colour replaces its label,
+   and the button keeps its size. --spinner-color is set from the label colour when loading starts. */
+.is-loading {
+    position: relative;
+    color: transparent !important;
+    cursor: progress;
+}
+
+.is-loading > * {
+    visibility: hidden;
+}
+
+.is-loading::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 1.1em;
+    height: 1.1em;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--spinner-color) 25%, transparent);
+    border-top-color: var(--spinner-color);
+    animation: button-spin 0.7s linear infinite;
+}
+
+form[aria-busy="true"] :is(button, input)[type="submit"]:disabled:not(.is-loading) {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+@keyframes button-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .is-loading::after { animation-duration: 1.6s; }
 }
 
 .btn--primary {

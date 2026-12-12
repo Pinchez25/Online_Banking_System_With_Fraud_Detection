@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="{% static 'css/auth.css' %}">
     {% block extra_css %}{% endblock %}
 </head>
-<body data-form-error="{% translate "We couldn't send that. Check your connection and try again." %}">
+<body data-show-password="{% translate 'Show password' %}" data-hide-password="{% translate 'Hide password' %}" data-form-error="{% translate "We couldn't send that. Check your connection and try again." %}">
 {% include "partials/icons.html" %}
 
 <div class="shell">

@@ -94,6 +94,7 @@ function initialiseCardDetails() {
         if (!request) return;
         const submit = form.querySelector('[type="submit"]');
         submit.disabled = true;
+        const stopLoading = showLoading(submit);
         try {
             const response = await fetch(request.url, {
                 method: 'POST',
@@ -115,6 +116,7 @@ function initialiseCardDetails() {
         } catch {
             if (!isStale(request)) showError(modal.dataset.failureLabel);
         } finally {
+            stopLoading();
             submit.disabled = false;
         }
     });

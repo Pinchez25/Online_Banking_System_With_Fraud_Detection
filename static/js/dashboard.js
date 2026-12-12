@@ -179,7 +179,9 @@ async function submitAjaxForm(event) {
 
     event.preventDefault();
     const data = submitter ? new FormData(form, submitter) : new FormData(form);
+    const entered = snapshotForm(form, url, method);
     const restoreControls = disableSubmitControls(form);
+    const stopLoading = showLoading(submitter || form.querySelector('button[type="submit"], input[type="submit"]'));
     form.setAttribute('aria-busy', 'true');
 
     try {
@@ -193,15 +195,96 @@ async function submitAjaxForm(event) {
         }
 
         const response = await fetch(url, options);
-        if (!await replaceAjaxPage(response, true)) showAjaxFormError(form);
+        // A POST answered with a page rather than a redirect is the form again, with errors.
+        const showsErrors = method === 'POST' && response.ok && !response.redirected;
+        if (!await replaceAjaxPage(response, true, showsErrors ? () => restoreForm(entered) : null)) {
+            showAjaxFormError(form);
+        }
     } catch {
         showAjaxFormError(form);
     } finally {
+        stopLoading();
         if (form.isConnected) {
             form.removeAttribute('aria-busy');
             restoreControls();
         }
     }
+}
+
+// The pressed button shows a spinner in its own colour, keeping its size. Quick answers never flash it.
+function showLoading(button) {
+    if (!button) return () => {};
+    const timer = window.setTimeout(() => {
+        button.style.setProperty('--spinner-color', getComputedStyle(button).color);
+        button.classList.add('is-loading');
+        button.setAttribute('aria-busy', 'true');
+    }, 150);
+    return () => {
+        window.clearTimeout(timer);
+        button.classList.remove('is-loading');
+        button.removeAttribute('aria-busy');
+        button.style.removeProperty('--spinner-color');
+    };
+}
+
+function formsSending(path, method, base) {
+    return [...document.forms].filter((form) => {
+        const formMethod = (form.getAttribute('method') || '').toUpperCase() === 'POST' ? 'POST' : 'GET';
+        return formMethod === method && new URL(form.getAttribute('action') || base, base).pathname === path;
+    });
+}
+
+// What the customer entered, so a page that comes back with errors can be filled in again.
+function snapshotForm(form, url, method) {
+    return {
+        path: url.pathname,
+        method,
+        index: formsSending(url.pathname, method, location.href).indexOf(form),
+        controls: [...form.elements].filter((control) => control.name).map((control) => ({
+            name: control.name,
+            value: control.value,
+            checked: control.checked,
+            files: control.type === 'file' ? [...control.files] : [],
+            selected: control.tagName === 'SELECT' ? [...control.selectedOptions].map((option) => option.value) : [],
+        })),
+    };
+}
+
+// Fills the re-rendered form with what was entered, files included. Passwords stay empty, hidden fields keep
+// the server's values, and a file is dropped from a field whose error is about that file. Returns the form.
+function restoreForm(entered) {
+    const forms = formsSending(entered.path, entered.method, location.href);
+    const form = forms[entered.index] ?? forms[0];
+    if (!form) return null;
+    const saved = Map.groupBy(entered.controls, (control) => control.name);
+    const seen = new Map();
+    const skipped = new Set(['hidden', 'password', 'submit', 'button', 'reset', 'image']);
+    for (const control of form.elements) {
+        if (!control.name || skipped.has(control.type) || !saved.has(control.name)) continue;
+        const values = saved.get(control.name);
+        if (control.type === 'checkbox' || control.type === 'radio') {
+            control.checked = values.some((value) => value.checked && value.value === control.value);
+            continue;
+        }
+        const position = seen.get(control.name) ?? 0;
+        seen.set(control.name, position + 1);
+        const value = values[position];
+        if (!value) continue;
+        if (control.type === 'file') {
+            if (value.files.length && !control.closest('.field')?.querySelector('.field__error')) {
+                const transfer = new DataTransfer();
+                value.files.forEach((file) => transfer.items.add(file));
+                control.files = transfer.files;
+            }
+        } else if (control.tagName === 'SELECT') {
+            [...control.options].forEach((option) => {
+                option.selected = value.selected.includes(option.value);
+            });
+        } else {
+            control.value = value.value;
+        }
+    }
+    return form;
 }
 
 function disableSubmitControls(form) {
@@ -230,7 +313,7 @@ function wireNotificationViews() {
     });
 }
 
-async function replaceAjaxPage(response, addHistory) {
+async function replaceAjaxPage(response, addHistory, afterSwap = null) {
     const contentType = response.headers.get('content-type') || '';
     if (!contentType.includes('text/html')) return false;
 
@@ -253,9 +336,12 @@ async function replaceAjaxPage(response, addHistory) {
     document.documentElement.lang = nextDocument.documentElement.lang;
     syncStylesheets(nextDocument);
     replaceBody(nextDocument.body);
+    const restored = afterSwap?.();
     document.dispatchEvent(new Event('ajax:page-loaded'));
     const anchor = nextUrl.hash && document.getElementById(decodeURIComponent(nextUrl.hash.slice(1)));
-    if (anchor) anchor.scrollIntoView();
+    const firstError = restored?.querySelector('.field__error, [role="alert"]');
+    if (firstError) firstError.scrollIntoView({block: 'center'});
+    else if (anchor) anchor.scrollIntoView();
     else window.scrollTo(0, 0);
     document.querySelector('[autofocus]')?.focus();
     return true;
@@ -455,15 +541,38 @@ function updateNotificationCount(kind, count) {
     badge.hidden = count < 1;
 }
 
+// Every password field gets an eye that shows or hides what was typed.
 function wirePasswordToggles() {
-    document.querySelectorAll('[data-password-toggle]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const input = document.getElementById(btn.dataset.passwordToggle);
-            if (!input) return;
-            const showing = input.type === 'text';
-            input.type = showing ? 'password' : 'text';
-            btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+    const {showPassword, hidePassword} = document.body.dataset;
+    document.querySelectorAll('input[type="password"]:not([data-password-toggled])').forEach((input) => {
+        input.dataset.passwordToggled = '';
+        // Name the field from its label text alone, not the eye's label inside the same <label>.
+        const caption = input.closest('label')?.querySelector(':scope > span:first-child');
+        if (caption && !input.hasAttribute('aria-labelledby')) {
+            caption.id ||= `${input.id || input.name}-label`;
+            input.setAttribute('aria-labelledby', caption.id);
+        }
+        const wrapper = document.createElement('div');
+        wrapper.className = 'field__with-action';
+        input.before(wrapper);
+        wrapper.append(input);
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'field__icon-btn';
+        button.innerHTML = '<span class="icon"><svg width="1em" height="1em"><use href="#icon-eye"></use></svg></span>';
+        const render = (visible) => {
+            button.setAttribute('aria-label', visible ? hidePassword : showPassword);
+            button.setAttribute('aria-pressed', String(visible));
+            button.querySelector('use').setAttribute('href', visible ? '#icon-eye-off' : '#icon-eye');
+        };
+        button.addEventListener('click', () => {
+            const visible = input.type === 'password';
+            input.type = visible ? 'text' : 'password';
+            render(visible);
         });
+        render(false);
+        wrapper.append(button);
     });
 }
 

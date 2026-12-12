@@ -31,12 +31,7 @@
 
         <label class="field" for="id_password">
             <span>{% translate "Password" %}</span>
-            <div class="field__with-action">
-                <input type="password" name="password" id="id_password" autocomplete="current-password" required>
-                <button type="button" class="field__icon-btn" data-password-toggle="id_password" aria-label="{% translate 'Show password' %}">
-                    <span class="icon" data-icon="eye"></span>
-                </button>
-            </div>
+            <input type="password" name="password" id="id_password" autocomplete="current-password" required>
             {% if form.password.errors %}<span class="field__error">{{ form.password.errors|join:" " }}</span>{% endif %}
         </label>
 

@@ -175,19 +175,19 @@ def test_the_eye_shows_card_details_after_the_password_then_hides_them(settings,
     expect(page.locator(".bank-card").get_by_text(account_of(customer).number)).to_be_visible()
 
     page.get_by_role("button", name="Show card details").click()
-    page.get_by_label("Password").fill("not-my-password")
+    page.get_by_label("Password", exact=True).fill("not-my-password")
     page.get_by_role("button", name="Show details").click()
     expect(page.get_by_text("That password is incorrect.")).to_be_visible()
     expect(number).to_have_text(card.masked_number)
 
-    page.get_by_label("Password").fill(PASSWORD)
+    page.get_by_label("Password", exact=True).fill(PASSWORD)
     page.get_by_role("button", name="Show details").click()
     expect(number).to_have_text(full)
     expect(page.get_by_role("button", name="Copy card number")).to_be_visible()
     expect(number).to_have_text(card.masked_number, timeout=6000)
 
     page.get_by_role("button", name="Show card details").click()
-    page.get_by_label("Password").fill(PASSWORD)
+    page.get_by_label("Password", exact=True).fill(PASSWORD)
     page.get_by_role("button", name="Show details").click()
     expect(number).to_have_text(full)
     page.get_by_role("button", name="Hide card details").click()
