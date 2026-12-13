@@ -198,6 +198,8 @@ FRAUD = {
     "BLOCK_THRESHOLD": 0.9,
     "MODEL_CACHE_SECONDS": 60,
     "ALERT_EMAIL": os.getenv("FRAUD_ALERT_EMAIL", ""),
+    # Cash at or above this must be reported, so deposits kept just under it that add up past it are flagged.
+    "CASH_REPORTING_THRESHOLD": int(os.getenv("FRAUD_CASH_REPORTING_THRESHOLD", "1000000")),
 }
 
 AUTH_PASSWORD_VALIDATORS = [

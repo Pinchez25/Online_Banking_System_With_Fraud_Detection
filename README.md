@@ -96,9 +96,12 @@ flowchart TD
 - **Behavioural profiles** (`fraud/profiles.py`): per-account Redis hashes, 24h sliding-window
   sorted sets and payee graphs. One pipelined round trip per score.
 - **Behavioural rules** (`fraud/rules.py`): velocity burst, amount spike (z-score against the
-  account's own history), account drain, large first payment to a new payee, unusual hour,
-  pass-through (mule cash-out) and recipient fan-in. Combined with the model by noisy-OR.
+  account's own history), account drain in one payment or several within 24 hours, large first payment to a
+  new payee, payments to several new payees in a day, a dormant account waking up, unusual hour, pass-through
+  (mule cash-out), recipient fan-in, and cash structuring (deposits kept under
+  `FRAUD_CASH_REPORTING_THRESHOLD` that add up past it). Combined with the model by noisy-OR.
   One rule escalates to *manual review*; several firing together, or the model's high-precision band, block.
+  `tests/unit/test_fraud_scenarios.py` plays common fraud patterns and ordinary banking through the engine.
 - **Fraud hold**: a block restricts the account's holders instead of closing anything. A blocked customer
   stays signed in with read-only access and can still receive deposits. Withdrawals, transfers and loan
   repayments from any account they hold are refused, and pending payments touching those accounts wait

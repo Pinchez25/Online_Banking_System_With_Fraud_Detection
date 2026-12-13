@@ -26,6 +26,8 @@ HISTORY_SIGNALS = (
     "sender_out_count_1h",
     "sender_out_sum_24h",
     "sender_in_sum_24h",
+    "sender_in_count_24h",
+    "sender_new_payees_24h",
     "sender_hour_count",
     "is_new_payee",
     "recipient_in_count",
@@ -65,6 +67,7 @@ def derive_features(signals: pd.DataFrame, now_ts) -> pd.DataFrame:
     variance = np.where(n > 1, s["sender_out_sumsq"] / n.where(n > 0, 1) - mean**2, 0.0)
     std = np.sqrt(np.clip(variance, 0.0, None))
     recipient_balance = s["recipient_balance"].astype(float)
+    out_sum_24h = s["sender_out_sum_24h"].astype(float)
 
     return pd.DataFrame(
         {
@@ -85,7 +88,12 @@ def derive_features(signals: pd.DataFrame, now_ts) -> pd.DataFrame:
             "amount_to_mean": np.where(mean > 0, amount / np.where(mean > 0, mean, 1), 0.0),
             "amount_zscore": np.clip(np.where(std > 0, (amount - mean) / np.where(std > 0, std, 1), 0.0), -10, 50),
             "sender_velocity_1h": s["sender_out_count_1h"].astype(float),
-            "log_sender_out_sum_24h": np.log1p(s["sender_out_sum_24h"].astype(float)),
+            "log_sender_out_sum_24h": np.log1p(out_sum_24h),
+            "sender_out_sum_24h": out_sum_24h,
+            "drained_24h": np.minimum((out_sum_24h + amount) / np.maximum(s["sender_balance"] + out_sum_24h, 1.0), 10.0),
+            "new_payees_24h": s["sender_new_payees_24h"].astype(float) + s["is_new_payee"].astype(float).fillna(0.0),
+            "sender_in_count_24h": s["sender_in_count_24h"].astype(float),
+            "sender_in_sum_24h": s["sender_in_sum_24h"].astype(float),
             "passthrough_ratio": s["sender_in_sum_24h"] / np.maximum(amount, 1.0),
             "hours_since_last_out": (now_ts - s["sender_last_out_ts"]) / HOUR_SECONDS,
             "sender_hour_share": np.where(n > 0, s["sender_hour_count"] / n.where(n > 0, 1), np.nan),

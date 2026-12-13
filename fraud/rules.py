@@ -1,13 +1,16 @@
 """Behavioural rules: deviations from an account's *own* history, plus
-network patterns (mule fan-in, pass-through). Weights combine as a noisy-OR,
-so several weak signals add up without any single rule being decisive."""
+network patterns (mule fan-in, pass-through) and cash structuring. Weights
+combine as a noisy-OR, so several weak signals add up without any single rule
+being decisive. A weight of 0.5 or more sends a payment to review by itself."""
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
 from typing import ClassVar
 
-from fraud.features import OUTFLOW_TYPES, TRANSFER
+from django.conf import settings
+
+from fraud.features import DEPOSIT, OUTFLOW_TYPES, TRANSFER
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +71,18 @@ class AccountDrain(Rule):
             return f"moves {min(f['drain_ratio'], 1):.0%} of the available balance"
 
 
+class CumulativeDrain(Rule):
+    """The balance leaves in several payments, each too small to look like a drain on its own."""
+    code, weight = "cumulative_drain", 0.5
+    min_share, min_balance = 0.8, 1_000
+
+    def detail(self, f):
+        if (f["sender_out_sum_24h"] > 0 and f["drain_ratio"] < AccountDrain.min_ratio
+                and f["drained_24h"] >= self.min_share
+                and f["sender_balance"] + f["sender_out_sum_24h"] >= self.min_balance):
+            return f"with today's earlier payments, {min(f['drained_24h'], 1):.0%} of the balance left within 24 hours"
+
+
 class NewPayeeLargeAmount(Rule):
     code, weight = "new_payee_large_amount", 0.35
     applies_to = frozenset({TRANSFER})
@@ -80,6 +95,31 @@ class NewPayeeLargeAmount(Rule):
             return f"first payment to this payee at {f['amount_to_mean']:.1f}x the usual amount"
         if f["sender_out_count"] < 3 and f["amount"] >= self.cold_start_amount:
             return "large first payment to a new payee from an account with little history"
+
+
+class NewPayeeFanOut(Rule):
+    """Money sprayed across several accounts it has never paid before: a taken-over account being emptied,
+    or a mule passing money on."""
+    code, weight = "new_payee_fan_out", 0.5
+    applies_to = frozenset({TRANSFER})
+    min_new_payees = 3
+
+    def detail(self, f):
+        if f["is_new_payee"] == 1 and f["new_payees_24h"] >= self.min_new_payees:
+            return f"{int(f['new_payees_24h'])} payees paid for the first time within 24 hours"
+
+
+class DormantReactivation(Rule):
+    """An account quiet for months suddenly moves a large share of its balance or an unusual amount."""
+    code, weight = "dormant_reactivation", 0.4
+    min_idle_days, mean_multiple, min_drain = 90, 3.0, 0.5
+
+    def detail(self, f):
+        idle_hours = f["hours_since_last_out"]
+        if not _ok(idle_hours) or idle_hours < self.min_idle_days * 24:
+            return None
+        if f["amount_to_mean"] >= self.mean_multiple or f["drain_ratio"] >= self.min_drain:
+            return f"first payment out in {int(idle_hours // 24)} days, and a large one"
 
 
 class UnusualHour(Rule):
@@ -104,7 +144,7 @@ class PassThrough(Rule):
 
 class MuleFanIn(Rule):
     """Recipient is collecting from many payers: a hallmark of mule accounts."""
-    code, weight = "mule_fan_in", 0.45
+    code, weight = "mule_fan_in", 0.5
     applies_to = frozenset({TRANSFER})
     min_inbound_24h = 10
 
@@ -113,9 +153,23 @@ class MuleFanIn(Rule):
             return f"recipient received {int(f['recipient_in_count_24h'])} payments in the last 24h"
 
 
+class Structuring(Rule):
+    """Cash split into deposits that each stay under the reporting threshold but together pass it."""
+    code, weight = "structuring", 0.5
+    applies_to = frozenset({DEPOSIT})
+    min_earlier = 2
+
+    def detail(self, f):
+        threshold = settings.FRAUD["CASH_REPORTING_THRESHOLD"]
+        total = f["sender_in_sum_24h"] + f["amount"]
+        if f["sender_in_count_24h"] >= self.min_earlier and f["amount"] < threshold <= total:
+            return (f"{int(f['sender_in_count_24h']) + 1} sums paid in within 24 hours add up to {total:,.0f}, "
+                    f"past the {threshold:,.0f} reporting threshold, though none reaches it alone")
+
+
 DEFAULT_RULES: tuple[Rule, ...] = (
-    VelocityBurst(), AmountSpike(), AccountDrain(), NewPayeeLargeAmount(),
-    UnusualHour(), PassThrough(), MuleFanIn(),
+    VelocityBurst(), AmountSpike(), AccountDrain(), CumulativeDrain(), NewPayeeLargeAmount(), NewPayeeFanOut(),
+    DormantReactivation(), UnusualHour(), PassThrough(), MuleFanIn(), Structuring(),
 )
 
 

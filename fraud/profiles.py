@@ -5,6 +5,7 @@ Per account:
   fp:{id}:out      zset   outflows in the last 24h  (member "txn|amount", score ts)
   fp:{id}:in       zset   inflows in the last 24h
   fp:{id}:payees   set    accounts this account has paid
+  fp:{id}:new      zset   first payments to a payee in the last 24h  (member transaction, score ts)
   fp:{id}:senders  set    accounts that have paid this account
 
 `snapshot` reads everything needed to score one event in a single pipelined
@@ -52,12 +53,13 @@ class ProfileStore:
         pipe.zcount(_k(sender, "out"), hour_ago, "+inf")
         pipe.zrangebyscore(_k(sender, "out"), day_ago, "+inf")
         pipe.zrangebyscore(_k(sender, "in"), day_ago, "+inf")
+        pipe.zcount(_k(sender, "new"), day_ago, "+inf")
         if recipient:
             pipe.sismember(_k(sender, "payees"), recipient)
             pipe.hget(_k(recipient), "in_n")
             pipe.zrangebyscore(_k(recipient, "in"), day_ago, "+inf")
             pipe.scard(_k(recipient, "senders"))
-        sender_hash, out_1h, out_24h, in_24h, *recipient_data = pipe.execute()
+        sender_hash, out_1h, out_24h, in_24h, new_payees_24h, *recipient_data = pipe.execute()
 
         signals = {
             "sender_out_count": int(sender_hash.get("out_n", 0)),
@@ -67,6 +69,8 @@ class ProfileStore:
             "sender_out_count_1h": out_1h,
             "sender_out_sum_24h": _amount_sum(out_24h),
             "sender_in_sum_24h": _amount_sum(in_24h),
+            "sender_in_count_24h": len(in_24h),
+            "sender_new_payees_24h": new_payees_24h,
             "sender_hour_count": int(sender_hash.get(f"h:{event.occurred.hour}", 0)),
         }
         if recipient:
@@ -89,14 +93,17 @@ class ProfileStore:
     def record(self, event: TransactionRequested, ts: float) -> bool:
         """Fold the event into the profiles. Returns False if already recorded."""
         seen_key = f"fp:seen:{event.transaction_id}"
+        payees_key = _k(event.account_id, "payees")
+        pays_someone = event.type == TRANSFER and event.recipient_id
         member = f"{event.transaction_id}|{event.amount}"
         amount = float(event.amount)
         while True:
             pipe = self.r.pipeline(transaction=True)
             try:
-                pipe.watch(seen_key)
+                pipe.watch(seen_key, payees_key)
                 if pipe.exists(seen_key):
                     return False
+                first_payment = pays_someone and not pipe.sismember(payees_key, event.recipient_id)
 
                 pipe.multi()
                 pipe.set(seen_key, 1, ex=SEEN_TTL_SECONDS)
@@ -115,9 +122,11 @@ class ProfileStore:
                     pipe.hincrby(_k(inbound_to), "in_n", 1)
                     self._push_window(pipe, _k(inbound_to, "in"), member, ts)
 
-                if event.type == TRANSFER and event.recipient_id:
-                    pipe.sadd(_k(event.account_id, "payees"), event.recipient_id)
+                if pays_someone:
+                    pipe.sadd(payees_key, event.recipient_id)
                     pipe.sadd(_k(event.recipient_id, "senders"), event.account_id)
+                if first_payment:
+                    self._push_window(pipe, _k(event.account_id, "new"), event.transaction_id, ts)
 
                 pipe.execute()
                 return True

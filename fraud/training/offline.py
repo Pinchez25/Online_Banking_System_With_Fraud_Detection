@@ -43,8 +43,14 @@ def build_history_signals(events: pd.DataFrame, keep: np.ndarray | None = None) 
     e_out = np.concatenate([primary_out, np.zeros(is_transfer.sum(), bool)])
     e_in = ~e_out
 
+    pair = pd.Series(account[is_transfer] * _KEY_SPAN + recipient[is_transfer])
+    first_pair = (~pair.duplicated()).to_numpy().astype(np.int64)
+    first_payment = np.zeros(n, bool)
+    first_payment[is_transfer] = first_pair.astype(bool)
+    e_new = np.concatenate([first_payment, np.zeros(is_transfer.sum(), bool)])
+
     order = np.lexsort((e_row, e_ts, acct))
-    acct, e_ts, e_amt, e_hour, e_out, e_in = (a[order] for a in (acct, e_ts, e_amt, e_hour, e_out, e_in))
+    acct, e_ts, e_amt, e_hour, e_out, e_in, e_new = (a[order] for a in (acct, e_ts, e_amt, e_hour, e_out, e_in, e_new))
     position = np.empty_like(order)
     position[order] = np.arange(len(order))
     primary_pos, secondary_pos = position[:n], position[n:]
@@ -59,6 +65,7 @@ def build_history_signals(events: pd.DataFrame, keep: np.ndarray | None = None) 
     lo_1h, lo_24h = window_start(HOUR_SECONDS), window_start(DAY_SECONDS)
     c_out, s_out, q_out = _prefix(e_out), _prefix(e_amt * e_out), _prefix(e_amt**2 * e_out)
     c_in, s_in = _prefix(e_in), _prefix(e_amt * e_in)
+    c_new = _prefix(e_new)
 
     def prior(prefix, lo):
         return prefix[idx] - prefix[lo]
@@ -75,10 +82,9 @@ def build_history_signals(events: pd.DataFrame, keep: np.ndarray | None = None) 
         "out_count": prior(c_out, start), "out_sum": prior(s_out, start), "out_sumsq": prior(q_out, start),
         "out_count_1h": prior(c_out, lo_1h), "out_sum_24h": prior(s_out, lo_24h),
         "in_count": prior(c_in, start), "in_count_24h": prior(c_in, lo_24h), "in_sum_24h": prior(s_in, lo_24h),
+        "new_payees_24h": prior(c_new, lo_24h),
     }
 
-    pair = pd.Series(account[is_transfer] * _KEY_SPAN + recipient[is_transfer])
-    first_pair = (~pair.duplicated()).to_numpy().astype(np.int64)
     unique_senders = pd.Series(first_pair).groupby(recipient[is_transfer]).cumsum().to_numpy() - first_pair
 
     keep = np.ones(n, bool) if keep is None else np.asarray(keep, bool)
@@ -91,6 +97,8 @@ def build_history_signals(events: pd.DataFrame, keep: np.ndarray | None = None) 
         "sender_out_count_1h": per_event["out_count_1h"][primary_pos],
         "sender_out_sum_24h": per_event["out_sum_24h"][primary_pos],
         "sender_in_sum_24h": per_event["in_sum_24h"][primary_pos],
+        "sender_in_count_24h": per_event["in_count_24h"][primary_pos],
+        "sender_new_payees_24h": per_event["new_payees_24h"][primary_pos],
         "sender_hour_count": hour_count[primary_pos],
     }, index=events.index[keep])
 
