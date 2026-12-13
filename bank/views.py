@@ -31,7 +31,7 @@ from .forms import (
 )
 from .mixins import OpenAccountRequiredMixin
 from .models import AccountRequest, Notification, ReversalRequest, Transaction
-from .services import exports, history, joint_accounts, notifications
+from .services import account_closure, exports, history, joint_accounts, notifications
 from .services.account_requests import (
     AccountRequestError,
     cancel_request,
@@ -192,6 +192,35 @@ def answer_account_mandate(request, pk):
     account = held_account(request.user, pk)
     return _joint_action(request, lambda: joint_accounts.answer_mandate_change(account, request.user, accept=accept),
                          _("Signing mandate changed.") if accept else _("The signing mandate stays as it was."))
+
+
+@login_required
+@require_POST
+def close_account(request, pk):
+    account = held_account(request.user, pk)
+    try:
+        closed = account_closure.request_closure(account, request.user)
+    except account_closure.AccountClosureError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, format_lazy(_("Account {number} is closed."), number=account.number) if closed
+                         else _("We've asked the other holder to agree to close the account."))
+    return redirect("bank:accounts")
+
+
+@login_required
+@require_POST
+def answer_account_closure(request, pk):
+    accept = request.POST.get("answer") == "accept"
+    account = held_account(request.user, pk)
+    try:
+        account_closure.answer_closure(account, request.user, accept=accept)
+    except account_closure.AccountClosureError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, format_lazy(_("Account {number} is closed."), number=account.number) if accept
+                         else _("The account stays open."))
+    return redirect("bank:accounts")
 
 
 @login_required

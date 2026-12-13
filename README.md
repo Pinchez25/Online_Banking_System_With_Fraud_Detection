@@ -47,6 +47,8 @@ for customers to:
   account, which both would owe, always waits for the other holder before the bank reviews it; either holder
   may repay it. Payments and loan applications left unanswered lapse after `JOINT_ACCOUNTS_CO_SIGN_HOURS`
   (default 72).
+- Closing an account: a holder closes an empty account with nothing in progress (no balance, loan, payment
+  or reversal case), and its cards are cancelled. A joint account closes only when the other holder agrees.
 - Profile management with next-of-kin data
 - Dashboard with live balance, monthly change, spending breakdown, open requests and loan status
 - Deposits, withdrawals (no card needed) and transfers to an account number, including between

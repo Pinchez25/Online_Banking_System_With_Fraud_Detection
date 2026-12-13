@@ -55,6 +55,10 @@ class BankAccount(models.Model):
                                               null=True, blank=True, editable=False)
     mandate_proposed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                             related_name="+", editable=False, verbose_name=_("Mandate proposed by"))
+    closure_requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+                                             blank=True, related_name="+", editable=False,
+                                             verbose_name=_("Closure asked for by"))
+    closure_requested_at = models.DateTimeField(_("Closure asked for at"), null=True, blank=True, editable=False)
 
     objects = BankAccountQuerySet.as_manager()
 
@@ -76,6 +80,9 @@ class BankAccount(models.Model):
                                    | (Q(proposed_mandate__in=["either", "both"], proposed_sole_limit__isnull=True,
                                         mandate_proposed_by__isnull=False)),
                                    name="bankaccount_whole_mandate_proposal"),
+            models.CheckConstraint(condition=Q(closure_requested_by__isnull=True, closure_requested_at__isnull=True)
+                                   | Q(closure_requested_by__isnull=False, closure_requested_at__isnull=False),
+                                   name="bankaccount_whole_closure_request"),
         ]
 
     def __str__(self):
@@ -254,6 +261,7 @@ class Transaction(models.Model):
         Status.FAILED: frozenset(),
         Status.CANCELLED: frozenset(),
     }
+    OPEN_STATUSES = (Status.AWAITING_CO_HOLDER, Status.SCREENING, Status.PENDING)
 
     id = models.UUIDField(
         primary_key=True,
