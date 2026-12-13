@@ -40,6 +40,10 @@ for customers to:
 - More accounts: verified customers open further personal accounts themselves, up to
   `BANK_ACCOUNTS_MAX_PER_CUSTOMER` (default 5). A joint account needs the invited customer to agree, then a
   staff decision; both then hold it.
+- Joint account mandates: the invitation says who signs for withdrawals and transfers, either holder alone,
+  both together, or either up to a limit and both above it. A payment that needs both waits for the other
+  holder to approve or decline it (the one who asked can cancel it), and only then goes to fraud screening.
+  Either holder can tighten the mandate at once; loosening it needs the other to agree.
 - Profile management with next-of-kin data
 - Dashboard with live balance, monthly change, spending breakdown, open requests and loan status
 - Deposits, withdrawals (no card needed) and transfers to an account number, including between

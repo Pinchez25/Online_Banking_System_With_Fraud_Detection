@@ -1,7 +1,8 @@
 """Customer-initiated money movements. Every request — deposit, withdrawal or
 transfer — follows one path: validate, persist in SCREENING, and emit a
 TransactionRequested event through the outbox. Money only moves later, on
-approval (bank.services.approval)."""
+approval (bank.services.approval). A payment a joint account's mandate needs
+both holders for waits for the other holder first (bank.services.joint_accounts)."""
 from __future__ import annotations
 
 import logging
@@ -13,8 +14,9 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from bank.ledger import OUTGOING_TYPES, TransactionType
-from bank.models import BankAccount, Transaction
+from bank.models import BankAccount, Notification, Transaction
 from bank.services.idempotency import RequestKeyReused, earlier_request
+from bank.services.notifications import create_alert
 from bank.services.utils import insufficient_funds_message
 from events import outbox, topics
 from events.contracts import TransactionRequested
@@ -73,26 +75,69 @@ def validate_amount(txn_type: str, amount) -> Decimal:
     return amount
 
 
+def ensure_can_receive(account: BankAccount, recipient: BankAccount | None) -> None:
+    if recipient is None:
+        raise TransactionRequestError(_("Choose a recipient."), field="recipient")
+    if recipient.pk == account.pk:
+        raise TransactionRequestError(_("You cannot transfer money to the account it comes from."), field="recipient")
+    if recipient.status != BankAccount.Status.ACTIVE or recipient.has_blocked_holder():
+        raise TransactionRequestError(_("This account cannot receive payments."), field="recipient")
+
+
+def ensure_can_pay(sender: BankAccount, txn_type: str, amount: Decimal) -> None:
+    """`sender` is locked; the money may leave it (or arrive, for a deposit) now."""
+    if txn_type in OUTGOING_TYPES and sender.has_blocked_holder():
+        raise AccountBlockedError()
+    if sender.status != BankAccount.Status.ACTIVE:
+        raise AccountNotOpenError()
+    if txn_type != DEPOSIT and amount > sender.available_balance:
+        raise TransactionRequestError(insufficient_funds_message(sender))
+
+
+def submit_for_screening(txn: Transaction, *, sender: BankAccount, recipient: BankAccount | None) -> None:
+    """Emit the event the fraud scorer reads. `txn` is in SCREENING and `sender` is locked."""
+    occurred = timezone.now()
+    event = TransactionRequested(
+        transaction_id=str(txn.pk),
+        reference=txn.transaction_id,
+        type=txn.type,
+        amount=float(txn.amount),
+        account_id=str(sender.pk),
+        sender_balance=float(sender.balance),
+        occurred_at=timezone.localtime(occurred).isoformat() if settings.USE_TZ else occurred.isoformat(),
+        recipient_id=str(recipient.pk) if recipient else None,
+        recipient_balance=float(recipient.balance) if recipient else None,
+    )
+    outbox.enqueue(topics.TRANSACTION_REQUESTED, key=sender.pk, payload=event.to_payload())
+
+
+def _ask_other_holders(txn: Transaction, requested_by) -> None:
+    name = requested_by.get_full_name() or requested_by.username
+    for holder_id in txn.account.holdings.exclude(customer_id=requested_by.pk).values_list("customer_id", flat=True):
+        create_alert(
+            recipient_id=holder_id,
+            title="Payment waiting for your approval",
+            body=f"{name} asked to make a {txn.get_type_display().lower()} of {format_money(txn.amount)} from "
+                 f"account {txn.account.number}, which needs you both. Answer under Accounts.",
+            level=Notification.Level.WARNING,
+        )
+
+
 def request_transaction(*, account: BankAccount, txn_type: str, amount, recipient: BankAccount | None = None,
-                        request_key=None) -> Transaction:
+                        request_key=None, requested_by=None) -> Transaction:
     """`account` is the bank account the money comes from (or goes into, for a deposit); the caller
-    has already checked that the customer holds it."""
+    has already checked that `requested_by` holds it. When the account's mandate needs both holders,
+    the payment waits for the other one."""
     amount = validate_amount(txn_type, amount)
     if txn_type == TRANSFER:
-        if recipient is None:
-            raise TransactionRequestError(_("Choose a recipient."), field="recipient")
-        if recipient.pk == account.pk:
-            raise TransactionRequestError(_("You cannot transfer money to the account it comes from."),
-                                          field="recipient")
-        if recipient.status != BankAccount.Status.ACTIVE or recipient.has_blocked_holder():
-            raise TransactionRequestError(_("This account cannot receive payments."), field="recipient")
+        ensure_can_receive(account, recipient)
     else:
         recipient = None
 
     with transaction.atomic():
         sender = (
             BankAccount.objects.select_for_update()
-            .only("id", "status", "balance", "held_balance")
+            .only("id", "number", "status", "balance", "held_balance", "mandate", "sole_limit")
             .get(pk=account.pk)
         )
         try:
@@ -103,33 +148,24 @@ def request_transaction(*, account: BankAccount, txn_type: str, amount, recipien
         if earlier:
             logger.info("Repeated request %s returns transaction %s", request_key, earlier.transaction_id)
             return earlier
-        if txn_type in OUTGOING_TYPES and sender.has_blocked_holder():
-            raise AccountBlockedError()
-        if sender.status != BankAccount.Status.ACTIVE:
-            raise AccountNotOpenError()
-        if txn_type != DEPOSIT and amount > sender.available_balance:
-            raise TransactionRequestError(insufficient_funds_message(sender))
+        ensure_can_pay(sender, txn_type, amount)
+        co_signed = txn_type != DEPOSIT and sender.needs_both_holders(amount)
+        if co_signed and requested_by is None:
+            raise TransactionRequestError(_("Both holders must sign this payment."), field=None)
 
         txn = Transaction.objects.create(
-            account_id=sender.pk,
+            account=sender,
             recipient_id=recipient.pk if recipient else None,
             type=txn_type,
             amount=amount,
-            status=Transaction.Status.SCREENING,
+            status=Transaction.Status.AWAITING_CO_HOLDER if co_signed else Transaction.Status.SCREENING,
+            requested_by=requested_by,
             request_key=request_key,
         )
-        event = TransactionRequested(
-            transaction_id=str(txn.pk),
-            reference=txn.transaction_id,
-            type=txn_type,
-            amount=float(amount),
-            account_id=str(sender.pk),
-            sender_balance=float(sender.balance),
-            occurred_at=timezone.localtime(txn.date).isoformat() if settings.USE_TZ else txn.date.isoformat(),
-            recipient_id=str(recipient.pk) if recipient else None,
-            recipient_balance=float(recipient.balance) if recipient else None,
-        )
-        outbox.enqueue(topics.TRANSACTION_REQUESTED, key=sender.pk, payload=event.to_payload())
+        if co_signed:
+            _ask_other_holders(txn, requested_by)
+        else:
+            submit_for_screening(txn, sender=sender, recipient=recipient)
 
-    logger.info("Transaction %s (%s) submitted for screening by account %s", txn.transaction_id, txn_type, sender.pk)
+    logger.info("Transaction %s (%s) from account %s is %s", txn.transaction_id, txn_type, sender.pk, txn.status)
     return txn

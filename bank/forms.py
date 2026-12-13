@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy as _
 
 from bank.ledger import TransactionType
 from bank.models import BankAccount, Card, ReversalRequest, Transaction
+from bank.products import Mandate
 from bank.services.bank_accounts import accounts_of
 from bank.services.beneficiaries import BeneficiaryError, find_payee, payee_name
 from bank.services.reversals import reversible_transfers
@@ -120,19 +121,41 @@ class ReversalResponseForm(forms.Form):
         return cleaned
 
 
-class AccountRequestForm(forms.Form):
+class MandateForm(forms.Form):
+    """Who signs for withdrawals and transfers from a joint account."""
+
+    mandate = forms.ChoiceField(label=_("Who signs for payments"), choices=Mandate.choices,
+                                widget=forms.RadioSelect, initial=Mandate.EITHER)
+    sole_limit = forms.DecimalField(label=_("Most either of you may move alone"), required=False, min_value=1,
+                                    max_digits=12, decimal_places=2,
+                                    widget=forms.NumberInput(attrs={"placeholder": _("e.g. 20000"), "step": "1"}))
+
+    def clean(self):
+        data = super().clean()
+        if data.get("mandate") != Mandate.LIMIT:
+            data["sole_limit"] = None
+        elif not data.get("sole_limit") and "sole_limit" not in self.errors:
+            self.add_error("sole_limit", _("Enter the most either of you may move alone."))
+        return data
+
+
+class AccountRequestForm(MandateForm):
     type = forms.ChoiceField(label=_("Account type"), choices=BankAccount.Type.choices,
                              widget=forms.RadioSelect, initial=BankAccount.Type.SAVINGS)
     joint = forms.BooleanField(label=_("Share it with another customer (joint account)"), required=False)
     co_holder_email = forms.EmailField(label=_("Co-holder's email"), required=False, help_text=_(
         "They must already bank with us and be verified. They'll be asked to agree, then we review it."))
 
+    field_order = ["type", "joint", "co_holder_email", "mandate", "sole_limit"]
+
     def clean(self):
         data = super().clean()
-        if data.get("joint") and not data.get("co_holder_email"):
-            self.add_error("co_holder_email", _("Enter the email of the customer who will share the account."))
         if not data.get("joint"):
-            data["co_holder_email"] = ""
+            for field in ("mandate", "sole_limit"):
+                self.errors.pop(field, None)
+            data.update(co_holder_email="", mandate=Mandate.EITHER, sole_limit=None)
+        elif not data.get("co_holder_email"):
+            self.add_error("co_holder_email", _("Enter the email of the customer who will share the account."))
         return data
 
 

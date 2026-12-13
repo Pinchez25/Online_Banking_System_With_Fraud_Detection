@@ -23,14 +23,15 @@ from .forms import (
     BeneficiaryForm,
     CardRequestForm,
     HistoryFilterForm,
+    MandateForm,
     ReversalRequestForm,
     ReversalResponseForm,
     SendMoneyForm,
     TransactionForm,
 )
 from .mixins import OpenAccountRequiredMixin
-from .models import AccountRequest, Notification, ReversalRequest
-from .services import exports, history, notifications
+from .models import AccountRequest, Notification, ReversalRequest, Transaction
+from .services import exports, history, joint_accounts, notifications
 from .services.account_requests import (
     AccountRequestError,
     cancel_request,
@@ -39,7 +40,7 @@ from .services.account_requests import (
     request_account,
     respond_to_invitation,
 )
-from .services.bank_accounts import current_account, request_accounts, select_account
+from .services.bank_accounts import current_account, held_account, request_accounts, select_account
 from .services.beneficiaries import (
     BeneficiaryError,
     add_beneficiary,
@@ -99,17 +100,25 @@ class BankAccountsView(LoginRequiredMixin, FormView):
     success_url = reverse_lazy("bank:accounts")
 
     def get_context_data(self, **kwargs):
+        user = self.request.user
+        accounts = request_accounts(self.request)
+        for account in accounts:
+            account.mandate_form = MandateForm(initial={"mandate": account.mandate, "sole_limit": account.sole_limit},
+                                               auto_id=f"mandate-{account.number}-%s")
         return {
             **super().get_context_data(**kwargs),
-            "accounts": request_accounts(self.request),
-            "invitations": invitations_for(self.request.user),
-            "requests": joint_requests_by(self.request.user),
+            "accounts": accounts,
+            "invitations": invitations_for(user),
+            "requests": joint_requests_by(user),
+            "payments_to_sign": joint_accounts.waiting_for(user),
+            "payments_awaiting": joint_accounts.waiting_on_others(user),
         }
 
     def form_valid(self, form):
         data = form.cleaned_data
         try:
-            outcome = request_account(self.request.user, data["type"], co_holder_email=data["co_holder_email"])
+            outcome = request_account(self.request.user, data["type"], co_holder_email=data["co_holder_email"],
+                                      mandate=data["mandate"], sole_limit=data["sole_limit"])
         except AccountRequestError as error:
             form.add_error(None, str(error))
             return self.form_invalid(form)
@@ -146,6 +155,60 @@ def respond_to_account_invitation(request, pk):
 @require_POST
 def cancel_account_request(request, pk):
     return _account_request_action(request, pk, lambda r: cancel_request(r, request.user), _("Request cancelled."))
+
+
+def _joint_action(request, action, success_message):
+    try:
+        action()
+    except (joint_accounts.JointAccountError, TransactionRequestError) as error:
+        messages.error(request, getattr(error, "message", str(error)))
+    else:
+        messages.success(request, success_message)
+    return redirect("bank:accounts")
+
+
+@login_required
+@require_POST
+def change_account_mandate(request, pk):
+    account = held_account(request.user, pk)
+    form = MandateForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, " ".join(error for errors in form.errors.values() for error in errors))
+        return redirect("bank:accounts")
+    try:
+        applied = joint_accounts.change_mandate(account, request.user, **form.cleaned_data)
+    except joint_accounts.JointAccountError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, _("Signing mandate changed.") if applied
+                         else _("We've asked the other holder to agree to the change."))
+    return redirect("bank:accounts")
+
+
+@login_required
+@require_POST
+def answer_account_mandate(request, pk):
+    accept = request.POST.get("answer") == "accept"
+    account = held_account(request.user, pk)
+    return _joint_action(request, lambda: joint_accounts.answer_mandate_change(account, request.user, accept=accept),
+                         _("Signing mandate changed.") if accept else _("The signing mandate stays as it was."))
+
+
+@login_required
+@require_POST
+def co_sign_transaction(request, pk):
+    txn = get_object_or_404(Transaction, pk=pk)
+    if request.POST.get("answer") == "approve":
+        return _joint_action(request, lambda: joint_accounts.co_sign(txn, request.user),
+                             _("Approved. The payment goes on to screening and the bank's approval."))
+    return _joint_action(request, lambda: joint_accounts.decline(txn, request.user), _("Payment declined."))
+
+
+@login_required
+@require_POST
+def cancel_transaction(request, pk):
+    txn = get_object_or_404(Transaction, pk=pk)
+    return _joint_action(request, lambda: joint_accounts.cancel(txn, request.user), _("Payment cancelled."))
 
 
 @login_required
@@ -220,6 +283,7 @@ class TransactionRequestView(LoginRequiredMixin, FormView):
                 amount=form.cleaned_data["amount"],
                 recipient=recipient,
                 request_key=form.cleaned_data["request_key"],
+                requested_by=self.request.user,
             )
         except TransactionRequestError as error:
             logger.info("%s request rejected for account %s: %s", self.title, self.request.user.pk, error)
@@ -229,9 +293,12 @@ class TransactionRequestView(LoginRequiredMixin, FormView):
         if recipient:
             remember_payee(owner=self.request.user, recipient=recipient,
                            save=bool(form.cleaned_data.get("save_beneficiary")))
+        waiting = txn.status == Transaction.Status.AWAITING_CO_HOLDER
         messages.success(
             self.request,
             format_lazy(
+                _("{title} request {transaction_id} needs the account's other holder to approve it. We've asked "
+                  "them.") if waiting else
                 _("{title} request {transaction_id} received. It is being screened and will then go for approval."),
                 title=self.title,
                 transaction_id=txn.transaction_id,

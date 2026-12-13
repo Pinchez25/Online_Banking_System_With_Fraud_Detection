@@ -9,10 +9,10 @@ from django.utils.translation import gettext_lazy as _
 
 from accounts.validators import validate_card_number
 from bank.ledger import OUTGOING_TYPES, TransactionType
-from bank.products import AccountType
+from bank.products import AccountType, Mandate, sole_signing_limit
 from bank.services import card_vault
 from bank.services.utils import TRANSACTION_REFERENCE_LENGTH, generate_transaction_id
-from institution.services import institution_name
+from institution.services import format_money, institution_name
 
 
 class StatusTransitionError(ValueError):
@@ -46,6 +46,15 @@ class BankAccount(models.Model):
     opened_at = models.DateTimeField(_("Opened"), default=timezone.now, editable=False)
     holders = models.ManyToManyField(settings.AUTH_USER_MODEL, through="AccountHolder", related_name="bank_accounts",
                                      verbose_name=_("Holders"))
+    mandate = models.CharField(_("Signing mandate"), max_length=10, choices=Mandate.choices, default=Mandate.EITHER)
+    sole_limit = models.DecimalField(_("Sole signing limit"), max_digits=12, decimal_places=2, null=True, blank=True,
+                                     help_text=_("The most one holder may move alone, under the limit mandate."))
+    proposed_mandate = models.CharField(_("Proposed mandate"), max_length=10, choices=Mandate.choices, blank=True,
+                                        editable=False)
+    proposed_sole_limit = models.DecimalField(_("Proposed sole signing limit"), max_digits=12, decimal_places=2,
+                                              null=True, blank=True, editable=False)
+    mandate_proposed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                            related_name="+", editable=False, verbose_name=_("Mandate proposed by"))
 
     objects = BankAccountQuerySet.as_manager()
 
@@ -57,6 +66,16 @@ class BankAccount(models.Model):
             models.CheckConstraint(condition=Q(balance__gte=0), name="bankaccount_balance_non_negative"),
             models.CheckConstraint(condition=Q(held_balance__gte=0, balance__gte=models.F("held_balance")),
                                    name="bankaccount_held_within_balance"),
+            models.CheckConstraint(condition=Q(mandate="limit", sole_limit__gt=0)
+                                   | (~Q(mandate="limit") & Q(sole_limit__isnull=True)),
+                                   name="bankaccount_limit_iff_limit_mandate"),
+            models.CheckConstraint(condition=Q(proposed_mandate="", proposed_sole_limit__isnull=True,
+                                                 mandate_proposed_by__isnull=True)
+                                   | Q(proposed_mandate="limit", proposed_sole_limit__gt=0,
+                                       mandate_proposed_by__isnull=False)
+                                   | (Q(proposed_mandate__in=["either", "both"], proposed_sole_limit__isnull=True,
+                                        mandate_proposed_by__isnull=False)),
+                                   name="bankaccount_whole_mandate_proposal"),
         ]
 
     def __str__(self):
@@ -81,6 +100,30 @@ class BankAccount(models.Model):
 
     def primary_holder(self):
         return self.holders.filter(holdings__role=AccountHolder.Role.PRIMARY).first()
+
+    @property
+    def is_joint(self) -> bool:
+        """More than one holder; prefetch `holders` when listing many accounts."""
+        return len(self.holders.all()) > 1
+
+    def needs_both_holders(self, amount) -> bool:
+        """Money leaving this account needs a second holder to sign, under its mandate."""
+        alone = sole_signing_limit(self.mandate, self.sole_limit)
+        return alone is not None and amount > alone and self.is_joint
+
+    @staticmethod
+    def describe_mandate(mandate: str, limit) -> str:
+        if mandate == Mandate.LIMIT:
+            return _("Either of you up to %(limit)s, both of you above it") % {"limit": format_money(limit)}
+        return {Mandate.EITHER: _("Either of you alone"), Mandate.BOTH: _("Both of you together")}[mandate]
+
+    @property
+    def mandate_display(self) -> str:
+        return self.describe_mandate(self.mandate, self.sole_limit)
+
+    @property
+    def proposed_mandate_display(self) -> str:
+        return self.describe_mandate(self.proposed_mandate, self.proposed_sole_limit) if self.proposed_mandate else ""
 
 
 class AccountHolder(models.Model):
@@ -126,6 +169,8 @@ class AccountRequest(models.Model):
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
                                      related_name="account_requests", verbose_name=_("Requested by"))
     type = models.CharField(_("Type"), max_length=10, choices=AccountType.choices)
+    mandate = models.CharField(_("Signing mandate"), max_length=10, choices=Mandate.choices, default=Mandate.EITHER)
+    sole_limit = models.DecimalField(_("Sole signing limit"), max_digits=12, decimal_places=2, null=True, blank=True)
     co_holder = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                   related_name="joint_invitations", verbose_name=_("Co-holder"))
     status = models.CharField(_("Status"), max_length=10, choices=Status.choices)
@@ -153,6 +198,9 @@ class AccountRequest(models.Model):
                                    name="acctreq_personal_opens_at_once"),
             models.UniqueConstraint(fields=["requested_by", "co_holder"], condition=Q(status__in=["awaiting", "review"]),
                                     name="acctreq_one_open_per_pair"),
+            models.CheckConstraint(condition=Q(mandate="limit", sole_limit__gt=0)
+                                   | (~Q(mandate="limit") & Q(sole_limit__isnull=True)),
+                                   name="acctreq_limit_iff_limit_mandate"),
         ]
 
     def __str__(self):
@@ -165,6 +213,10 @@ class AccountRequest(models.Model):
     @property
     def is_open(self) -> bool:
         return self.status in self.OPEN_STATUSES
+
+    @property
+    def mandate_display(self) -> str:
+        return BankAccount.describe_mandate(self.mandate, self.sole_limit)
 
 
 def _blocked_holder(account_field: str) -> Exists:
@@ -185,18 +237,22 @@ class Transaction(models.Model):
     Type = TransactionType
 
     class Status(models.TextChoices):
+        AWAITING_CO_HOLDER = "cosign", _("Waiting for the co-holder")
         SCREENING = "screening", _("Fraud screening")
         PENDING = "pending", _("Pending approval")
         APPROVED = "approved", _("Approved")
         REJECTED = "rejected", _("Rejected")
         FAILED = "failed", _("Failed")
+        CANCELLED = "cancelled", _("Cancelled")
 
     TRANSITIONS = {
+        Status.AWAITING_CO_HOLDER: frozenset({Status.SCREENING, Status.REJECTED, Status.CANCELLED}),
         Status.SCREENING: frozenset({Status.PENDING, Status.REJECTED, Status.FAILED}),
         Status.PENDING: frozenset({Status.APPROVED, Status.REJECTED, Status.FAILED}),
         Status.APPROVED: frozenset(),
         Status.REJECTED: frozenset(),
         Status.FAILED: frozenset(),
+        Status.CANCELLED: frozenset(),
     }
 
     id = models.UUIDField(
@@ -241,6 +297,30 @@ class Transaction(models.Model):
         max_length=12,
         choices=Status.choices,
         default=Status.SCREENING,
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="requested_transactions",
+        verbose_name=_("Requested by"),
+    )
+    co_signed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="+",
+        verbose_name=_("Co-signed by"),
+    )
+    co_signed_at = models.DateTimeField(
+        _("Co-signed at"),
+        null=True,
+        blank=True,
+        editable=False,
     )
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -317,6 +397,14 @@ class Transaction(models.Model):
             models.UniqueConstraint(
                 fields=["account", "request_key"],
                 name="txn_request_key_per_account",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status="cosign") | Q(requested_by__isnull=False),
+                name="txn_co_signing_has_requester",
+            ),
+            models.CheckConstraint(
+                condition=Q(co_signed_by__isnull=True) | ~Q(co_signed_by=models.F("requested_by")),
+                name="txn_co_signer_is_another_holder",
             ),
         ]
         permissions = [

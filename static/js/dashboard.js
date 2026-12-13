@@ -44,6 +44,7 @@ function initialiseDashboard() {
     wirePasswordToggles();
     wireRealtimeNotifications();
     wireAccountRequests();
+    wireMandateForms();
     wireNextOfKin();
 }
 
@@ -726,6 +727,23 @@ function wireLoanQuote() {
 
     form.addEventListener('input', render);
     render();
+}
+
+// The limit field only matters for the "up to a limit" mandate.
+function wireMandateForms() {
+    document.querySelectorAll('[data-mandate-form]').forEach((scope) => {
+        const choices = [...scope.querySelectorAll('input[name="mandate"]')];
+        const limit = scope.querySelector('[data-sole-limit]');
+        if (!choices.length || !limit) return;
+        const sync = () => {
+            const needed = choices.some((choice) => choice.checked && choice.value === 'limit');
+            limit.hidden = !needed;
+            limit.querySelector('input').required = needed && !scope.closest('[data-co-holder]')?.hidden;
+        };
+        choices.forEach((choice) => choice.addEventListener('change', sync));
+        scope.closest('form')?.elements.joint?.addEventListener('change', sync);
+        sync();
+    });
 }
 
 function wireAccountRequests() {

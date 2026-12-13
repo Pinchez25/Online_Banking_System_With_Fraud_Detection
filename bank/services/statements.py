@@ -117,7 +117,8 @@ def month_summary(account) -> MonthSummary:
         },
     )
     open_requests = Transaction.objects.filter(
-        account_id=account.pk, status__in=[Transaction.Status.SCREENING, Transaction.Status.PENDING],
+        account_id=account.pk, status__in=[Transaction.Status.AWAITING_CO_HOLDER, Transaction.Status.SCREENING,
+                                           Transaction.Status.PENDING],
     ).aggregate(count=Count("pk"), total=Coalesce(Sum("amount"), ledger.ZERO))
 
     opening = account.balance - month["net"]

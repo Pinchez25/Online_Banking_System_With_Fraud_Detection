@@ -21,12 +21,53 @@
                 <li class="row-list__item">
                     <div>
                         <p>{% blocktranslate with name=invitation.requested_by.get_full_name type=invitation.get_type_display|lower %}{{ name }} invited you to a joint {{ type }} account.{% endblocktranslate %}</p>
-                        <small>{% translate "If you agree, the bank reviews it, then you both hold the account and can use its money." %}</small>
+                        <small>{% blocktranslate with mandate=invitation.mandate_display %}Payments are signed for by: {{ mandate }}.{% endblocktranslate %} {% translate "If you agree, the bank reviews it, then you both hold the account." %}</small>
                     </div>
                     <form method="post" action="{% url 'bank:account-request-respond' invitation.pk %}" class="row-list__actions">
                         {% csrf_token %}
                         <button class="btn btn--primary" name="answer" value="accept" type="submit">{% translate "Agree" %}</button>
                         <button class="btn btn--ghost" name="answer" value="decline" type="submit">{% translate "Decline" %}</button>
+                    </form>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
+        {% if payments_to_sign %}
+        <section class="panel">
+            <div class="panel__head panel__head--tight"><h2>{% translate "Payments waiting for you" %}</h2></div>
+            <ul class="row-list">
+                {% for payment in payments_to_sign %}
+                <li class="row-list__item">
+                    <div>
+                        <p>{% blocktranslate with name=payment.requested_by.get_full_name type=payment.get_type_display|lower amount=payment.amount|money %}{{ name }} asked to make a {{ type }} of {{ amount }}.{% endblocktranslate %}</p>
+                        <small>{{ payment.account.number }}{% if payment.recipient %} → {{ payment.recipient.holder_names }} · {{ payment.recipient.number }}{% endif %} · {{ payment.date|date:"j M Y, H:i" }} · {{ payment.transaction_id }}</small>
+                    </div>
+                    <form method="post" action="{% url 'bank:transaction-co-sign' payment.pk %}" class="row-list__actions">
+                        {% csrf_token %}
+                        <button class="btn btn--primary" name="answer" value="approve" type="submit">{% translate "Approve" %}</button>
+                        <button class="btn btn--ghost" name="answer" value="decline" type="submit">{% translate "Decline" %}</button>
+                    </form>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
+        {% if payments_awaiting %}
+        <section class="panel">
+            <div class="panel__head panel__head--tight"><h2>{% translate "Waiting for your co-holder" %}</h2></div>
+            <ul class="row-list">
+                {% for payment in payments_awaiting %}
+                <li class="row-list__item">
+                    <div>
+                        <p>{% blocktranslate with type=payment.get_type_display amount=payment.amount|money %}{{ type }} of {{ amount }}{% endblocktranslate %}</p>
+                        <small>{{ payment.account.number }}{% if payment.recipient %} → {{ payment.recipient.holder_names }} · {{ payment.recipient.number }}{% endif %} · {{ payment.date|date:"j M Y, H:i" }} · {{ payment.transaction_id }}</small>
+                    </div>
+                    <form method="post" action="{% url 'bank:transaction-cancel' payment.pk %}" class="row-list__actions">
+                        {% csrf_token %}
+                        <button class="btn btn--ghost" type="submit">{% translate "Cancel" %}</button>
                     </form>
                 </li>
                 {% endfor %}
@@ -43,7 +84,38 @@
                     <p class="account-tile__type">{{ account.get_type_display }}{% if account.status != "active" %} · <span class="pill pill--{{ account.status }}">{{ account.get_status_display }}</span>{% endif %}</p>
                     <p class="account-tile__number">{{ account.number }}</p>
                     <p class="account-tile__balance">{{ account.balance|money }}</p>
-                    {% if account.holders.all|length > 1 %}<p class="account-tile__holders">{% translate "Joint" %}: {{ account.holder_names }}</p>{% endif %}
+                    {% if account.is_joint %}
+                    <p class="account-tile__holders">{% translate "Joint" %}: {{ account.holder_names }}</p>
+                    <p class="account-tile__mandate">{% translate "Signed for by" %}: {{ account.mandate_display }}</p>
+                    {% if account.proposed_mandate %}
+                    <div class="account-tile__proposal">
+                        {% if account.mandate_proposed_by_id == user.pk %}
+                        <p>{% blocktranslate with mandate=account.proposed_mandate_display %}You asked to change it to: {{ mandate }}. Waiting for the other holder.{% endblocktranslate %}</p>
+                        <form method="post" action="{% url 'bank:account-mandate-answer' account.pk %}">
+                            {% csrf_token %}
+                            <button class="btn btn--ghost" name="answer" value="decline" type="submit">{% translate "Withdraw" %}</button>
+                        </form>
+                        {% else %}
+                        <p>{% blocktranslate with mandate=account.proposed_mandate_display %}The other holder asked to change it to: {{ mandate }}.{% endblocktranslate %}</p>
+                        <form method="post" action="{% url 'bank:account-mandate-answer' account.pk %}" class="row-list__actions">
+                            {% csrf_token %}
+                            <button class="btn btn--primary" name="answer" value="accept" type="submit">{% translate "Agree" %}</button>
+                            <button class="btn btn--ghost" name="answer" value="decline" type="submit">{% translate "Decline" %}</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                    <details class="account-tile__change">
+                        <summary>{% translate "Change who signs" %}</summary>
+                        <form method="post" action="{% url 'bank:account-mandate' account.pk %}" class="stack" data-mandate-form>
+                            {% csrf_token %}
+                            {% include "partials/form_field.html" with field=account.mandate_form.mandate %}
+                            <div data-sole-limit>{% include "partials/form_field.html" with field=account.mandate_form.sole_limit required=True %}</div>
+                            <p class="field__hint">{% translate "A stricter rule applies at once. A looser one needs the other holder to agree." %}</p>
+                            <button class="btn btn--primary" type="submit">{% translate "Save" %}</button>
+                        </form>
+                    </details>
+                    {% endif %}
                 </article>
                 {% endfor %}
             </div>
@@ -89,7 +161,11 @@
                 {% if form.non_field_errors %}<p class="field__error">{{ form.non_field_errors|join:" " }}</p>{% endif %}
                 {% include "partials/form_field.html" with field=form.type %}
                 {% include "partials/form_field.html" with field=form.joint checkbox=True %}
-                <div data-co-holder>{% include "partials/form_field.html" with field=form.co_holder_email required=True %}</div>
+                <div data-co-holder class="stack" data-mandate-form>
+                    {% include "partials/form_field.html" with field=form.co_holder_email required=True %}
+                    {% include "partials/form_field.html" with field=form.mandate %}
+                    <div data-sole-limit>{% include "partials/form_field.html" with field=form.sole_limit required=True %}</div>
+                </div>
                 <p class="field__hint">{% translate "A personal account opens straight away." %}</p>
                 <button class="btn btn--primary" type="submit">{% translate "Open account" %}</button>
             </form>

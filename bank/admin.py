@@ -35,11 +35,13 @@ HELD, REVERSED = "held", "reversed"
 STATUS_COLOURS = {
     HELD: "danger",
     REVERSED: "info",
+    Transaction.Status.AWAITING_CO_HOLDER: "warning",
     Transaction.Status.SCREENING: "info",
     Transaction.Status.PENDING: "warning",
     Transaction.Status.APPROVED: "success",
     Transaction.Status.REJECTED: "danger",
     Transaction.Status.FAILED: "danger",
+    Transaction.Status.CANCELLED: "info",
 }
 DECISION_COLOURS = {
     RiskAssessment.Decision.ALLOW: "success",
@@ -141,7 +143,8 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
     list_filter_submit = True
     search_fields = ("transaction_id", "account__number", "recipient__number", "account__holders__email",
                      "recipient__holders__email")
-    readonly_fields = ("transaction_id", "date", "approved_at", "approved_by", "correction", "risk_summary")
+    readonly_fields = ("transaction_id", "date", "requested_by", "co_signed_by", "co_signed_at", "approved_at",
+                       "approved_by", "correction", "risk_summary")
     list_select_related = ("account", "recipient", "approved_by", "risk_assessment", "reversal")
     actions = ["approve_selected_transactions", "reject_selected_transactions"]
     actions_row = ["approve_row", "reject_row"]
@@ -431,7 +434,7 @@ class BankAccountAdmin(ModelAdmin):
     list_filter_submit = True
     search_fields = ("number", "holders__username", "holders__email", "holders__kyc__id_number")
     readonly_fields = ("number", "held_balance", "opened_at")
-    fields = ("number", "type", "status", "balance", "held_balance", "opened_at")
+    fields = ("number", "type", "status", "balance", "held_balance", "mandate", "sole_limit", "opened_at")
     inlines = [AccountHolderInline]
     list_per_page = 25
 

@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _
 from accounts.models import KYC, User
 from accounts.policies import ensure_not_own
 from bank.models import AccountHolder, AccountRequest, BankAccount, Notification
+from bank.products import Mandate
 from bank.services.notifications import create_alert
 from bank.services.onboarding import open_bank_account
 
@@ -39,8 +40,10 @@ def _verified_customer(email: str) -> User | None:
                                kyc__status=KYC.Status.APPROVED).first()
 
 
-def request_account(customer: User, account_type: str, *, co_holder_email: str = "") -> AccountRequest:
-    """Open a personal account now, or invite `co_holder_email` to share a joint one."""
+def request_account(customer: User, account_type: str, *, co_holder_email: str = "", mandate: str = Mandate.EITHER,
+                    sole_limit=None) -> AccountRequest:
+    """Open a personal account now, or invite `co_holder_email` to share a joint one signed for under
+    `mandate`, which the co-holder agrees to by accepting."""
     if account_type not in BankAccount.Type.values:
         raise AccountRequestError(_("Choose a savings or current account."))
     with transaction.atomic():
@@ -61,11 +64,14 @@ def request_account(customer: User, account_type: str, *, co_holder_email: str =
         if AccountRequest.objects.filter(requested_by=customer, co_holder=co_holder,
                                          status__in=AccountRequest.OPEN_STATUSES).exists():
             raise AccountRequestError(_("You already have a joint account request with this customer."))
+        if mandate not in Mandate.values or (mandate == Mandate.LIMIT and not (sole_limit and sole_limit > 0)):
+            raise AccountRequestError(_("Choose who signs for payments, and the limit if there is one."))
         request = AccountRequest.objects.create(requested_by=customer, type=account_type, co_holder=co_holder,
-                                                status=AccountRequest.Status.AWAITING_CO_HOLDER)
+                                                status=AccountRequest.Status.AWAITING_CO_HOLDER, mandate=mandate,
+                                                sole_limit=sole_limit if mandate == Mandate.LIMIT else None)
         create_alert(recipient_id=co_holder.pk, title="Joint account invitation",
                      body=f"{customer.get_full_name()} invited you to share a {request.get_type_display().lower()} "
-                          f"account. Answer under Accounts.")
+                          f"account, signed for by: {request.mandate_display}. Answer under Accounts.")
     return request
 
 
@@ -141,6 +147,8 @@ def approve_account_request(request: AccountRequest, *, reviewer=None) -> BankAc
                 pk__in=(request.requested_by_id, request.co_holder_id)).order_by("pk"):
             _ensure_may_hold_another(customer)
         account = open_bank_account(request.requested_by, request.type)
+        account.mandate, account.sole_limit = request.mandate, request.sole_limit
+        account.save(update_fields=["mandate", "sole_limit"])
         AccountHolder.objects.create(account=account, customer=request.co_holder, role=AccountHolder.Role.JOINT)
         request.status, request.account = AccountRequest.Status.OPENED, account
         request.decided_by, request.decided_at = reviewer, timezone.now()

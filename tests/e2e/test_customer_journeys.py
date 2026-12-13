@@ -1,11 +1,14 @@
 import re
+from decimal import Decimal
 
 from playwright.sync_api import expect
 
 from accounts.models import User
-from bank.models import BankAccount, Transaction
+from bank.models import AccountHolder, BankAccount, Transaction
+from bank.products import Mandate
 from bank.services.account_requests import respond_to_invitation
 from bank.services.onboarding import approve_kyc
+from bank.services.transactions import request_transaction
 from tests.factories import PASSWORD, BankAccountFactory, BeneficiaryFactory, CustomerFactory, account_of
 from tests.uploads import documents
 
@@ -150,6 +153,40 @@ def test_customers_open_a_savings_account_and_answer_a_joint_invitation(sign_in,
     respond_to_invitation(request, partner, accept=True)
     page.reload()
     expect(page.locator(".row-list__item", has_text="Juma Bakari")).to_contain_text("Under bank review")
+
+
+def test_joint_holders_sign_for_each_other_and_agree_on_who_signs(sign_in, customer):
+    account = account_of(customer)
+    BankAccount.objects.filter(pk=account.pk).update(balance=Decimal("50000"), mandate=Mandate.BOTH)
+    partner = CustomerFactory(first_name="Juma", last_name="Bakari", account=False)
+    AccountHolder.objects.create(account=account, customer=partner, role=AccountHolder.Role.JOINT)
+    txn = request_transaction(account=account, txn_type="T", amount="1500", requested_by=partner,
+                              recipient=BankAccountFactory())
+
+    page = sign_in(customer)
+    page.get_by_role("link", name="Accounts", exact=True).click()
+    expect(page.locator(".account-tile")).to_contain_text("Signed for by: Both of you together")
+    waiting = page.locator(".row-list__item", has_text=txn.transaction_id)
+    expect(waiting).to_contain_text("Juma Bakari asked to make a transfer")
+    waiting.get_by_role("button", name="Approve").click()
+    expect(page.get_by_text("Approved. The payment goes on to screening")).to_be_visible()
+    assert Transaction.objects.get(pk=txn.pk).co_signed_by == customer
+
+    change = page.locator(".account-tile__change")
+    change.get_by_text("Change who signs").click()
+    limit = change.get_by_label("Most either of you may move alone")
+    expect(limit).to_be_hidden()
+    change.get_by_label("Either holder up to a limit, both above it").check()
+    limit.fill("2000")
+    change.get_by_role("button", name="Save").click()
+    expect(page.get_by_text("We've asked the other holder to agree to the change.")).to_be_visible()
+    expect(page.locator(".account-tile__proposal")).to_contain_text("Waiting for the other holder")
+
+    request_form = page.locator("[data-account-request]")
+    expect(request_form.get_by_text("Who signs for payments")).to_be_hidden()
+    request_form.get_by_label("Share it with another customer").check()
+    expect(request_form.get_by_text("Who signs for payments")).to_be_visible()
+    expect(request_form.get_by_label("Most either of you may move alone")).to_be_hidden()
 
 
 def test_a_blocked_customer_can_look_but_not_send(sign_in, customer):
