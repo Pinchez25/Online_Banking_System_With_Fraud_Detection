@@ -174,18 +174,26 @@ class NotificationCentreView(LoginRequiredMixin, ListView):
         return super().get_context_data(active_notification_kind=self.kind, **kwargs)
 
 
+def _after_marking_read(request):
+    """The drawer asks for JSON and stays where it is: it gets the unread notifications left. The
+    notification centre gets itself again."""
+    if "application/json" in request.headers.get("Accept", ""):
+        return JsonResponse(notifications.notification_snapshot(request.user.pk))
+    return redirect("bank:notification-centre")
+
+
 @login_required
 @require_POST
 def mark_notification_read(request, pk):
     notifications.mark_read(get_object_or_404(Notification.objects.for_recipient(request.user.pk), pk=pk))
-    return redirect("bank:notification-centre")
+    return _after_marking_read(request)
 
 
 @login_required
 @require_POST
 def mark_all_notifications_read(request):
     notifications.mark_all_read(request.user.pk, kind=notifications.kind_or_all(request.POST.get("kind")))
-    return redirect("bank:notification-centre")
+    return _after_marking_read(request)
 
 
 class TransactionRequestView(LoginRequiredMixin, FormView):

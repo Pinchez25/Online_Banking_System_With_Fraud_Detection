@@ -168,6 +168,11 @@ async function submitAjaxForm(event) {
         return;
     }
     if (form.matches('[data-card-details-form]')) return;
+    if (form.matches('[data-notification-read]')) {
+        event.preventDefault();
+        markNotificationsRead(form);
+        return;
+    }
 
     const {submitter} = event;
     const attribute = (name) => submitter?.getAttribute(`form${name}`) || form.getAttribute(name) || '';
@@ -298,12 +303,54 @@ function disableSubmitControls(form) {
     });
 }
 
-function submitNotificationView(event) {
+// Marking read from the drawer leaves the customer where they are; the drawer is redrawn from what is left.
+async function markNotificationsRead(form) {
+    const topbar = document.querySelector('[data-notification-socket]');
+    const restoreControls = disableSubmitControls(form);
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            credentials: 'same-origin',
+            headers: {Accept: 'application/json', 'X-Requested-With': 'fetch'},
+        });
+        if (!response.ok) throw new Error('Marking read failed.');
+        const panel = form.closest('[data-popover-panel]');
+        renderNotificationSnapshot(await response.json(), topbar);
+        panel?.querySelector('.popover__item-action, .popover__head button')?.focus();
+        return true;
+    } catch {
+        if (form.isConnected) showAjaxFormError(form);
+        return false;
+    } finally {
+        if (form.isConnected) restoreControls();
+    }
+}
+
+async function openAjaxPage(url) {
+    try {
+        const response = await fetch(url, AJAX_OPTIONS);
+        if (!await replaceAjaxPage(response, true)) window.location.assign(url);
+    } catch {
+        window.location.assign(url);
+    }
+}
+
+// Opening a notification marks it read. From the drawer it then opens the notification centre at its kind.
+async function submitNotificationView(event) {
     const view = eventElement(event)?.closest('[data-notification-view]');
     if (!view) return;
     event.preventDefault();
-    view.closest('[data-notification-id], .notification-centre__item')
-        ?.querySelector('form')?.requestSubmit();
+    const form = view.closest('[data-notification-id], .notification-centre__item')?.querySelector('form');
+    if (!form?.matches('[data-notification-read]')) {
+        form?.requestSubmit();
+        return;
+    }
+    const kind = view.closest('[data-notification-list]')?.dataset.notificationList;
+    const centre = new URL(document.querySelector('[data-notification-socket]').dataset.notificationCentreUrl,
+        location.href);
+    if (kind) centre.searchParams.set('kind', kind);
+    if (await markNotificationsRead(form)) openAjaxPage(centre.href);
 }
 
 function wireNotificationViews() {
@@ -497,13 +544,24 @@ function createNotificationItem(notification, topbar) {
     content.dataset.notificationView = '';
     content.setAttribute('role', 'button');
     content.setAttribute('aria-label', topbar.dataset.viewLabel.replace('__title__', notification.title));
+    const meta = [isAlert ? '' : notification.sender_name, notification.body, timeAgo(notification.created_at)];
     content.append(
         createElement('p', {className: 'popover__title', textContent: notification.title}),
-        createElement('p', {className: 'popover__meta', textContent: `${notification.body} · Just now`}),
+        createElement('p', {className: 'popover__meta', textContent: meta.filter(Boolean).join(' · ')}),
     );
 
     item.append(marker, content, createMarkReadForm(notification, topbar));
     return item;
+}
+
+function timeAgo(isoTime) {
+    const seconds = (new Date(isoTime) - Date.now()) / 1000;
+    if (!Number.isFinite(seconds)) return '';
+    const format = new Intl.RelativeTimeFormat(document.documentElement.lang || undefined, {numeric: 'auto'});
+    for (const [unit, size] of [['day', 86400], ['hour', 3600], ['minute', 60]]) {
+        if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
+    }
+    return format.format(0, 'second');
 }
 
 function createMarkReadForm({id, title}, topbar) {
@@ -512,6 +570,7 @@ function createMarkReadForm({id, title}, topbar) {
         method: 'post',
         action: notificationReadUrl.replace(/\/0\/read\/$/, `/${encodeURIComponent(id)}/read/`),
     });
+    form.dataset.notificationRead = '';
     const csrf = createElement('input', {
         type: 'hidden',
         name: 'csrfmiddlewaretoken',

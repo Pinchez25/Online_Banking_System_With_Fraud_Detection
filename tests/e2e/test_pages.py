@@ -93,3 +93,23 @@ def test_the_alerts_popover_lists_and_clears_notifications(sign_in, customer):
     expect(page.get_by_text("Card frozen")).to_be_visible()
     page.locator("[data-notification-list='alert']").locator("..").get_by_role("button", name="Mark all read").click()
     expect(page.locator("[data-notification-count='alert']")).to_be_hidden()
+    expect(page.get_by_text("You're all caught up.")).to_be_visible()
+    expect(page).not_to_have_url(re.compile(r"/notifications/"))
+
+
+def test_marking_one_read_stays_put_and_opening_one_shows_the_centre(sign_in, customer):
+    NotificationFactory(recipient=customer, title="Card frozen")
+    NotificationFactory(recipient=customer, title="Loan approved")
+    page = sign_in(customer)
+    start = page.url
+    page.get_by_role("button", name="Alerts").click()
+    page.get_by_role("button", name="Mark Card frozen as read").click()
+
+    expect(page.locator("[data-notification-count='alert']")).to_have_text("1")
+    expect(page.locator("[data-notification-list='alert']").get_by_text("Card frozen")).to_have_count(0)
+    expect(page.locator("[data-notification-list='alert']")).not_to_contain_text("Just now")
+    assert page.url == start
+
+    page.get_by_role("button", name="View Loan approved").click()
+    expect(page).to_have_url(re.compile(r"/notifications/\?kind=alert$"))
+    expect(page.locator("[data-notification-count='alert']")).to_be_hidden()

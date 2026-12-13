@@ -71,6 +71,16 @@ class TestNotifications:
         assert notification.read_at is not None
         assert published_users == [customer.pk]
 
+    def test_the_drawer_gets_the_unread_notifications_left_instead_of_a_page(self, customer_client, customer):
+        read = NotificationFactory(recipient=customer, title="Read me")
+        NotificationFactory(recipient=customer, title="Still new")
+        response = customer_client.post(reverse("bank:notification-read", args=[read.pk]),
+                                        headers={"accept": "application/json"})
+        assert response.status_code == 200
+        snapshot = response.json()
+        assert snapshot["counts"][Notification.Kind.ALERT] == 1
+        assert [item["title"] for item in snapshot["items"][Notification.Kind.ALERT]] == ["Still new"]
+
     def test_mark_all_read_can_be_limited_to_a_kind(self, customer_client, customer):
         alert = NotificationFactory(recipient=customer)
         message = NotificationFactory(recipient=customer, kind=Notification.Kind.MESSAGE)

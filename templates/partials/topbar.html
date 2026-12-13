@@ -2,6 +2,7 @@
 {% topbar_user_data as user_data %}
 <header class="topbar" data-notification-socket="/ws/notifications/"
         data-notification-read-url="{% url 'bank:notification-read' 0 %}"
+        data-notification-centre-url="{% url 'bank:notification-centre' %}"
         data-mark-read-label="{% translate 'Mark read' %}"
         data-view-label="{% blocktranslate with title='__title__' %}View {{ title }}{% endblocktranslate %}">
     <button class="topbar__burger" id="sidebarToggle" aria-label="{% translate 'Toggle menu' %}" aria-controls="sidebar" aria-expanded="false">
@@ -23,7 +24,7 @@
             <div class="popover__panel" data-popover-panel>
                 <div class="popover__head">
                     <span>{% translate "Alerts" %}</span>
-                    <form method="post" action="{% url 'bank:notifications-read-all' %}">
+                    <form method="post" action="{% url 'bank:notifications-read-all' %}" data-notification-read>
                         {% csrf_token %}
                         <input type="hidden" name="kind" value="alert">
                         <button type="submit">{% translate "Mark all read" %}</button>
@@ -38,7 +39,7 @@
                             <p class="popover__title">{{ alert.title }}</p>
                             <p class="popover__meta">{{ alert.body|truncatechars:90 }} · {% blocktranslate with elapsed_time=alert.created_at|timesince %}{{ elapsed_time }} ago{% endblocktranslate %}</p>
                         </div>
-                        <form method="post" action="{% url 'bank:notification-read' alert.pk %}">
+                        <form method="post" action="{% url 'bank:notification-read' alert.pk %}" data-notification-read>
                             {% csrf_token %}
                             <button type="submit" class="popover__item-action" aria-label="{% blocktranslate with title=alert.title %}Mark {{ title }} as read{% endblocktranslate %}">{% translate "Mark read" %}</button>
                         </form>
@@ -59,7 +60,7 @@
             <div class="popover__panel" data-popover-panel>
                 <div class="popover__head">
                     <span>{% translate "Messages" %}</span>
-                    <form method="post" action="{% url 'bank:notifications-read-all' %}">
+                    <form method="post" action="{% url 'bank:notifications-read-all' %}" data-notification-read>
                         {% csrf_token %}
                         <input type="hidden" name="kind" value="message">
                         <button type="submit">{% translate "Mark all read" %}</button>
@@ -74,7 +75,7 @@
                             <p class="popover__title">{{ msg.title }}</p>
                             <p class="popover__meta">{{ msg.sender_name }} · {{ msg.body|truncatechars:65 }} · {% blocktranslate with elapsed_time=msg.created_at|timesince %}{{ elapsed_time }} ago{% endblocktranslate %}</p>
                         </div>
-                        <form method="post" action="{% url 'bank:notification-read' msg.pk %}">
+                        <form method="post" action="{% url 'bank:notification-read' msg.pk %}" data-notification-read>
                             {% csrf_token %}
                             <button type="submit" class="popover__item-action" aria-label="{% blocktranslate with title=msg.title %}Mark {{ title }} as read{% endblocktranslate %}">{% translate "Mark read" %}</button>
                         </form>
