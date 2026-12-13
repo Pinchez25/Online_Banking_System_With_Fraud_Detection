@@ -9,10 +9,14 @@ from django.utils import timezone
 from accounts.models import User
 from bank import simulation
 from bank.ledger import TransactionType
-from bank.models import BankAccount, Beneficiary, Transaction
+from bank.models import AccountHolder, BankAccount, Beneficiary, Transaction
+from bank.products import Mandate
+from bank.services.account_closure import request_closure
 from bank.services.account_requests import request_account, respond_to_invitation
 from bank.services.cards import request_card
 from bank.services.onboarding import open_bank_account
+from bank.services.transactions import request_transaction
+from loans.services import apply_for_loan
 
 PASSWORD = "Passw0rd!dev"
 
@@ -37,11 +41,34 @@ USERS = (
 )
 BENEFICIARIES = (("amina", "juma"), ("amina", "wanjiku"), ("juma", "amina"))
 JOINT_REQUEST = ("juma", "wanjiku")
+# Amina and Kamau share savings that either signs for up to 20,000; Kamau's loan application and a 30,000
+# transfer on it wait for Amina. Wanjiku and Kamau share an empty account Wanjiku asked to close.
+JOINT_SAVINGS = ("amina", "kamau", "60000", Decimal("20000"))
+JOINT_LOAN = ("kamau", Decimal("50000"), 12, "Solar panels for the house")
+JOINT_TRANSFER = ("kamau", "30000", "juma")
+JOINT_CLOSURE = ("wanjiku", "kamau")
+
+
+def _open_joint(primary: User, joint: User, *, mandate=Mandate.EITHER, sole_limit=None) -> BankAccount:
+    account = open_bank_account(primary, BankAccount.Type.SAVINGS)
+    account.mandate, account.sole_limit = mandate, sole_limit
+    account.save(update_fields=["mandate", "sole_limit"])
+    AccountHolder.objects.create(account=account, customer=joint, role=AccountHolder.Role.JOINT)
+    return account
+
+
+def _deposit(account: BankAccount, amount: str) -> None:
+    account.balance = Decimal(amount)
+    account.save(update_fields=["balance"])
+    Transaction.objects.create(account=account, type=TransactionType.DEPOSIT, amount=Decimal(amount),
+                               status=Transaction.Status.APPROVED, approved_at=timezone.now())
 
 
 class Command(BaseCommand):
     help = ("Seed development data: five customers (one waiting for KYC review, one with a second account) with "
-            "balances, a virtual card and beneficiaries, and a joint account request waiting for the bank. Idempotent.")
+            "balances, a virtual card and beneficiaries; a joint account request waiting for the bank; joint "
+            "savings with a loan application and a transfer waiting for the other holder; and a joint account "
+            "waiting for the other holder to agree to close it. Idempotent.")
 
     def add_arguments(self, parser):
         parser.add_argument("--force", action="store_true", help="Seed even when DEBUG is off.")
@@ -60,10 +87,27 @@ class Command(BaseCommand):
                 requester, co_holder = (customers[name] for name in JOINT_REQUEST)
                 respond_to_invitation(request_account(requester, BankAccount.Type.SAVINGS,
                                                       co_holder_email=co_holder.email), co_holder, accept=True)
+                self.seed_joint_accounts(customers)
         if created:
             self.stdout.write(self.style.SUCCESS(f"Seeded {', '.join(created)} (password: {PASSWORD})."))
         else:
             self.stdout.write("Development data already present.")
+
+    @staticmethod
+    def seed_joint_accounts(customers: dict[str, User]) -> None:
+        primary, joint, balance, sole_limit = JOINT_SAVINGS
+        savings = _open_joint(customers[primary], customers[joint], mandate=Mandate.LIMIT, sole_limit=sole_limit)
+        _deposit(savings, balance)
+        applicant, principal, term_months, purpose = JOINT_LOAN
+        apply_for_loan(account=savings, principal=principal, term_months=term_months, purpose=purpose,
+                       applied_by=customers[applicant])
+        requester, amount, payee = JOINT_TRANSFER
+        request_transaction(account=savings, txn_type=TransactionType.TRANSFER, amount=amount,
+                            recipient=BankAccount.objects.held_by(customers[payee]).first(),
+                            requested_by=customers[requester])
+
+        asked_by, other = JOINT_CLOSURE
+        request_closure(_open_joint(customers[asked_by], customers[other]), customers[asked_by])
 
     @staticmethod
     def ensure(user: SeedUser) -> bool:

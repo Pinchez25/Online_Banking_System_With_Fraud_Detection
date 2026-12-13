@@ -277,7 +277,10 @@ lowest score with at least 97% precision. Metrics are reported on an untouched, 
 With development settings selected, starting the web server (`gunicorn` or `honcho start`) migrates the database and
 seeds five customers: four verified, with open accounts, balances, a virtual card and beneficiaries (Amina also has
 a current account), and Zawadi, whose KYC waits for review. Juma has invited Wanjiku to a joint account,
-which waits for a staff decision. Every KYC record carries sample documents. Run `uv run bank_manage seed_dev_data` to
+which waits for a staff decision. Amina and Kamau share joint savings that either may sign for up to 20,000:
+Kamau's loan application on it and his 30,000 transfer to Juma both wait for Amina (sign in as Amina, then open
+Loans and Accounts). Wanjiku has asked to close the empty account she shares with Kamau, which waits for him.
+Every KYC record carries sample documents. Run `uv run bank_manage seed_dev_data` to
 seed manually; it is idempotent. Every
 seeded user's password is `Passw0rd!dev` (e.g. `amina@example.com`).
 
