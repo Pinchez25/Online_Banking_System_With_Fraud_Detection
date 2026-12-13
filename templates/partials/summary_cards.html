@@ -33,6 +33,7 @@
         <p class="card__sub">
             {% if loan_due %}{% blocktranslate with due_date=loan_due|date:"j M Y" %}Next instalment {{ due_date }}{% endblocktranslate %}
             {% elif loan.status == "applied" %}{% translate "Application under review" %}
+            {% elif loan.status == "cosign" %}{% translate "Application waiting for the co-holder" %}
             {% else %}{% translate "No active loan" %}{% endif %}
         </p>
     </article>

@@ -166,6 +166,9 @@ CELERY_BEAT_SCHEDULE = {
     "relay-outbox": {"task": "events.tasks.relay_outbox", "schedule": 10.0},
     "purge-published-outbox": {"task": "events.tasks.purge_published_outbox", "schedule": 3600.0},
     "escalate-unanswered-reversals": {"task": "bank.tasks.escalate_unanswered_reversals", "schedule": 300.0},
+    "expire-unanswered-payments": {"task": "bank.tasks.expire_unanswered_payments", "schedule": 900.0},
+    "expire-unanswered-loan-applications": {"task": "loans.tasks.expire_unanswered_loan_applications",
+                                            "schedule": 900.0},
 }
 
 REVERSALS = {
@@ -178,6 +181,11 @@ REVERSALS = {
 
 BANK_ACCOUNTS = {
     "MAX_PER_CUSTOMER": int(os.getenv("BANK_ACCOUNTS_MAX_PER_CUSTOMER", "5")),
+}
+
+# How long a payment or loan application on a joint account waits for the other holder before it lapses.
+JOINT_ACCOUNTS = {
+    "CO_SIGN_HOURS": int(os.getenv("JOINT_ACCOUNTS_CO_SIGN_HOURS", "72")),
 }
 
 CARD_DETAILS = {

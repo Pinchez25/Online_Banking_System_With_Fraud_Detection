@@ -15,6 +15,27 @@
 
 <div class="content__split">
     <div class="content__main">
+        {% if waiting_for_you %}
+        <section class="panel">
+            <div class="panel__head panel__head--tight"><h2>{% translate "Loan applications waiting for you" %}</h2></div>
+            <ul class="row-list">
+                {% for loan in waiting_for_you %}
+                <li class="row-list__item">
+                    <div>
+                        <p>{% blocktranslate with name=loan.applied_by.get_full_name amount=loan.principal|money months=loan.term_months %}{{ name }} applied for {{ amount }} over {{ months }} months.{% endblocktranslate %}</p>
+                        <small>{% blocktranslate with number=loan.account.number instalment=loan.monthly_instalment|money %}Joint account {{ number }} · {{ instalment }} a month, which you would both owe.{% endblocktranslate %} {{ loan.purpose }}</small>
+                    </div>
+                    <form method="post" action="{% url 'loans:answer' loan.pk %}" class="row-list__actions">
+                        {% csrf_token %}
+                        <button class="btn btn--primary" name="answer" value="agree" type="submit">{% translate "Agree" %}</button>
+                        <button class="btn btn--ghost" name="answer" value="decline" type="submit">{% translate "Decline" %}</button>
+                    </form>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
         {% if current %}
         <section class="panel">
             <div class="panel__head">
@@ -24,6 +45,13 @@
                 </div>
                 <span class="pill pill--{{ current.status }}">{{ current.get_status_display }}</span>
             </div>
+            {% if current.status == "cosign" and current.applied_by_id == user.pk %}
+            <form method="post" action="{% url 'loans:cancel' current.pk %}" class="inline-form">
+                {% csrf_token %}
+                <p class="field__hint">{% translate "The account's other holder has to agree before the bank reviews it." %}</p>
+                <button class="btn btn--ghost" type="submit">{% translate "Cancel application" %}</button>
+            </form>
+            {% endif %}
             <dl class="facts">
                 <div><dt>{% translate "Monthly instalment" %}</dt><dd>{{ current.monthly_instalment|money }}</dd></div>
                 <div><dt>{% translate "Term" %}</dt><dd>{% blocktranslate with months=current.term_months %}{{ months }} months{% endblocktranslate %}</dd></div>
@@ -80,6 +108,8 @@
             <div class="panel__head panel__head--tight"><h2>{% translate "Apply for a loan" %}</h2></div>
             {% if current %}
             <p class="panel__empty">{% translate "You can apply again once your current loan is repaid." %}</p>
+            {% elif current_account.is_joint %}
+            <p class="field__hint">{% translate "This is a joint account, so the other holder must agree before the bank reviews your application." %}</p>
             {% else %}
             <form method="post" class="stack" data-loan-quote data-annual-rate="{{ annual_rate_percent }}" data-currency="{{ currency }}">
                 {% csrf_token %}

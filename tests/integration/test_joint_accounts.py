@@ -1,7 +1,9 @@
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from bank.forms import AccountRequestForm, MandateForm
 from bank.models import AccountHolder, BankAccount, Notification, Transaction
@@ -12,6 +14,16 @@ from bank.services.joint_accounts import JointAccountError
 from bank.services.transactions import TransactionRequestError, request_transaction
 from events import topics
 from events.models import OutboxEvent
+from loans.models import Loan
+from loans.services import (
+    LoanError,
+    apply_for_loan,
+    cancel_loan_application,
+    co_sign_loan,
+    decline_loan,
+    expire_unanswered_applications,
+    loans_waiting_for,
+)
 from tests.factories import BankAccountFactory, CustomerFactory
 
 pytestmark = pytest.mark.django_db
@@ -141,6 +153,85 @@ class TestCoSigning:
         assert list(joint_accounts.waiting_for(bob)) == [txn] and not joint_accounts.waiting_for(alice).exists()
         assert list(joint_accounts.waiting_on_others(alice)) == [txn]
         assert not joint_accounts.waiting_on_others(bob).exists()
+
+
+class TestLoans:
+    @pytest.fixture(autouse=True)
+    def loan_terms(self, settings):
+        settings.LOANS = {"ANNUAL_RATE": "0.12", "TERMS_MONTHS": (6, 12), "MIN_AMOUNT": 1_000, "MAX_AMOUNT": 100_000}
+
+    @staticmethod
+    def apply(account, by, principal="12000"):
+        return apply_for_loan(account=account, principal=principal, term_months=12, purpose="Roof", applied_by=by)
+
+    def test_a_loan_on_a_joint_account_waits_for_the_other_holder(self, joint, alice, bob):
+        loan = self.apply(joint(), alice)
+        assert (loan.status, loan.applied_by) == (Loan.Status.AWAITING_CO_HOLDER, alice)
+        assert "Loan application waiting for you" in alerts_for(bob)
+        assert list(loans_waiting_for(bob)) == [loan] and not loans_waiting_for(alice).exists()
+
+    def test_it_waits_whatever_the_mandate_since_both_would_owe_it(self, joint, alice):
+        assert self.apply(joint(Mandate.EITHER), alice).status == Loan.Status.AWAITING_CO_HOLDER
+
+    def test_a_one_holder_account_goes_straight_to_the_bank(self, alice):
+        loan = self.apply(BankAccountFactory(holder=alice), alice)
+        assert loan.status == Loan.Status.APPLIED
+
+    def test_agreeing_sends_it_to_the_bank(self, joint, alice, bob):
+        loan = co_sign_loan(self.apply(joint(), alice), bob)
+        loan.refresh_from_db()
+        assert (loan.status, loan.co_signed_by) == (Loan.Status.APPLIED, bob)
+        assert "Loan application agreed" in alerts_for(alice)
+
+    def test_the_applicant_cannot_agree_for_the_other_holder(self, joint, alice):
+        with pytest.raises(LoanError, match="other holder"):
+            co_sign_loan(self.apply(joint(), alice), alice)
+
+    def test_declining_or_cancelling_ends_it_and_frees_the_account(self, joint, alice, bob):
+        account = joint()
+        assert decline_loan(self.apply(account, alice), bob).status == Loan.Status.REJECTED
+        loan = self.apply(account, alice)
+        with pytest.raises(LoanError, match="who applied"):
+            cancel_loan_application(loan, bob)
+        assert cancel_loan_application(loan, alice).status == Loan.Status.CANCELLED
+        assert self.apply(account, bob).status == Loan.Status.AWAITING_CO_HOLDER
+
+    def test_one_application_at_a_time_counts_the_waiting_one(self, joint, alice, bob):
+        account = joint()
+        self.apply(account, alice)
+        with pytest.raises(LoanError, match="already have a loan"):
+            self.apply(account, bob)
+
+    def test_a_loan_needs_to_know_who_applied_on_a_joint_account(self, joint):
+        with pytest.raises(LoanError, match="Both holders"):
+            apply_for_loan(account=joint(), principal="12000", term_months=12, purpose="Roof")
+
+    def test_the_other_holder_agrees_from_the_loans_page(self, client, joint, alice, bob):
+        loan = self.apply(joint(), alice)
+        client.force_login(bob)
+        assert "Loan applications waiting for you" in client.get(reverse("loans:index")).content.decode()
+        client.post(reverse("loans:answer", args=[loan.pk]), {"answer": "agree"})
+        assert Loan.objects.get(pk=loan.pk).status == Loan.Status.APPLIED
+
+
+class TestLapsing:
+    def test_payments_left_unanswered_lapse(self, settings, joint, alice, bob, payee):
+        settings.JOINT_ACCOUNTS = {"CO_SIGN_HOURS": 72}
+        account = joint(Mandate.BOTH)
+        old, fresh = pay(account, alice, recipient=payee), pay(account, alice, txn_type="W")
+        Transaction.objects.filter(pk=old.pk).update(date=timezone.now() - timedelta(hours=73))
+        assert joint_accounts.expire_unanswered() == 1
+        assert Transaction.objects.get(pk=old.pk).status == S.CANCELLED
+        assert Transaction.objects.get(pk=fresh.pk).status == S.AWAITING_CO_HOLDER
+        assert "Payment lapsed" in alerts_for(alice) and "Payment lapsed" in alerts_for(bob)
+
+    def test_loan_applications_left_unanswered_lapse(self, settings, joint, alice):
+        settings.JOINT_ACCOUNTS = {"CO_SIGN_HOURS": 72}
+        settings.LOANS = {"ANNUAL_RATE": "0.12", "TERMS_MONTHS": (12,), "MIN_AMOUNT": 1_000, "MAX_AMOUNT": 100_000}
+        loan = apply_for_loan(account=joint(), principal="5000", term_months=12, purpose="Roof", applied_by=alice)
+        Loan.objects.filter(pk=loan.pk).update(applied_at=timezone.now() - timedelta(hours=80))
+        assert expire_unanswered_applications() == 1
+        assert Loan.objects.get(pk=loan.pk).status == Loan.Status.CANCELLED
 
 
 class TestChangingTheMandate:

@@ -43,7 +43,10 @@ for customers to:
 - Joint account mandates: the invitation says who signs for withdrawals and transfers, either holder alone,
   both together, or either up to a limit and both above it. A payment that needs both waits for the other
   holder to approve or decline it (the one who asked can cancel it), and only then goes to fraud screening.
-  Either holder can tighten the mandate at once; loosening it needs the other to agree.
+  Either holder can tighten the mandate at once; loosening it needs the other to agree. A loan on a joint
+  account, which both would owe, always waits for the other holder before the bank reviews it; either holder
+  may repay it. Payments and loan applications left unanswered lapse after `JOINT_ACCOUNTS_CO_SIGN_HOURS`
+  (default 72).
 - Profile management with next-of-kin data
 - Dashboard with live balance, monthly change, spending breakdown, open requests and loan status
 - Deposits, withdrawals (no card needed) and transfers to an account number, including between
