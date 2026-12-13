@@ -46,10 +46,11 @@ def test_recording_an_event_twice_is_a_no_op(profile_redis):
     assert profile_redis.hget("fp:a", "out_n") == "1"
 
 
-def test_profiles_are_rebuilt_from_the_ledger_skipping_rejections(profile_redis):
+def test_profiles_are_rebuilt_from_the_ledger_skipping_what_was_never_let_through(profile_redis):
     account = approve_kyc(CustomerFactory(pending=True).kyc)
     TransactionFactory.create_batch(3, account=account, type="W", status=Transaction.Status.APPROVED)
-    TransactionFactory(account=account, type="W", status=Transaction.Status.REJECTED)
+    for status in (Transaction.Status.REJECTED, Transaction.Status.AWAITING_CO_HOLDER, Transaction.Status.CANCELLED):
+        TransactionFactory(account=account, type="W", status=status, requested_by=account.primary_holder())
     assert rebuild_profiles(ProfileStore(profile_redis)) == 3
     assert profile_redis.hget(f"fp:{account.pk}", "out_n") == "3"
 

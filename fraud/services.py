@@ -13,12 +13,14 @@ logger = logging.getLogger(__name__)
 
 
 def rebuild_profiles(store: ProfileStore | None = None, chunk_size: int = 2000) -> int:
-    """Rebuild Redis profiles from the ledger (cold start / Redis loss).
-    Streams rows with a server-side cursor; replays in chronological order."""
+    """Rebuild Redis profiles from the ledger (cold start / Redis loss). Replays what the scorer saw and let
+    through: not rejections, nor payments that never reached screening (still waiting for a joint account's
+    other holder, or cancelled). Streams rows with a server-side cursor, in chronological order."""
     store = store or ProfileStore()
     store.flush()
+    never_scored = (Transaction.Status.REJECTED, Transaction.Status.AWAITING_CO_HOLDER, Transaction.Status.CANCELLED)
     rows = (
-        Transaction.objects.exclude(status=Transaction.Status.REJECTED)
+        Transaction.objects.exclude(status__in=never_scored)
         .order_by("date")
         .values_list("pk", "transaction_id", "type", "amount", "account_id", "recipient_id", "date")
         .iterator(chunk_size=chunk_size)
