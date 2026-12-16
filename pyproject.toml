@@ -12,7 +12,7 @@ dependencies = [
     "django-cleanup>=9.0",
     "django-phonenumber-field[phonenumbers]>=8.0",
     "django-storages[s3]>=1.14",
-    "django-unfold>=0.111.0",
+    "django-unfold>=0.112.0",
     "flower>=2.2.0",
     "fpdf2>=2.8",
     "gunicorn>=27.0.1",
@@ -21,7 +21,7 @@ dependencies = [
     "psycopg[binary]>=3.3.9",
     "pyarrow>=20",
     "redis>=8.2.0",
-    "scikit-learn>=1.9.1",
+    "scikit-learn>=1.10.0",
     "user-agents>=2.2.0",
     "uvicorn-worker>=0.4.0",
     "uvicorn[standard]>=0.55.0",
@@ -40,7 +40,7 @@ packages = ["Online_Banking_System", "accounts", "bank", "events", "fraud", "ins
 
 [dependency-groups]
 dev = [
-    "altair>=6.3.0",
+    "altair>=6.4.0",
     "celery-types>=0.26.0",
     "factory-boy>=3.3.3",
     "fakeredis>=2.41.0",
@@ -50,7 +50,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "pytest-django>=4.14.0",
     "pytest-playwright>=0.10.0",
-    "ruff>=0.17.6",
+    "ruff>=0.17.7",
 ]
 
 [tool.ruff]
