@@ -223,14 +223,15 @@ See Infisical's [local development guide](https://infisical.com/docs/documentati
 and [CLI run reference](https://infisical.com/docs/cli/reference#secrets-manager-run), plus
 [machine identity guidance](https://infisical.com/docs/documentation/platform/identities/machine-identities).
 
-| Process          | What it does                                                                                      |
-|------------------|---------------------------------------------------------------------------------------------------|
-| `web`            | Gunicorn + Uvicorn workers (HTTP, WebSockets; auto-reload with development settings), :8000       |
-| `worker`         | Celery default queue: outbox relay                                                                |
-| `ml_worker`      | Celery `ml` queue, concurrency 1 (memory-bound training)                                          |
-| `beat`           | Outbox sweep every 10s, published-outbox purge hourly, unanswered reversals to review every 5 min |
-| `fraud_scorer`   | `run_consumer fraud-scorer`                                                                       |
-| `bank_screening` | `run_consumer bank-screening`                                                                     |
+| Process          | What it does                                                                                                                              |
+|------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| `web`            | Gunicorn + Uvicorn workers (HTTP, WebSockets; auto-reload with development settings), :8000                                               |
+| `worker`         | Celery default queue: outbox relay                                                                                                        |
+| `ml_worker`      | Celery `ml` queue, concurrency 1 (memory-bound training)                                                                                  |
+| `beat`           | Outbox sweep every 10s, published-outbox purge hourly, unanswered reversals to review every 5 min, lapsed co-holder requests every 15 min |
+| `flower`         | Read-only Celery task monitor (arguments and results redacted), 127.0.0.1:5555                                                            |
+| `fraud_scorer`   | `run_consumer fraud-scorer`                                                                                                               |
+| `bank_screening` | `run_consumer bank-screening`                                                                                                             |
 
 No Kafka handy? Set `EVENT_BUS=inline` and handlers run in-process after commit (tests use this).
 Set `DJANGO_SETTINGS_MODULE` explicitly for every process: use `Online_Banking_System.settings.dev`,
