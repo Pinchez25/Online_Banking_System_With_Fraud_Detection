@@ -11,13 +11,8 @@ dependencies = [
     "django>=6.1.4",
     "django-cleanup>=9.0",
     "django-phonenumber-field[phonenumbers]>=8.0",
-<<<<<<< HEAD
-    "django-storages[s3]>=1.14",
-    "django-unfold>=0.112.0",
-=======
     "django-storages[s3]>=1.14.6",
-    "django-unfold>=0.111.0",
->>>>>>> origin/main
+    "django-unfold>=0.112.0",
     "flower>=2.2.0",
     "fpdf2>=2.8",
     "gunicorn>=27.0.1",
