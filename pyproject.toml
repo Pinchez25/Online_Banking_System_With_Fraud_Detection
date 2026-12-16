@@ -24,7 +24,7 @@ dependencies = [
     "scikit-learn>=1.9.1",
     "user-agents>=2.2.0",
     "uvicorn-worker>=0.4.0",
-    "uvicorn[standard]>=0.55.0",
+    "uvicorn[standard]>=0.56.0",
     "whitenoise>=6.12.0",
 ]
 
