@@ -19,6 +19,8 @@ RANDOM_STATE = 42
 LABEL = "is_fraud"
 BLOCK_MIN_PRECISION = 0.97
 REVIEW_BETA = 2.0
+# The review band always sits below the block threshold, which stays below 1.
+THRESHOLD_GAP = 1e-3
 
 
 def _hgb(**kwargs):
@@ -89,5 +91,6 @@ def choose_thresholds(y, proba) -> tuple[float, float]:
     review = float(thresholds[np.argmax(f_beta)])
 
     confident = np.flatnonzero(precision >= BLOCK_MIN_PRECISION)
-    block = float(thresholds[confident[0]]) if len(confident) else 0.999
-    return review, max(block, min(review + 1e-3, 0.999))
+    block = float(thresholds[confident[0]]) if len(confident) else 1 - THRESHOLD_GAP
+    block = min(max(block, review + THRESHOLD_GAP), 1 - THRESHOLD_GAP)
+    return min(review, block - THRESHOLD_GAP), block
