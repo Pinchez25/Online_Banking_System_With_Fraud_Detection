@@ -24,9 +24,7 @@ def create_alert(*, recipient_id, title, body, level=Notification.Level.INFO):
 
 def alert_holders(account_id, *, title, body, level=Notification.Level.INFO) -> None:
     """The same alert to every holder of a bank account."""
-    if account_id is None:
-        return
-    for customer_id in AccountHolder.objects.filter(account_id=account_id).values_list("customer_id", flat=True):
+    for customer_id in AccountHolder.objects.customer_ids(account_id):
         create_alert(recipient_id=customer_id, title=title, body=body, level=level)
 
 

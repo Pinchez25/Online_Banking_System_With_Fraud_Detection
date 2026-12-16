@@ -29,7 +29,7 @@ class AccountClosureError(Exception):
 
 def _lock_held(account: BankAccount, customer: User) -> BankAccount:
     account = BankAccount.objects.select_for_update().get(pk=account.pk)
-    if not account.holdings.filter(customer=customer).exists():
+    if not account.is_held_by(customer):
         raise AccountClosureError(_("This is not your account."))
     if account.status != BankAccount.Status.ACTIVE:
         raise AccountClosureError(_("Only an open account can be closed. Contact support about this one."))
@@ -41,13 +41,13 @@ def blockers(account: BankAccount) -> list[str]:
     reasons = []
     if account.balance or account.held_balance:
         reasons.append(_("Move the money out first: the balance must be zero."))
-    if Loan.objects.filter(account_id=account.pk, status__in=Loan.OPEN_STATUSES).exists():
+    if Loan.objects.open().filter(account_id=account.pk).exists():
         reasons.append(_("Repay or withdraw the loan on this account first."))
-    if Transaction.objects.filter(involving(account.pk), status__in=Transaction.OPEN_STATUSES).exists():
+    if Transaction.objects.in_flight().filter(involving(account.pk)).exists():
         reasons.append(_("Wait for the payments in progress to finish."))
-    if ReversalRequest.objects.filter(
+    if ReversalRequest.objects.open().filter(
             Q(held_account_id=account.pk) | Q(original__account_id=account.pk) | Q(original__recipient_id=account.pk),
-            status__in=ReversalRequest.OPEN_STATUSES).exists():
+    ).exists():
         reasons.append(_("Wait for the open reversal case to be settled."))
     return reasons
 

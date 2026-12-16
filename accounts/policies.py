@@ -16,9 +16,7 @@ def ensure_not_own(reviewer, *, accounts=(), customers=(), subject: str) -> None
     """Refuse when `reviewer` is one of `customers` or holds one of the bank `accounts` (ids)."""
     if reviewer is None or (settings.ALLOW_SELF_APPROVAL and settings.DEBUG):
         return
-    account_ids = [account_id for account_id in accounts if account_id]
-    owns = reviewer.pk in customers or (
-        account_ids and AccountHolder.objects.filter(account_id__in=account_ids, customer_id=reviewer.pk).exists())
+    owns = reviewer.pk in customers or AccountHolder.objects.holds(reviewer, *accounts)
     if not owns:
         return
     raise SelfApprovalError(

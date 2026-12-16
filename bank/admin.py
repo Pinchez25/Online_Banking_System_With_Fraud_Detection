@@ -170,7 +170,7 @@ class TransactionAdmin(TransactionApprovalMixin, ModelAdmin):
             return f"Reverses {obj.reverses.transaction_id}: {obj.reversal_reason}"
         if hasattr(obj, "reversal"):
             return f"Reversed by {obj.reversal.transaction_id}: {obj.reversal.reversal_reason}"
-        if case := obj.reversal_requests.filter(status__in=ReversalRequest.OPEN_STATUSES).first():
+        if case := obj.reversal_requests.open().first():
             return f"Reversal case {case.reference}: {case.get_status_display()}"
         return "—"
 

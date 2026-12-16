@@ -10,6 +10,12 @@ from institution.services import format_money
 MONEY = {"max_digits": 12, "decimal_places": 2}
 
 
+class LoanQuerySet(models.QuerySet):
+    def open(self):
+        """Waiting for the co-holder, under review, or being repaid."""
+        return self.filter(status__in=Loan.OPEN_STATUSES)
+
+
 class Loan(models.Model):
     """Both holders of a joint account owe its loans, so an application on one waits for the other holder
     to agree before the bank reviews it."""
@@ -45,6 +51,8 @@ class Loan(models.Model):
                                    related_name="+", verbose_name=_("Decided by"))
     disbursement = models.OneToOneField("bank.Transaction", null=True, blank=True, on_delete=models.PROTECT,
                                         related_name="disbursed_loan", verbose_name=_("Disbursement"))
+
+    objects = LoanQuerySet.as_manager()
 
     class Meta:
         verbose_name = _("loan")

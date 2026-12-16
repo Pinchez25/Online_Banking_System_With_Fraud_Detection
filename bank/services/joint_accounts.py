@@ -39,8 +39,7 @@ def _name(customer: User) -> str:
 
 def other_holders(account_id, customer: User) -> list:
     """The ids of the account's holders other than `customer`."""
-    return list(AccountHolder.objects.filter(account_id=account_id).exclude(customer_id=customer.pk)
-                .values_list("customer_id", flat=True))
+    return AccountHolder.objects.customer_ids(account_id, except_for=customer)
 
 
 def tell(customer_ids, *, title: str, body: str, level=Notification.Level.INFO) -> None:
@@ -73,7 +72,7 @@ def _lock_waiting(txn: Transaction) -> Transaction:
 
 def is_other_holder(account_id, asked_by_id, customer: User) -> bool:
     """`customer` holds the account and is not the holder who asked."""
-    return asked_by_id != customer.pk and AccountHolder.objects.filter(account_id=account_id, customer=customer).exists()
+    return asked_by_id != customer.pk and AccountHolder.objects.holds(customer, account_id)
 
 
 def _ensure_other_holder(txn: Transaction, customer: User) -> None:
@@ -147,7 +146,7 @@ def expire_unanswered() -> int:
                 continue
             txn.status = Transaction.Status.CANCELLED
             txn.save(update_fields=["status"])
-            tell(AccountHolder.objects.filter(account_id=txn.account_id).values_list("customer_id", flat=True),
+            tell(AccountHolder.objects.customer_ids(txn.account_id),
                  title="Payment lapsed",
                  body=f"The {txn.get_type_display().lower()} of {format_money(txn.amount)} (ref {txn.transaction_id}) "
                       "was not approved by both holders in time, so it was cancelled. No money moved.",
@@ -170,7 +169,7 @@ def _validated(mandate: str, sole_limit) -> tuple[str, Decimal | None]:
 
 def _lock_joint(account: BankAccount, customer: User) -> BankAccount:
     account = BankAccount.objects.select_for_update().get(pk=account.pk)
-    if not account.holdings.filter(customer=customer).exists():
+    if not account.is_held_by(customer):
         raise JointAccountError(_("This is not your account."))
     if not account.is_joint:
         raise JointAccountError(_("Only joint accounts have a signing mandate."))

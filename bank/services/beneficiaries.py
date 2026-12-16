@@ -15,7 +15,7 @@ def find_payee(account_number: str, *, owner=None) -> BankAccount:
              .only("id", "number", "type", "balance", "status").first())
     if payee is None:
         raise BeneficiaryError(_("No open account has this account number."))
-    if owner is not None and payee.holdings.filter(customer_id=owner.pk).exists():
+    if owner is not None and payee.is_held_by(owner):
         raise BeneficiaryError(_("This is one of your own accounts."))
     return payee
 

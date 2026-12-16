@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from bank.ledger import OUTGOING_TYPES, TransactionType
-from bank.models import BankAccount, Notification, Transaction
+from bank.models import AccountHolder, BankAccount, Notification, Transaction
 from bank.services.idempotency import RequestKeyReused, earlier_request
 from bank.services.notifications import create_alert
 from bank.services.utils import insufficient_funds_message
@@ -113,7 +113,7 @@ def submit_for_screening(txn: Transaction, *, sender: BankAccount, recipient: Ba
 
 def _ask_other_holders(txn: Transaction, requested_by) -> None:
     name = requested_by.get_full_name() or requested_by.username
-    for holder_id in txn.account.holdings.exclude(customer_id=requested_by.pk).values_list("customer_id", flat=True):
+    for holder_id in AccountHolder.objects.customer_ids(txn.account_id, except_for=requested_by):
         create_alert(
             recipient_id=holder_id,
             title="Payment waiting for your approval",
