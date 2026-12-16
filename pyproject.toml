@@ -10,21 +10,26 @@ dependencies = [
     "cryptography>=51.0.1",
     "django>=6.1.4",
     "django-cleanup>=9.0",
+<<<<<<< HEAD
     "django-phonenumber-field[phonenumbers]>=9.0.0",
     "django-storages[s3]>=1.14",
+=======
+    "django-phonenumber-field[phonenumbers]>=8.0",
+    "django-storages[s3]>=1.14.6",
+>>>>>>> origin/main
     "django-unfold>=0.111.0",
     "flower>=2.2.0",
     "fpdf2>=2.8",
     "gunicorn>=27.0.1",
     "pandas>=3.1.2",
     "pillow>=13.0",
-    "psycopg[binary]>=3.3.9",
+    "psycopg[binary]>=3.3.10",
     "pyarrow>=20",
     "redis>=8.2.0",
     "scikit-learn>=1.9.1",
     "user-agents>=2.2.0",
     "uvicorn-worker>=0.4.0",
-    "uvicorn[standard]>=0.55.0",
+    "uvicorn[standard]>=0.56.0",
     "whitenoise>=6.12.0",
 ]
 
