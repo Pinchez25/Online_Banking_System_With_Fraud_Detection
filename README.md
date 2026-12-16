@@ -43,7 +43,12 @@ for customers to:
 - Joint account mandates: the invitation says who signs for withdrawals and transfers, either holder alone,
   both together, or either up to a limit and both above it. A payment that needs both waits for the other
   holder to approve or decline it (the one who asked can cancel it), and only then goes to fraud screening.
-  Either holder can tighten the mandate at once; loosening it needs the other to agree.
+  Either holder can tighten the mandate at once; loosening it needs the other to agree. A loan on a joint
+  account, which both would owe, always waits for the other holder before the bank reviews it; either holder
+  may repay it. Payments and loan applications left unanswered lapse after `JOINT_ACCOUNTS_CO_SIGN_HOURS`
+  (default 72).
+- Closing an account: a holder closes an empty account with nothing in progress (no balance, loan, payment
+  or reversal case), and its cards are cancelled. A joint account closes only when the other holder agrees.
 - Profile management with next-of-kin data
 - Dashboard with live balance, monthly change, spending breakdown, open requests and loan status
 - Deposits, withdrawals (no card needed) and transfers to an account number, including between
@@ -272,7 +277,10 @@ lowest score with at least 97% precision. Metrics are reported on an untouched, 
 With development settings selected, starting the web server (`gunicorn` or `honcho start`) migrates the database and
 seeds five customers: four verified, with open accounts, balances, a virtual card and beneficiaries (Amina also has
 a current account), and Zawadi, whose KYC waits for review. Juma has invited Wanjiku to a joint account,
-which waits for a staff decision. Every KYC record carries sample documents. Run `uv run bank_manage seed_dev_data` to
+which waits for a staff decision. Amina and Kamau share joint savings that either may sign for up to 20,000:
+Kamau's loan application on it and his 30,000 transfer to Juma both wait for Amina (sign in as Amina, then open
+Loans and Accounts). Wanjiku has asked to close the empty account she shares with Kamau, which waits for him.
+Every KYC record carries sample documents. Run `uv run bank_manage seed_dev_data` to
 seed manually; it is idempotent. Every
 seeded user's password is `Passw0rd!dev` (e.g. `amina@example.com`).
 

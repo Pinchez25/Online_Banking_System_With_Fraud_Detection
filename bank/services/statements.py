@@ -116,9 +116,8 @@ def month_summary(account) -> MonthSummary:
             for code in (TransactionType.WITHDRAWAL, TransactionType.TRANSFER, TransactionType.LOAN_REPAYMENT)
         },
     )
-    open_requests = Transaction.objects.filter(
-        account_id=account.pk, status__in=[Transaction.Status.AWAITING_CO_HOLDER, Transaction.Status.SCREENING,
-                                           Transaction.Status.PENDING],
+    open_requests = Transaction.objects.in_flight().filter(
+        account_id=account.pk,
     ).aggregate(count=Count("pk"), total=Coalesce(Sum("amount"), ledger.ZERO))
 
     opening = account.balance - month["net"]

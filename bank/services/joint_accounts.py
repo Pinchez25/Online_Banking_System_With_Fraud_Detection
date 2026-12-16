@@ -10,8 +10,10 @@ looser needs the other holder to agree.
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
@@ -35,12 +37,12 @@ def _name(customer: User) -> str:
     return customer.get_full_name() or customer.username
 
 
-def _other_holders(account_id, customer: User) -> list:
-    return list(AccountHolder.objects.filter(account_id=account_id).exclude(customer_id=customer.pk)
-                .values_list("customer_id", flat=True))
+def other_holders(account_id, customer: User) -> list:
+    """The ids of the account's holders other than `customer`."""
+    return AccountHolder.objects.customer_ids(account_id, except_for=customer)
 
 
-def _tell(customer_ids, *, title: str, body: str, level=Notification.Level.INFO) -> None:
+def tell(customer_ids, *, title: str, body: str, level=Notification.Level.INFO) -> None:
     for customer_id in customer_ids:
         create_alert(recipient_id=customer_id, title=title, body=body, level=level)
 
@@ -68,9 +70,13 @@ def _lock_waiting(txn: Transaction) -> Transaction:
     return txn
 
 
+def is_other_holder(account_id, asked_by_id, customer: User) -> bool:
+    """`customer` holds the account and is not the holder who asked."""
+    return asked_by_id != customer.pk and AccountHolder.objects.holds(customer, account_id)
+
+
 def _ensure_other_holder(txn: Transaction, customer: User) -> None:
-    if txn.requested_by_id == customer.pk or not AccountHolder.objects.filter(
-            account_id=txn.account_id, customer=customer).exists():
+    if not is_other_holder(txn.account_id, txn.requested_by_id, customer):
         raise JointAccountError(_("Only the account's other holder can answer this payment."))
 
 
@@ -89,7 +95,7 @@ def co_sign(txn: Transaction, customer: User) -> Transaction:
         txn.co_signed_by, txn.co_signed_at = customer, timezone.now()
         txn.save(update_fields=["status", "co_signed_by", "co_signed_at"])
         submit_for_screening(txn, sender=sender, recipient=recipient)
-        _tell([txn.requested_by_id], title="Payment approved by your co-holder",
+        tell([txn.requested_by_id], title="Payment approved by your co-holder",
               body=f"{_name(customer)} approved the {txn.get_type_display().lower()} of {format_money(txn.amount)} "
                    f"(ref {txn.transaction_id}). It is being screened and will then go for approval.")
     logger.info("Transaction %s co-signed by %s", txn.transaction_id, customer.pk)
@@ -102,7 +108,7 @@ def decline(txn: Transaction, customer: User) -> Transaction:
         _ensure_other_holder(txn, customer)
         txn.status = Transaction.Status.REJECTED
         txn.save(update_fields=["status"])
-        _tell([txn.requested_by_id], title="Payment declined by your co-holder",
+        tell([txn.requested_by_id], title="Payment declined by your co-holder",
               body=f"{_name(customer)} declined the {txn.get_type_display().lower()} of {format_money(txn.amount)} "
                    f"(ref {txn.transaction_id}). No money moved.", level=Notification.Level.WARNING)
     return txn
@@ -116,10 +122,39 @@ def cancel(txn: Transaction, customer: User) -> Transaction:
             raise JointAccountError(_("Only the holder who asked for this payment can cancel it."))
         txn.status = Transaction.Status.CANCELLED
         txn.save(update_fields=["status"])
-        _tell(_other_holders(txn.account_id, customer), title="Payment cancelled",
+        tell(other_holders(txn.account_id, customer), title="Payment cancelled",
               body=f"{_name(customer)} cancelled the {txn.get_type_display().lower()} of "
                    f"{format_money(txn.amount)} (ref {txn.transaction_id}) that was waiting for you.")
     return txn
+
+
+def answer_by() -> timedelta:
+    """How long the other holder has to answer before a payment or loan application lapses."""
+    return timedelta(hours=settings.JOINT_ACCOUNTS["CO_SIGN_HOURS"])
+
+
+def expire_unanswered() -> int:
+    """Cancel payments the other holder left unanswered too long; returns how many."""
+    stale = Transaction.objects.filter(status=Transaction.Status.AWAITING_CO_HOLDER,
+                                       date__lt=timezone.now() - answer_by())
+    count = 0
+    for txn_id in stale.values_list("pk", flat=True):
+        with transaction.atomic():
+            txn = (Transaction.objects.select_for_update().filter(pk=txn_id, status=Transaction.Status.AWAITING_CO_HOLDER)
+                   .first())
+            if txn is None:
+                continue
+            txn.status = Transaction.Status.CANCELLED
+            txn.save(update_fields=["status"])
+            tell(AccountHolder.objects.customer_ids(txn.account_id),
+                 title="Payment lapsed",
+                 body=f"The {txn.get_type_display().lower()} of {format_money(txn.amount)} (ref {txn.transaction_id}) "
+                      "was not approved by both holders in time, so it was cancelled. No money moved.",
+                 level=Notification.Level.WARNING)
+            count += 1
+    if count:
+        logger.info("Cancelled %d payments left waiting for a co-holder", count)
+    return count
 
 
 def _validated(mandate: str, sole_limit) -> tuple[str, Decimal | None]:
@@ -134,7 +169,7 @@ def _validated(mandate: str, sole_limit) -> tuple[str, Decimal | None]:
 
 def _lock_joint(account: BankAccount, customer: User) -> BankAccount:
     account = BankAccount.objects.select_for_update().get(pk=account.pk)
-    if not account.holdings.filter(customer=customer).exists():
+    if not account.is_held_by(customer):
         raise JointAccountError(_("This is not your account."))
     if not account.is_joint:
         raise JointAccountError(_("Only joint accounts have a signing mandate."))
@@ -155,17 +190,17 @@ def change_mandate(account: BankAccount, customer: User, *, mandate: str, sole_l
         account = _lock_joint(account, customer)
         if (mandate, sole_limit) == (account.mandate, account.sole_limit):
             raise JointAccountError(_("That is already how this account is signed for."))
-        others = _other_holders(account.pk, customer)
+        others = other_holders(account.pk, customer)
         described = BankAccount.describe_mandate(mandate, sole_limit)
         if is_stricter(mandate, sole_limit, account.mandate, account.sole_limit):
             _apply(account, mandate, sole_limit)
-            _tell(others, title="Signing mandate changed",
+            tell(others, title="Signing mandate changed",
                   body=f"{_name(customer)} changed who signs for account {account.number}: {described}.")
             return True
         account.proposed_mandate, account.proposed_sole_limit = mandate, sole_limit
         account.mandate_proposed_by = customer
         account.save(update_fields=["proposed_mandate", "proposed_sole_limit", "mandate_proposed_by"])
-        _tell(others, title="Signing mandate change waiting for you",
+        tell(others, title="Signing mandate change waiting for you",
               body=f"{_name(customer)} asked to change who signs for account {account.number} to: {described}. "
                    "Answer under Accounts.", level=Notification.Level.WARNING)
     return False
@@ -183,13 +218,13 @@ def answer_mandate_change(account: BankAccount, customer: User, *, accept: bool)
         described = account.proposed_mandate_display
         if accept:
             _apply(account, account.proposed_mandate, account.proposed_sole_limit)
-            _tell([proposer_id], title="Signing mandate changed",
+            tell([proposer_id], title="Signing mandate changed",
                   body=f"{_name(customer)} agreed. Account {account.number} is now signed for by: {described}.",
                   level=Notification.Level.SUCCESS)
         else:
             _apply(account, account.mandate, account.sole_limit)
             withdrawn = proposer_id == customer.pk
-            _tell(_other_holders(account.pk, customer) if withdrawn else [proposer_id],
+            tell(other_holders(account.pk, customer) if withdrawn else [proposer_id],
                   title="Signing mandate change withdrawn" if withdrawn else "Signing mandate change declined",
                   body=f"{_name(customer)} {'withdrew' if withdrawn else 'declined'} the change to "
                        f"account {account.number}. It stays: {account.mandate_display}.")

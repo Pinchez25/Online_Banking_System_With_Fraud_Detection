@@ -84,7 +84,7 @@ def _check_reversible(original: Transaction) -> None:
         )
     if Transaction.objects.filter(reverses=original).exists():
         raise ReversalError(_("This transaction has already been reversed."))
-    if original.reversal_requests.filter(status__in=ReversalRequest.OPEN_STATUSES).exists():
+    if original.reversal_requests.open().exists():
         raise ReversalError(_("A reversal request for this transaction is already open."))
 
 
@@ -106,7 +106,7 @@ def _notify(account_id, title, body, level=Notification.Level.INFO):
 
 
 def _holds(user, account_id) -> bool:
-    return bool(account_id) and AccountHolder.objects.filter(account_id=account_id, customer_id=user.pk).exists()
+    return AccountHolder.objects.holds(user, account_id)
 
 
 def request_reversal(original: Transaction, *, requested_by, reason: str, details: str) -> ReversalRequest:
@@ -134,7 +134,7 @@ def request_reversal(original: Transaction, *, requested_by, reason: str, detail
                 raise ReversalError(_("Your account must be open and in good standing to ask for a reversal."))
             if original.type != TransactionType.TRANSFER:
                 raise ReversalError(_("To query a deposit or withdrawal, contact the bank."))
-            if (ReversalRequest.objects.filter(requested_by=requested_by, status__in=ReversalRequest.OPEN_STATUSES)
+            if (ReversalRequest.objects.open().filter(requested_by=requested_by)
                     .count() >= policy("MAX_OPEN_PER_CUSTOMER")):
                 raise ReversalError(
                     _("You already have %(count)d reversal requests open. Wait for one to be settled first.")

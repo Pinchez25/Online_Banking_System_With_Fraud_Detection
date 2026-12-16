@@ -12,8 +12,9 @@ from bank.admin_helpers import back
 from loans.models import Loan, LoanRepayment
 from loans.services import LoanError, approve_loan, reject_loan
 
-STATUS_COLOURS = {Loan.Status.APPLIED: "warning", Loan.Status.ACTIVE: "info", Loan.Status.REJECTED: "danger",
-                  Loan.Status.REPAID: "success"}
+STATUS_COLOURS = {Loan.Status.AWAITING_CO_HOLDER: "warning", Loan.Status.APPLIED: "warning",
+                  Loan.Status.ACTIVE: "info", Loan.Status.REJECTED: "danger", Loan.Status.REPAID: "success",
+                  Loan.Status.CANCELLED: "info"}
 
 
 class LoanRepaymentInline(TabularInline):

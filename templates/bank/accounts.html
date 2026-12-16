@@ -105,6 +105,25 @@
                         {% endif %}
                     </div>
                     {% endif %}
+                    {% if account.closure_requested_by_id %}
+                    <div class="account-tile__proposal">
+                        {% if account.closure_requested_by_id == user.pk %}
+                        <p>{% translate "You asked to close this account. Waiting for the other holder." %}</p>
+                        <form method="post" action="{% url 'bank:account-close-answer' account.pk %}">
+                            {% csrf_token %}
+                            <button class="btn btn--ghost" name="answer" value="decline" type="submit">{% translate "Withdraw" %}</button>
+                        </form>
+                        {% else %}
+                        <p>{% translate "The other holder asked to close this account." %}</p>
+                        <form method="post" action="{% url 'bank:account-close-answer' account.pk %}" class="row-list__actions"
+                              data-confirm="{% translate 'Close this account for both of you? Its cards will be cancelled.' %}">
+                            {% csrf_token %}
+                            <button class="btn btn--danger" name="answer" value="accept" type="submit">{% translate "Agree to close" %}</button>
+                            <button class="btn btn--ghost" name="answer" value="decline" type="submit">{% translate "Keep it open" %}</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% endif %}
                     <details class="account-tile__change">
                         <summary>{% translate "Change who signs" %}</summary>
                         <form method="post" action="{% url 'bank:account-mandate' account.pk %}" class="stack" data-mandate-form>
@@ -113,6 +132,17 @@
                             <div data-sole-limit>{% include "partials/form_field.html" with field=account.mandate_form.sole_limit required=True %}</div>
                             <p class="field__hint">{% translate "A stricter rule applies at once. A looser one needs the other holder to agree." %}</p>
                             <button class="btn btn--primary" type="submit">{% translate "Save" %}</button>
+                        </form>
+                    </details>
+                    {% endif %}
+                    {% if account.status == "active" and not account.closure_requested_by_id %}
+                    <details class="account-tile__change">
+                        <summary>{% translate "Close account" %}</summary>
+                        <form method="post" action="{% url 'bank:account-close' account.pk %}" class="stack"
+                              data-confirm="{% translate 'Close this account? Its cards will be cancelled.' %}">
+                            {% csrf_token %}
+                            <p class="field__hint">{% if account.is_joint %}{% translate "The balance must be zero, with no loan or payment in progress. The other holder must agree." %}{% else %}{% translate "The balance must be zero, with no loan or payment in progress." %}{% endif %}</p>
+                            <button class="btn btn--danger" type="submit">{% translate "Close account" %}</button>
                         </form>
                     </details>
                     {% endif %}

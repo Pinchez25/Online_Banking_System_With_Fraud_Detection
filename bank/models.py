@@ -55,6 +55,10 @@ class BankAccount(models.Model):
                                               null=True, blank=True, editable=False)
     mandate_proposed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
                                             related_name="+", editable=False, verbose_name=_("Mandate proposed by"))
+    closure_requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True,
+                                             blank=True, related_name="+", editable=False,
+                                             verbose_name=_("Closure asked for by"))
+    closure_requested_at = models.DateTimeField(_("Closure asked for at"), null=True, blank=True, editable=False)
 
     objects = BankAccountQuerySet.as_manager()
 
@@ -76,6 +80,9 @@ class BankAccount(models.Model):
                                    | (Q(proposed_mandate__in=["either", "both"], proposed_sole_limit__isnull=True,
                                         mandate_proposed_by__isnull=False)),
                                    name="bankaccount_whole_mandate_proposal"),
+            models.CheckConstraint(condition=Q(closure_requested_by__isnull=True, closure_requested_at__isnull=True)
+                                   | Q(closure_requested_by__isnull=False, closure_requested_at__isnull=False),
+                                   name="bankaccount_whole_closure_request"),
         ]
 
     def __str__(self):
@@ -100,6 +107,9 @@ class BankAccount(models.Model):
 
     def primary_holder(self):
         return self.holders.filter(holdings__role=AccountHolder.Role.PRIMARY).first()
+
+    def is_held_by(self, customer) -> bool:
+        return AccountHolder.objects.holds(customer, self.pk)
 
     @property
     def is_joint(self) -> bool:
@@ -126,6 +136,22 @@ class BankAccount(models.Model):
         return self.describe_mandate(self.proposed_mandate, self.proposed_sole_limit) if self.proposed_mandate else ""
 
 
+class AccountHolderQuerySet(models.QuerySet):
+    def of(self, *account_ids):
+        return self.filter(account_id__in=[account_id for account_id in account_ids if account_id])
+
+    def holds(self, customer, *account_ids) -> bool:
+        """`customer` holds at least one of the accounts."""
+        return self.of(*account_ids).filter(customer_id=customer.pk).exists()
+
+    def customer_ids(self, account_id, *, except_for=None) -> list:
+        """The account's holders, leaving out `except_for` (the customer who asked, say)."""
+        holdings = self.of(account_id)
+        if except_for is not None:
+            holdings = holdings.exclude(customer_id=except_for.pk)
+        return list(holdings.values_list("customer_id", flat=True))
+
+
 class AccountHolder(models.Model):
     class Role(models.TextChoices):
         PRIMARY = "primary", _("Primary holder")
@@ -137,6 +163,8 @@ class AccountHolder(models.Model):
                                  verbose_name=_("Customer"))
     role = models.CharField(_("Role"), max_length=10, choices=Role.choices, default=Role.PRIMARY)
     added_at = models.DateTimeField(_("Added"), auto_now_add=True)
+
+    objects = AccountHolderQuerySet.as_manager()
 
     class Meta:
         verbose_name = _("account holder")
@@ -229,6 +257,10 @@ def held_by_block() -> Q:
 
 
 class TransactionQuerySet(models.QuerySet):
+    def in_flight(self):
+        """Asked for but not yet settled either way."""
+        return self.filter(status__in=Transaction.OPEN_STATUSES)
+
     def on_hold(self):
         return self.filter(held_by_block(), status=Transaction.Status.PENDING)
 
@@ -254,6 +286,7 @@ class Transaction(models.Model):
         Status.FAILED: frozenset(),
         Status.CANCELLED: frozenset(),
     }
+    OPEN_STATUSES = (Status.AWAITING_CO_HOLDER, Status.SCREENING, Status.PENDING)
 
     id = models.UUIDField(
         primary_key=True,
@@ -463,6 +496,9 @@ class Transaction(models.Model):
 
 
 class ReversalRequestQuerySet(models.QuerySet):
+    def open(self):
+        return self.filter(status__in=ReversalRequest.OPEN_STATUSES)
+
     def needs_decision(self):
         return self.filter(status=ReversalRequest.Status.UNDER_REVIEW)
 

@@ -1,4 +1,5 @@
-"""Loan lifecycle: apply -> staff approve (disburse) or reject -> repay until settled."""
+"""Loan lifecycle: apply -> (on a joint account, the other holder agrees) -> staff approve (disburse) or
+reject -> repay until settled. Either holder may repay, since repaying only lowers what they both owe."""
 from __future__ import annotations
 
 import calendar
@@ -16,6 +17,7 @@ from accounts.policies import ensure_not_own
 from bank.ledger import TransactionType
 from bank.models import BankAccount, Notification, Transaction
 from bank.services.idempotency import RequestKeyReused, earlier_request
+from bank.services.joint_accounts import answer_by, is_other_holder, other_holders, tell
 from bank.services.notifications import alert_holders
 from bank.services.utils import insufficient_funds_message
 from institution.services import format_money
@@ -71,7 +73,8 @@ def _money(value, field: str) -> Decimal:
     return amount
 
 
-def apply_for_loan(*, account, principal, term_months: int, purpose: str) -> Loan:
+def apply_for_loan(*, account, principal, term_months: int, purpose: str, applied_by=None) -> Loan:
+    """Apply on `account`. On a joint account the other holder must agree before the bank reviews it."""
     limits = settings.LOANS
     principal = _money(principal, "principal")
     if not limits["MIN_AMOUNT"] <= principal <= limits["MAX_AMOUNT"]:
@@ -82,6 +85,10 @@ def apply_for_loan(*, account, principal, term_months: int, purpose: str) -> Loa
     if not account.can_transact:
         raise LoanError(_("The account must be open and in good standing to apply for a loan."))
 
+    joint = account.is_joint
+    if joint and applied_by is None:
+        raise LoanError(_("Both holders of a joint account must agree to a loan."))
+
     rate = annual_rate()
     instalment, total = quote(principal, term_months, rate)
     try:
@@ -89,11 +96,95 @@ def apply_for_loan(*, account, principal, term_months: int, purpose: str) -> Loa
             loan = Loan.objects.create(
                 account_id=account.pk, principal=principal, term_months=term_months, annual_rate=rate,
                 monthly_instalment=instalment, total_repayable=total, purpose=purpose.strip(),
+                applied_by=applied_by, status=Loan.Status.AWAITING_CO_HOLDER if joint else Loan.Status.APPLIED,
             )
+            if joint:
+                name = applied_by.get_full_name() or applied_by.username
+                tell(other_holders(account.pk, applied_by), title="Loan application waiting for you",
+                     body=f"{name} applied for a loan of {format_money(principal)} on joint account "
+                          f"{account.number}, which you would both owe. Answer under Loans.",
+                     level=Notification.Level.WARNING)
     except IntegrityError:
         raise LoanError(_("You already have a loan under review or being repaid.")) from None
     logger.info("Loan %s applied for on account %s", loan.pk, account.pk)
     return loan
+
+
+def _lock_waiting(loan_id) -> Loan:
+    loan = Loan.objects.select_for_update().filter(pk=loan_id).first()
+    if loan is None or loan.status != Loan.Status.AWAITING_CO_HOLDER:
+        raise LoanError(_("This application has already moved on."))
+    return loan
+
+
+def _name(customer) -> str:
+    return customer.get_full_name() or customer.username
+
+
+def co_sign_loan(loan: Loan, customer) -> Loan:
+    """The other holder of the joint account agrees to owe the loan too; it then goes to the bank."""
+    with transaction.atomic():
+        loan = _lock_waiting(loan.pk)
+        if not is_other_holder(loan.account_id, loan.applied_by_id, customer):
+            raise LoanError(_("Only the account's other holder can answer this application."))
+        if not BankAccount.objects.get(pk=loan.account_id).can_transact:
+            raise LoanError(_("The account must be open and in good standing to apply for a loan."))
+        loan.status, loan.co_signed_by, loan.co_signed_at = Loan.Status.APPLIED, customer, timezone.now()
+        loan.save(update_fields=["status", "co_signed_by", "co_signed_at"])
+        tell([loan.applied_by_id], title="Loan application agreed",
+             body=f"{_name(customer)} agreed to the loan of {format_money(loan.principal)}. "
+                  "It has gone to the bank for review.", level=Notification.Level.SUCCESS)
+    return loan
+
+
+def decline_loan(loan: Loan, customer) -> Loan:
+    with transaction.atomic():
+        loan = _lock_waiting(loan.pk)
+        if not is_other_holder(loan.account_id, loan.applied_by_id, customer):
+            raise LoanError(_("Only the account's other holder can answer this application."))
+        loan.status = Loan.Status.REJECTED
+        loan.save(update_fields=["status"])
+        tell([loan.applied_by_id], title="Loan application declined by your co-holder",
+             body=f"{_name(customer)} did not agree to the loan of {format_money(loan.principal)}.",
+             level=Notification.Level.WARNING)
+    return loan
+
+
+def cancel_loan_application(loan: Loan, customer) -> Loan:
+    """The applicant withdraws an application the other holder has not answered yet."""
+    with transaction.atomic():
+        loan = _lock_waiting(loan.pk)
+        if loan.applied_by_id != customer.pk:
+            raise LoanError(_("Only the holder who applied can cancel this application."))
+        loan.status = Loan.Status.CANCELLED
+        loan.save(update_fields=["status"])
+        tell(other_holders(loan.account_id, customer), title="Loan application cancelled",
+             body=f"{_name(customer)} cancelled the loan application of {format_money(loan.principal)}.")
+    return loan
+
+
+def expire_unanswered_applications() -> int:
+    """Cancel applications the other holder left unanswered too long; returns how many."""
+    stale = Loan.objects.filter(status=Loan.Status.AWAITING_CO_HOLDER, applied_at__lt=timezone.now() - answer_by())
+    count = 0
+    for loan_id in stale.values_list("pk", flat=True):
+        with transaction.atomic():
+            loan = Loan.objects.select_for_update().filter(pk=loan_id, status=Loan.Status.AWAITING_CO_HOLDER).first()
+            if loan is None:
+                continue
+            loan.status = Loan.Status.CANCELLED
+            loan.save(update_fields=["status"])
+            alert_holders(loan.account_id, level=Notification.Level.WARNING, title="Loan application lapsed",
+                          body=f"The loan application of {format_money(loan.principal)} was not agreed by both "
+                               "holders in time, so it was cancelled.")
+            count += 1
+    return count
+
+
+def loans_waiting_for(customer):
+    """Applications on joint accounts `customer` holds that wait for `customer` to agree."""
+    return (Loan.objects.filter(status=Loan.Status.AWAITING_CO_HOLDER, account__holdings__customer=customer)
+            .exclude(applied_by=customer).select_related("account", "applied_by"))
 
 
 def _lock_open(loan_id, status) -> Loan:
@@ -183,7 +274,7 @@ def repay_loan(*, account, loan_id, amount, request_key=None) -> Loan:
 
 def has_open_loan(customer) -> bool:
     """An application or an unpaid loan on any account `customer` holds."""
-    return Loan.objects.filter(account__holdings__customer=customer, status__in=Loan.OPEN_STATUSES).exists()
+    return Loan.objects.open().filter(account__holdings__customer=customer).exists()
 
 
 def loans_of(account_id) -> list[Loan]:
@@ -191,4 +282,4 @@ def loans_of(account_id) -> list[Loan]:
 
 
 def open_loan(account_id) -> Loan | None:
-    return Loan.objects.filter(account_id=account_id, status__in=Loan.OPEN_STATUSES).first()
+    return Loan.objects.open().filter(account_id=account_id).first()
