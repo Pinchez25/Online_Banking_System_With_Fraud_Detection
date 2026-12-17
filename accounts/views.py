@@ -1,4 +1,5 @@
 import logging
+from uuid import UUID
 
 from django.contrib import messages
 from django.contrib.auth import login, logout
@@ -16,8 +17,9 @@ from django.contrib.auth.views import (
 )
 from django.db.models import prefetch_related_objects
 from django.http import HttpResponse
-from django.shortcuts import redirect
-from django.urls import reverse_lazy
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
@@ -33,10 +35,11 @@ from .forms import (
     CustomAuthenticationForm,
     KYCForm,
     NextOfKinFormSet,
+    OTPVerificationForm,
     ProfileUpdateForm,
 )
-from .models import KYC, Profile, User
-from .services import update_profile
+from .models import KYC, OTP, MemberContact, Profile, User
+from .services import OTPError, issue_contact_otp, update_profile, verify_contact_otp
 from .utils import send_login_alert
 
 logger = logging.getLogger(__name__)
@@ -137,12 +140,23 @@ class AccountProfileDetailView(LoginRequiredMixin, DetailView):
 
     def get_object(self, queryset=None):
         account = self.request.user
-        prefetch_related_objects([account.profile], "next_of_kin")
+        prefetch_related_objects([account.profile], "next_of_kin", "contacts")
         return account
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["profile"] = self.object.profile
+        otp_id = self.request.GET.get("otp")
+        try:
+            otp_id = UUID(otp_id) if otp_id else None
+        except ValueError:
+            otp_id = None
+        context["generated_otp"] = OTP.objects.filter(
+            pk=otp_id,
+            contact__profile=self.object.profile,
+            used_at__isnull=True,
+            expires_at__gt=timezone.now(),
+        ).first() if otp_id else None
         return context
 
 
@@ -267,6 +281,38 @@ class AccountPasswordResetConfirmView(PasswordResetConfirmView):
 
 class AccountPasswordResetCompleteView(PasswordResetCompleteView):
     template_name = "accounts/password_reset_complete.html"
+
+
+@login_required
+@require_POST
+def generate_contact_otp(request, contact_id):
+    contact = get_object_or_404(MemberContact, pk=contact_id, profile__user=request.user)
+    try:
+        otp = issue_contact_otp(contact)
+    except OTPError as error:
+        messages.error(request, str(error))
+        return redirect("accounts:profile-detail")
+    return redirect(f"{reverse('accounts:profile-detail')}?otp={otp.pk}")
+
+
+@login_required
+@require_POST
+def verify_contact(request, contact_id):
+    contact = get_object_or_404(MemberContact, pk=contact_id, profile__user=request.user)
+    form = OTPVerificationForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, str(form.errors["code"][0]))
+        return redirect("accounts:profile-detail")
+    try:
+        verify_contact_otp(contact, form.cleaned_data["code"])
+    except OTPError as error:
+        messages.error(request, str(error))
+        otp = contact.otps.filter(used_at__isnull=True, expires_at__gt=timezone.now()).first()
+        if otp:
+            return redirect(f"{reverse('accounts:profile-detail')}?otp={otp.pk}")
+        return redirect("accounts:profile-detail")
+    messages.success(request, _("Your phone number is confirmed."))
+    return redirect("accounts:profile-detail")
 
 
 @login_required

@@ -6,7 +6,7 @@ from django.core.files.storage import storages
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from accounts.models import KYC, Profile, User
+from accounts.models import KYC, MemberContact, User
 from accounts.validators import luhn_checksum_ok
 from bank.models import AccountHolder, BankAccount, Beneficiary, Card, Notification
 from bank.services.beneficiaries import BeneficiaryError, add_beneficiary
@@ -67,7 +67,7 @@ class TestKYCForm:
         assert "already exists" in str(response.context["form"].errors)
 
     def test_a_phone_number_belongs_to_one_customer_however_it_is_written(self, client):
-        Profile.objects.filter(user=CustomerFactory()).update(phone_number="+254712345678")
+        MemberContact.objects.create(profile=CustomerFactory().profile, contact_value="+254712345678", is_primary=True)
         applicant = CustomerFactory(unverified=True)
         client.force_login(applicant)
         response = client.post(reverse("accounts:kyc"), {**KYC_FORM, **documents(), "phone_number": "0712 345 678"})

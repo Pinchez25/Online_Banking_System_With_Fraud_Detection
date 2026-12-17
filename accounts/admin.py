@@ -19,7 +19,7 @@ from bank.admin_helpers import hx_redirect
 from bank.models import AccountHolder
 from bank.services.onboarding import KYCError, approve_kyc, reject_kyc, request_kyc_changes
 
-from .models import KYC, NextOfKin, Profile, User
+from .models import KYC, MemberContact, NextOfKin, Profile, User
 from .services import deactivate_customers, unblock_customers
 
 admin.site.unregister(Group)
@@ -123,14 +123,23 @@ class NextOfKinInline(StackedInline):
     tab = True
 
 
+class MemberContactInline(TabularInline):
+    model = MemberContact
+    extra = 0
+    fields = ("contact_value", "is_primary", "confirmed", "valid", "active")
+
+
 @admin.register(Profile)
 class ProfileAdmin(ModelAdmin):
     list_display = ("first_name", "last_name", "user", "phone_number", "city")
     search_fields = ("user__username", "user__email", "first_name", "last_name")
     list_select_related = ("user",)
     autocomplete_fields = ("user",)
-    inlines = (NextOfKinInline,)
+    inlines = (MemberContactInline, NextOfKinInline)
     list_per_page = 25
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("contacts")
 
 
 class ApproveKYCForm(BaseDialogForm):

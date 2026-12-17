@@ -1868,6 +1868,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .account-tile__holders { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
 .account-tile__mandate { margin-top: 2px; font-size: 12.5px; color: var(--muted); }
 .account-tile__proposal { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--gold-soft); font-size: 13px; display: grid; gap: 8px; }
+
+.contact-verify { margin-top: 18px; padding: 14px 16px; border-radius: var(--radius-sm); background: var(--gold-soft); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.contact-verify__lead { margin: 0; font-size: 13px; color: #6E5112; flex: 1 1 260px; }
+.contact-verify__code { font-family: var(--font-mono), monospace; font-size: 26px; font-weight: 500; letter-spacing: 0.25em; color: var(--ink); user-select: all; }
+.contact-verify__form { margin-top: 0; }
+.contact-verify__form input { width: 9.5em; font-family: var(--font-mono), monospace; letter-spacing: 0.2em; }
+.detail-item dd .pill { margin-left: 6px; vertical-align: 1px; text-transform: none; }
 .account-tile__change { margin-top: 10px; font-size: 13px; }
 .account-tile__change summary { cursor: pointer; color: var(--primary); font-weight: 500; }
 .account-tile__change form { margin-top: 10px; }

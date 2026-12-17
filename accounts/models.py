@@ -70,8 +70,6 @@ class Profile(models.Model):
     first_name = models.CharField(_("First Name"), max_length=50, blank=True, default="")
     last_name = models.CharField(_("Last Name"), max_length=50, blank=True, default="")
     profile_image = models.FileField(_("Photo"), blank=True, upload_to=profile_photo_path)
-    phone_number = PhoneNumberField(_("Phone Number"), null=True, blank=True, unique=True, error_messages={
-        "unique": _("This phone number belongs to another customer.")})
     address = models.CharField(_("Address"), max_length=50, null=True, blank=True)
     city = models.CharField(_("City"), max_length=50, null=True, blank=True)
     postal_code = models.CharField(_("Postal Code"), max_length=50, null=True, blank=True)
@@ -81,6 +79,11 @@ class Profile(models.Model):
     def __str__(self):
         return self.user.username
 
+    @property
+    def phone_number(self):
+        """The primary contact's number. Change it with accounts.services.save_primary_contact."""
+        return next((contact.contact_value for contact in self.contacts.all() if contact.is_primary), None)
+
     def get_profile_image(self):
         return self.profile_image.url if self.profile_image else None
 
@@ -89,6 +92,51 @@ class Profile(models.Model):
         verbose_name = _("profile")
         verbose_name_plural = _("profiles")
         ordering = ["-created"]
+
+
+class MemberContact(models.Model):
+    """A phone number a customer can be reached on. One per profile is primary; a number belongs to one
+    customer, and is confirmed once its owner enters a one-time code sent to it."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="contacts", verbose_name=_("Profile"))
+    contact_value = PhoneNumberField(_("Contact value"), unique=True, error_messages={
+        "unique": _("This phone number belongs to another customer.")})
+    confirmed = models.BooleanField(_("Confirmed"), default=False)
+    valid = models.BooleanField(_("Valid"), default=True)
+    active = models.BooleanField(_("Active"), default=True)
+    is_primary = models.BooleanField(_("Primary"), default=False)
+    created = models.DateTimeField(_("Created"), auto_now_add=True)
+    updated = models.DateTimeField(_("Updated"), auto_now=True)
+
+    class Meta:
+        verbose_name = _("member contact")
+        verbose_name_plural = _("member contacts")
+        ordering = ["-is_primary", "created", "id"]
+        constraints = [models.UniqueConstraint(fields=["profile"], condition=models.Q(is_primary=True),
+                                                name="member_contact_one_primary")]
+
+    def __str__(self):
+        return str(self.contact_value)
+
+
+class OTP(models.Model):
+    """A one-time code that confirms a contact. Only the newest unused, unexpired code counts."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    contact = models.ForeignKey(MemberContact, on_delete=models.CASCADE, related_name="otps",
+                                verbose_name=_("Contact"))
+    code = models.CharField(_("Code"), max_length=6)
+    attempts = models.PositiveSmallIntegerField(_("Attempts"), default=0)
+    created = models.DateTimeField(_("Created"), auto_now_add=True)
+    expires_at = models.DateTimeField(_("Expires"))
+    used_at = models.DateTimeField(_("Used"), null=True, blank=True)
+
+    class Meta:
+        verbose_name = _("one-time password")
+        verbose_name_plural = _("one-time passwords")
+        ordering = ["-created"]
+
+    def __str__(self):
+        return f"{self.contact} · {self.created:%Y-%m-%d %H:%M}"
 
 
 class NextOfKin(models.Model):

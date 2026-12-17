@@ -123,12 +123,22 @@ class AccountUpdateForm(forms.ModelForm):
 
 class ProfileUpdateForm(forms.ModelForm):
     PHOTO_SIDE = 300
+    phone_number = PhoneNumberField(label=_("Phone number"), required=False, widget=forms.TextInput(PHONE_ATTRS),
+                                    error_messages={"invalid": PHONE_INVALID})
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["first_name"].required = True
         self.fields["last_name"].required = True
         self.fields["profile_image"].widget.attrs["accept"] = IMAGE_ACCEPT
+        if not self.is_bound:
+            self.initial["phone_number"] = self.instance.phone_number or ""
+
+    def clean_phone_number(self):
+        phone = self.cleaned_data["phone_number"]
+        if phone and phone_in_use(phone, by_other_than=self.instance.user):
+            raise ValidationError(PHONE_TAKEN, code="unique")
+        return phone
 
     def clean_profile_image(self):
         upload = self.files.get("profile_image")
@@ -148,8 +158,12 @@ class ProfileUpdateForm(forms.ModelForm):
             "postal_code",
         )
         labels = {"postal_code": _("Postal code")}
-        widgets = {"phone_number": forms.TextInput(PHONE_ATTRS)}
-        error_messages = {"phone_number": {"invalid": PHONE_INVALID}}
+
+
+class OTPVerificationForm(forms.Form):
+    code = forms.RegexField(label=_("Verification code"), regex=r"^\d{6}$", max_length=6,
+                            widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "one-time-code"}),
+                            error_messages={"invalid": _("Enter the six-digit code.")})
 
 
 class NextOfKinForm(forms.ModelForm):

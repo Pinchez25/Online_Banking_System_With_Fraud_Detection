@@ -9,8 +9,17 @@ from django.test import Client
 from django.urls import resolve, reverse
 from PIL import Image
 
-from accounts.models import NextOfKin, Profile, User
-from accounts.services import deactivate_customers, unblock_customers
+from accounts.models import OTP, MemberContact, NextOfKin, Profile, User
+from accounts.services import (
+    OTP_MAX_ATTEMPTS,
+    OTP_MAX_PER_HOUR,
+    OTPError,
+    deactivate_customers,
+    issue_contact_otp,
+    save_primary_contact,
+    unblock_customers,
+    verify_contact_otp,
+)
 from loans.services import apply_for_loan
 from tests.factories import CustomerFactory
 from tests.uploads import jpeg
@@ -118,6 +127,67 @@ def test_profile_shows_the_signed_in_customer(customer_client, customer):
     assert customer.email in customer_client.get(reverse("accounts:profile-detail")).content.decode()
 
 
+def test_contact_otp_is_shown_and_confirms_the_contact(customer_client, customer):
+    contact = MemberContact.objects.create(profile=customer.profile, contact_value="+254700000050", is_primary=True)
+    response = customer_client.post(reverse("accounts:contact-otp-generate", args=[contact.pk]))
+    otp = OTP.objects.get(contact=contact)
+    assert response.status_code == 302 and str(otp.pk) in response["Location"]
+    page = customer_client.get(response["Location"]).content.decode()
+    assert otp.code in page and "Your code for" in page
+
+    wrong_code = "000000" if otp.code != "000000" else "000001"
+    response = customer_client.post(reverse("accounts:contact-verify", args=[contact.pk]), {"code": wrong_code})
+    otp.refresh_from_db()
+    assert response.status_code == 302 and otp.attempts == 1
+
+    response = customer_client.post(reverse("accounts:contact-verify", args=[contact.pk]), {"code": otp.code})
+    contact.refresh_from_db()
+    otp.refresh_from_db()
+    assert response.status_code == 302 and contact.confirmed and otp.used_at is not None
+
+
+def test_a_code_stops_working_after_too_many_wrong_tries(customer):
+    contact = save_primary_contact(customer.profile, "+254700000051")
+    otp = issue_contact_otp(contact)
+    wrong = "000000" if otp.code != "000000" else "000001"
+    for _ in range(OTP_MAX_ATTEMPTS):
+        with pytest.raises(OTPError, match="incorrect"):
+            verify_contact_otp(contact, wrong)
+    with pytest.raises(OTPError, match="new verification code"):
+        verify_contact_otp(contact, otp.code)
+    contact.refresh_from_db()
+    assert not contact.confirmed
+
+
+def test_codes_are_rationed_so_guessing_stays_capped(customer):
+    contact = save_primary_contact(customer.profile, "+254700000052")
+    for _ in range(OTP_MAX_PER_HOUR):
+        issue_contact_otp(contact)
+    with pytest.raises(OTPError, match="Too many codes"):
+        issue_contact_otp(contact)
+    assert contact.otps.filter(used_at__isnull=True).count() == 1
+
+
+def test_a_changed_number_must_be_confirmed_again(customer):
+    contact = save_primary_contact(customer.profile, "+254700000053")
+    otp = issue_contact_otp(contact)
+    save_primary_contact(customer.profile, "+254700000054")
+    with pytest.raises(OTPError, match="new verification code"):
+        verify_contact_otp(contact, otp.code)
+
+    verify_contact_otp(contact, issue_contact_otp(contact).code)
+    save_primary_contact(customer.profile, "+254700000055")
+    contact.refresh_from_db()
+    assert (contact.contact_value, contact.confirmed) == ("+254700000055", False)
+    assert customer.profile.contacts.count() == 1
+
+
+def test_a_customer_cannot_verify_someone_elses_contact(customer_client):
+    contact = save_primary_contact(CustomerFactory().profile, "+254700000056")
+    assert customer_client.post(reverse("accounts:contact-otp-generate", args=[contact.pk])).status_code == 404
+    assert not contact.otps.exists()
+
+
 def kin_form(phone, **details):
     form = {"first_name": "Amina", "last_name": "Wanjiru", "address": "Kilimani", "city": "Nairobi",
             "next_of_kin-TOTAL_FORMS": "1", "next_of_kin-INITIAL_FORMS": "0", "next_of_kin-MIN_NUM_FORMS": "0",
@@ -127,7 +197,7 @@ def kin_form(phone, **details):
 
 
 def test_a_profile_cannot_take_another_customers_phone_number(customer_client, customer):
-    Profile.objects.filter(user=CustomerFactory()).update(phone_number="+254700000009")
+    MemberContact.objects.create(profile=CustomerFactory().profile, contact_value="+254700000009", is_primary=True)
     response = customer_client.post(reverse("accounts:profile-update"),
                                     kin_form("+254711000000", phone_number="0700 000 009"))
     assert response.context["form"].errors["phone_number"] == ["This phone number belongs to another customer."]

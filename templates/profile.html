@@ -31,10 +31,21 @@
                 <dt>Email</dt>
                 <dd>{{ account.email|default:not_available }}</dd>
             </div>
-            <div class="detail-item">
-                <dt>{% translate "Phone number" %}</dt>
-                <dd class="is-mono">{{ profile.phone_number|default:not_available }}</dd>
-            </div>
+            {% for contact in profile.contacts.all %}
+                <div class="detail-item">
+                    <dt>{% if contact.is_primary %}{% translate "Primary phone number" %}{% else %}{% translate "Secondary phone number" %}{% endif %}</dt>
+                    <dd><span class="is-mono">{{ contact.contact_value }}</span>
+                        {% if contact.confirmed %}<span class="pill pill--active">{% translate "Confirmed" %}</span>
+                        {% elif not contact.active or not contact.valid %}<span class="pill pill--rejected">{% translate "Can't be confirmed" %}</span>
+                        {% else %}<span class="pill pill--awaiting">{% translate "Not confirmed" %}</span>{% endif %}
+                    </dd>
+                </div>
+            {% empty %}
+                <div class="detail-item">
+                    <dt>{% translate "Phone number" %}</dt>
+                    <dd>{{ not_available }}</dd>
+                </div>
+            {% endfor %}
             <div class="detail-item">
                 <dt>{% translate "Identity" %}</dt>
                 <dd>{% if account.kyc %}{{ account.kyc.get_id_type_display }} <span class="is-mono">{{ account.kyc.id_number }}</span> · {{ account.kyc.get_status_display }}{% else %}<a href="{% url 'accounts:kyc' %}">{% translate "Verify your identity" %}</a>{% endif %}</dd>
@@ -48,6 +59,31 @@
                 <dd>{{ profile.postal_code|default:not_available }}</dd>
             </div>
         </dl>
+        {% for contact in profile.contacts.all %}
+            {% if not contact.confirmed and contact.active and contact.valid %}
+                <div class="contact-verify">
+                    {% if generated_otp and generated_otp.contact_id == contact.pk %}
+                        <p class="contact-verify__lead">{% blocktranslate with number=contact.contact_value time=generated_otp.expires_at|time:"H:i" %}Your code for {{ number }}. It works until {{ time }}.{% endblocktranslate %}</p>
+                        <output class="contact-verify__code" aria-label="{% translate "Verification code" %}">{{ generated_otp.code }}</output>
+                        <form method="post" action="{% url 'accounts:contact-verify' contact.pk %}" class="inline-form contact-verify__form">
+                            {% csrf_token %}
+                            <label class="field">
+                                <span>{% translate "Enter the code" %}</span>
+                                <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code"
+                                       pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autofocus>
+                            </label>
+                            <button type="submit" class="btn btn--primary">{% translate "Confirm number" %}</button>
+                        </form>
+                    {% else %}
+                        <p class="contact-verify__lead">{% blocktranslate with number=contact.contact_value %}Confirm {{ number }} so we can reach you about your accounts.{% endblocktranslate %}</p>
+                        <form method="post" action="{% url 'accounts:contact-otp-generate' contact.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn--primary">{% translate "Get a code" %}</button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endif %}
+        {% endfor %}
     </section>
 
     <section class="panel mb-16">
