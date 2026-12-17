@@ -133,7 +133,7 @@ def test_contact_otp_is_shown_and_confirms_the_contact(customer_client, customer
     otp = OTP.objects.get(contact=contact)
     assert response.status_code == 302 and str(otp.pk) in response["Location"]
     page = customer_client.get(response["Location"]).content.decode()
-    assert otp.code in page and "Enter this code below" in page
+    assert otp.code in page and "Your code for" in page
 
     wrong_code = "000000" if otp.code != "000000" else "000001"
     response = customer_client.post(reverse("accounts:contact-verify", args=[contact.pk]), {"code": wrong_code})

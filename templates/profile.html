@@ -34,32 +34,10 @@
             {% for contact in profile.contacts.all %}
                 <div class="detail-item">
                     <dt>{% if contact.is_primary %}{% translate "Primary phone number" %}{% else %}{% translate "Secondary phone number" %}{% endif %}</dt>
-                    <dd class="is-mono">{{ contact.contact_value }}</dd>
-                    <dd>
-                        {% if contact.confirmed %}
-                            {% translate "Confirmed" %}
-                        {% elif not contact.active or not contact.valid %}
-                            {% translate "This contact cannot be verified." %}
-                        {% else %}
-                            {% if generated_otp and generated_otp.contact_id == contact.pk %}
-                                <p>{% blocktranslate with time=generated_otp.expires_at|time:"H:i" %}Enter this code below to confirm your number. It works until {{ time }}.{% endblocktranslate %}</p>
-                                <code class="is-mono">{{ generated_otp.code }}</code>
-                                <form method="post" action="{% url 'accounts:contact-verify' contact.pk %}">
-                                    {% csrf_token %}
-                                    <label class="field">
-                                        <span>{% translate "Verification code" %}</span>
-                                        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code"
-                                               pattern="[0-9]{6}" maxlength="6" required>
-                                    </label>
-                                    <button type="submit" class="btn btn--primary">{% translate "Confirm contact" %}</button>
-                                </form>
-                            {% else %}
-                                <form method="post" action="{% url 'accounts:contact-otp-generate' contact.pk %}">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn--ghost">{% translate "Generate verification code" %}</button>
-                                </form>
-                            {% endif %}
-                        {% endif %}
+                    <dd><span class="is-mono">{{ contact.contact_value }}</span>
+                        {% if contact.confirmed %}<span class="pill pill--active">{% translate "Confirmed" %}</span>
+                        {% elif not contact.active or not contact.valid %}<span class="pill pill--rejected">{% translate "Can't be confirmed" %}</span>
+                        {% else %}<span class="pill pill--awaiting">{% translate "Not confirmed" %}</span>{% endif %}
                     </dd>
                 </div>
             {% empty %}
@@ -81,6 +59,31 @@
                 <dd>{{ profile.postal_code|default:not_available }}</dd>
             </div>
         </dl>
+        {% for contact in profile.contacts.all %}
+            {% if not contact.confirmed and contact.active and contact.valid %}
+                <div class="contact-verify">
+                    {% if generated_otp and generated_otp.contact_id == contact.pk %}
+                        <p class="contact-verify__lead">{% blocktranslate with number=contact.contact_value time=generated_otp.expires_at|time:"H:i" %}Your code for {{ number }}. It works until {{ time }}.{% endblocktranslate %}</p>
+                        <output class="contact-verify__code" aria-label="{% translate "Verification code" %}">{{ generated_otp.code }}</output>
+                        <form method="post" action="{% url 'accounts:contact-verify' contact.pk %}" class="inline-form contact-verify__form">
+                            {% csrf_token %}
+                            <label class="field">
+                                <span>{% translate "Enter the code" %}</span>
+                                <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code"
+                                       pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autofocus>
+                            </label>
+                            <button type="submit" class="btn btn--primary">{% translate "Confirm number" %}</button>
+                        </form>
+                    {% else %}
+                        <p class="contact-verify__lead">{% blocktranslate with number=contact.contact_value %}Confirm {{ number }} so we can reach you about your accounts.{% endblocktranslate %}</p>
+                        <form method="post" action="{% url 'accounts:contact-otp-generate' contact.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn--primary">{% translate "Get a code" %}</button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endif %}
+        {% endfor %}
     </section>
 
     <section class="panel mb-16">

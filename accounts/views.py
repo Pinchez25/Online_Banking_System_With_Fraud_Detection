@@ -311,7 +311,7 @@ def verify_contact(request, contact_id):
         if otp:
             return redirect(f"{reverse('accounts:profile-detail')}?otp={otp.pk}")
         return redirect("accounts:profile-detail")
-    messages.success(request, _("Your contact has been confirmed."))
+    messages.success(request, _("Your phone number is confirmed."))
     return redirect("accounts:profile-detail")
 
 
