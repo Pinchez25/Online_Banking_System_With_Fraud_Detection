@@ -12,7 +12,7 @@ from django.utils.translation import gettext as _
 
 from accounts.models import KYC, Profile, User
 from accounts.policies import ensure_not_own
-from accounts.services import PHONE_TAKEN, phone_in_use
+from accounts.services import PHONE_TAKEN, phone_in_use, save_primary_contact
 from accounts.validators import luhn_checksum_ok
 from bank.models import AccountHolder, BankAccount, Card, Notification
 from bank.services import card_vault
@@ -87,7 +87,10 @@ def submit_kyc(user: User, *, details: dict, contact: dict) -> KYC:
             setattr(kyc, field, value)
         kyc.status, kyc.submitted_at, kyc.review_note = KYC.Status.SUBMITTED, timezone.now(), ""
         kyc.save()
-        Profile.objects.filter(user=user).update(**contact)
+        profile = Profile.objects.get(user=user)
+        save_primary_contact(profile, contact.get("phone_number"))
+        Profile.objects.filter(user=user).update(**{key: value for key, value in contact.items()
+                                                    if key != "phone_number"})
         create_alert(recipient_id=user.pk, title="We're checking your details",
                      body="Thanks. We'll verify your identity and let you know here, usually within one working day.")
     logger.info("KYC submitted by %s", user.pk)

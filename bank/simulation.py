@@ -15,7 +15,7 @@ from django.core.files.base import ContentFile
 from django.test.utils import override_settings
 from PIL import Image, ImageDraw
 
-from accounts.models import KYC, Profile, User
+from accounts.models import KYC, MemberContact, User
 from bank.ledger import TransactionType as T
 from bank.models import BankAccount, Transaction
 from bank.services.onboarding import approve_kyc, submit_kyc
@@ -53,7 +53,7 @@ def sample_documents(name: str) -> dict:
 
 def unused_phone_number() -> str:
     """A valid Kenyan mobile number that no customer has yet."""
-    taken = {phone.as_e164 for phone in Profile.objects.exclude(phone_number=None).values_list("phone_number", flat=True)}
+    taken = {phone.as_e164 for phone in MemberContact.objects.values_list("contact_value", flat=True)}
     return next(number for n in range(1, 10**8) if (number := f"+2547{n:08d}") not in taken)
 
 

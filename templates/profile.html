@@ -31,10 +31,43 @@
                 <dt>Email</dt>
                 <dd>{{ account.email|default:not_available }}</dd>
             </div>
-            <div class="detail-item">
-                <dt>{% translate "Phone number" %}</dt>
-                <dd class="is-mono">{{ profile.phone_number|default:not_available }}</dd>
-            </div>
+            {% for contact in profile.contacts.all %}
+                <div class="detail-item">
+                    <dt>{% if contact.is_primary %}{% translate "Primary phone number" %}{% else %}{% translate "Secondary phone number" %}{% endif %}</dt>
+                    <dd class="is-mono">{{ contact.contact_value }}</dd>
+                    <dd>
+                        {% if contact.confirmed %}
+                            {% translate "Confirmed" %}
+                        {% elif not contact.active or not contact.valid %}
+                            {% translate "This contact cannot be verified." %}
+                        {% else %}
+                            {% if generated_otp and generated_otp.contact_id == contact.pk %}
+                                <p>{% blocktranslate with time=generated_otp.expires_at|time:"H:i" %}Enter this code below to confirm your number. It works until {{ time }}.{% endblocktranslate %}</p>
+                                <code class="is-mono">{{ generated_otp.code }}</code>
+                                <form method="post" action="{% url 'accounts:contact-verify' contact.pk %}">
+                                    {% csrf_token %}
+                                    <label class="field">
+                                        <span>{% translate "Verification code" %}</span>
+                                        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code"
+                                               pattern="[0-9]{6}" maxlength="6" required>
+                                    </label>
+                                    <button type="submit" class="btn btn--primary">{% translate "Confirm contact" %}</button>
+                                </form>
+                            {% else %}
+                                <form method="post" action="{% url 'accounts:contact-otp-generate' contact.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn--ghost">{% translate "Generate verification code" %}</button>
+                                </form>
+                            {% endif %}
+                        {% endif %}
+                    </dd>
+                </div>
+            {% empty %}
+                <div class="detail-item">
+                    <dt>{% translate "Phone number" %}</dt>
+                    <dd>{{ not_available }}</dd>
+                </div>
+            {% endfor %}
             <div class="detail-item">
                 <dt>{% translate "Identity" %}</dt>
                 <dd>{% if account.kyc %}{{ account.kyc.get_id_type_display }} <span class="is-mono">{{ account.kyc.id_number }}</span> · {{ account.kyc.get_status_display }}{% else %}<a href="{% url 'accounts:kyc' %}">{% translate "Verify your identity" %}</a>{% endif %}</dd>
