@@ -20,7 +20,7 @@ dependencies = [
     "pillow>=13.0",
     "psycopg[binary]>=3.3.10",
     "pyarrow>=20",
-    "redis>=8.2.0",
+    "redis>=8.2.1",
     "scikit-learn>=1.10.0",
     "user-agents>=2.2.0",
     "uvicorn-worker>=0.4.0",
@@ -50,7 +50,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "pytest-django>=4.14.0",
     "pytest-playwright>=0.10.0",
-    "ruff>=0.17.7",
+    "ruff>=0.17.8",
 ]
 
 [tool.ruff]
